@@ -1,0 +1,417 @@
+# Validation record — 2026-09-09
+
+## Verified deliverable
+
+The current revision targets `build/mentor-23/Clio.exe`: persistent High/Moderate/Low/None adviser frequency, contextual beginner teaching, clearer food terminology and a repaired taskbar launcher. Its adjacent `Clio.Simulation.dll` contains the simulation with no Unity or drawing references. Earlier builds remain available; existing sessions are not replaced. Both desktop and taskbar shortcuts follow the stable launcher through `build/current-build.txt`. The build is produced locally with the Windows .NET Framework C# compiler.
+
+## Adviser frequency, beginner lessons and desktop delivery
+
+The final executable passes **2,193 native assertions**, followed by six-page rendering and save/load smoke checks. The simulation remains byte-identical to the previously tested `gathering-21` core; the 478,794 core assertions were not rerun for this presentation change.
+
+| Review | Assertions | Evidence |
+| --- | ---: | --- |
+| Four native frequency buttons in council/watch settings, defaults, persistence, cadence, None suppression, manual access and stale-dismiss protection | 165 | [Frequency review](../artifacts/mentor-frequency-review/README.md) |
+| Contextual teaching, actual food/salt/camp costs, current selected household, hidden-subject protection, four voices and text fit | 350 | [Lesson output](../artifacts/adviser-frequency-lessons-review/candidate/output.log) |
+| Food terminology, totals, unchanged historical records, adaptive tooltip bounds and complete text | 65 | [Food review](../artifacts/food-reserves-review/REVIEW.md) |
+| Native autoplay timer, manual takeover, camera and command behavior | 215 | [Controller output](../artifacts/mentor-controller-review/current-output.log) |
+| Frozen V1–V9 fingerprints, full V10 game/RNG/journal round trips, migration, real gathering campaign and embedded artwork | 1,398 | [Integration output](../artifacts/mentor-release-review/output.log) |
+
+The taskbar pin pointed directly to `artifacts/salt-ui-review/Clio.exe`, bypassing the current desktop launcher and explaining the old screenshot. That exact shortcut was backed up and repaired to the stable launcher. Both actual shortcuts are checked against the released executable, and a compiled version label now appears in the window title and footer. No player process was stopped. [Delivery evidence](../artifacts/mentor-launch-review/README.md).
+
+High is the default when no valid preference exists. Explicit selections survive application restart and story replacement, including None; this supersedes the previous new-story guidance reset. None prevents automatic adviser cards even for critical concerns while retaining manual council readings. Moderate and Low limit routine readings; urgent/critical warnings bypass routine cadence when their frequency allows them. High and Moderate rearm unresolved warnings after three/eight turns. Beginner facts refresh when changing the commanded band, and their display does not mutate simulation state or saved history.
+
+Native screenshots were inspected at normal and minimum viewports: full and compact adviser cards, simultaneous map inspection, all four frequency settings, food metrics and full tooltip explanations. The [smoke run](../artifacts/mentor-smoke/output.log) also checks exact-pixel fog privacy, map picking, game/RNG invariance, save replacement and invalid-load rejection.
+
+Final SHA-256:
+
+- `Clio.exe`: `FA0CF7E07169AC8906BCA233E274B6E05A49E1EDB212DEED154B8324E469A2BE`
+- `Clio.Simulation.dll`: `AB4696D83F90CEB4EEDEE116BEEB0C453BE66F9FBC83C2B0C54A93F5EFC764BE`
+
+## Adviser visibility and the opening briefing
+
+The final desktop compiles cleanly and passes **2,515 native assertions**, followed by its separate six-page rendering/save smoke run. The simulation is byte-identical to the previously verified `gathering-21` assembly, so its 478,794-assertion result remains applicable; the core suite was not repeated for this presentation change.
+
+| Review | Assertions | Evidence |
+| --- | ---: | --- |
+| Native reproduction and repaired selection/tab visibility, actual warnings and opening behavior | 90 | [Visibility review](../artifacts/adviser-return-review/README.md) |
+| Opening announcement, dismiss/meet choices, long names, first-show and load behavior | 34 | [Opening review](../artifacts/advisory-opening-review/REVIEW.md) |
+| Adviser, council and condition regressions, compact speech fit and input isolation | 778 | [Adviser regression](../artifacts/advisory-regression-review/REVIEW.md) |
+| Native autoplay timer, manual takeover, camera and command behavior | 215 | [Controller](../artifacts/advisory-controller-review/REVIEW.md) |
+| V1–V10 replay, complete game/RNG/journal preservation, gathering campaign and artwork | 1,398 | [Desktop integration](../artifacts/advisory-release-review/REVIEW.md) |
+
+The released `gathering-21` was reproduced with a still-unread salt warning: a native banner click opened the inspector and suppressed its adviser card, and Economy also hid it. Adviser-routed events consequently had no automatic visible explanation in those contexts. A previously hidden guidance preference also silently acknowledged a fresh orientation. The repair preserves cards beside the inspector in a separate compact area, makes them visible on the other main tabs, and restores optional guidance for a genuinely new story. Modal decisions and active camera gestures retain precedence. Background card clicks and wheel input cannot activate obscured controls.
+
+The new parchment briefing shows actual people, language, place, food and salt, immediate choices and the four advisers. Enter, Escape and Begin dismiss freely, including with zero actions. Meet advisers opens their profiles while leaving unrelated warnings unread. Existing saves do not replay the opening, including when loaded before a native first-show event. Rejected loads preserve the current presentation and game. Normal and minimum-client renders were inspected, including long names, simultaneous adviser/inspection panels and all three complete introductory paragraphs.
+
+The final [smoke output](../artifacts/advisory-smoke/output.log) covers six pages/subviews, exact-pixel fog and Atlas controls, drawing/state/RNG invariance, map picking, events, V10 save/replay, atomic save replacement and rejected malformed loads. All fixtures and windows belong to the reviews; player saves and running sessions remain untouched.
+
+Final SHA-256:
+
+- `Clio.exe`: `B379E66808E2BB56CAF324204AC699FE3196033782C60B3587317B0CA321173B`
+- `Clio.Simulation.dll`: `AB4696D83F90CEB4EEDEE116BEEB0C453BE66F9FBC83C2B0C54A93F5EFC764BE`
+
+## Gatherings and readable map opportunities
+
+The final simulation passes **478,794 assertions in 261.23 seconds**, including 183 new gathering checks. The final desktop passes **3,093 native assertions**, followed by the separate six-page rendering/save smoke run. Both assemblies compile cleanly.
+
+| Review | Assertions | Evidence |
+| --- | ---: | --- |
+| Complete core, legacy fingerprints, long campaigns and new gathering rules | 478,794 | [Core](../artifacts/gathering-core-review/REVIEW.md) |
+| V1–V10 replay, migration, physical meeting campaign, gifts and exact ledgers | 1,398 | [Desktop integration](../artifacts/gathering-review/REVIEW.md) |
+| Gathering choices, native input, records, privacy, long names and four-voice text fit | 408 | [Gathering UI](../artifacts/gathering-ui-review/REVIEW.md) |
+| Existing council, side guidance and condition UI | 681 | [UI regression](../artifacts/gathering-ui-review/regression/output.log) |
+| Raised badge picking, actual move costs, fog, minimum viewport and modal blocking | 85 | [Map opportunities](../artifacts/gathering-marker-review/REVIEW.md) |
+| Native autoplay timer, manual takeover, actor/camera behavior and V10 replay | 215 | [Controller](../artifacts/gathering-controller-review/REVIEW.md) |
+| Existing council opinions and read-only evidence | 306 | [Council policy](../artifacts/gathering-council-policy-review/REVIEW.md) |
+
+A real saved campaign runs from the existing V9 world through recorded enablement, an accepted invitation, ordinary guest travel, a physical meeting, an exact food/salt gift, a return agreement and a fulfilled return. Full state and journal round trips cover the active stages. Refused invitations still pay the disclosed preparation cost; invalid actions spend nothing. Core and UI checks cover missed attendance, hostile or unavailable participants, blocked approaches, real departure requirements, donor reserves including companion care, stale confirmations and hidden records.
+
+Known compass, grain and salt badges are directly hoverable even where their raised artwork lies outside the ground polygon. Dedicated tooltips explain the opportunity, selected-band movement cost and actual action, with immediate badge/hex emphasis. Unit stacks retain priority; unseen terrain and resources cannot change the exposed notes. Normal and minimum-size images were inspected, including very long custom names in the confirmation panel. [Normal compass hover](../artifacts/gathering-marker-review/01b-seeded-compass-hover.png), [gathering accounts](../artifacts/gathering-review/gathering-trade-ledger.png).
+
+The final [smoke run](../artifacts/gathering-smoke/output.log) verifies six pages and subviews, map picking, exact-pixel fog/Atlas controls, drawing/state/RNG invariance, events, save/replay, atomic save replacement and malformed-load rejection. Reviews use isolated fixtures and test-owned hidden windows; player sessions and saves are untouched. New stories use V10. Preserved older binaries provide the frozen replay baselines; no historical fingerprint was regenerated from the new rules.
+
+Final SHA-256:
+
+- `Clio.exe`: `E802E66561AD603399242DA93BA948974EC58590E10185D2C4ED3CA395E97221`
+- `Clio.Simulation.dll`: `AB4696D83F90CEB4EEDEE116BEEB0C453BE66F9FBC83C2B0C54A93F5EFC764BE`
+
+This is the first gathering slice. It does not implement the proposed assembly, access-right, chiefdom or Agricultural Revolution systems. Their notes remain in [future development](FUTURE_DEVELOPMENT.md).
+
+## Four voices at the council
+
+The final `council-20` desktop compiles cleanly as C# 5 with four embedded original painted portraits. **2,517 native assertions** pass against the final executable, followed by its separate six-page rendering/save smoke checks:
+
+| Review | Assertions | Evidence |
+| --- | ---: | --- |
+| Distinct opinions, observed evidence, competing priorities, legacy fission and full state/RNG purity | 306 | [Council policy](../artifacts/council-policy-review/REVIEW.md) |
+| Four voices, preference, text fit and inspection routing | 506 | [Council UI](../artifacts/council-ui-review/REVIEW.md) |
+| Existing side guidance and condition UI behavior | 175 | [Side cards and alerts](../artifacts/council-ui-review/output.log) |
+| V1–V9 replay, household accounting and embedded artwork | 1,315 | [Desktop integration](../artifacts/council-review/REVIEW.md) |
+| Native autoplay timer, actor/camera changes, manual takeover and V9 replay | 215 | [Controller](../artifacts/council-controller-review/REVIEW.md) |
+
+The four advisers evaluate the same factual concern and offer their own recommendation, its cost, and an attributed opposing reply. Tests cover supplies, threats, founding guidance, real daughter creation, dispositions, wandering, drift, recorded secession, discoveries and companions. Actual Classic nontribal fission receives truthful immediate-independence advice. Hidden terrain, enemies and seceded inventories cannot change observable evidence or leak into a target. The complete game and random state remain unchanged by evaluation, selection, preference and rendering.
+
+The new council keeps all four portraits accessible, with separate concern filters and a quiet profile view when no warnings are active. Favoring a voice changes the default ordinary speaker, while urgent and critical warnings retain their specialist; it does not change report priority, acknowledgements, autoplay or game rules. The preference lasts only for the application session. Stale callbacks cannot acknowledge a later occurrence or unseen escalation. Links select the actual advised household and subview. Missing former-household targets leave counsel open instead of navigating to unrelated records; observed foreign records preserve the commanded household.
+
+Normal, maximum-name and 1034×661 client layouts were rendered and visually inspected. All four voices, map side portraits, urgent overrides, foreign independence, quiet profiles and the corrected two-line preference note remain legible. Portrait resources load from a detached working directory with no loose assets, and restore the drawing transform and clip.
+
+The final [six-page smoke run](../artifacts/council-smoke/output.log) passes map picking, exact-pixel fog/privacy and Atlas controls, drawing/state/RNG invariance, page/subpage and event rendering, save/replay, replacement and malformed-load rejection. The controller recorded zero camera-follow failures. Reviews use isolated fixtures and test-owned hidden native windows; no player session or save is changed.
+
+The simulation DLL is byte-identical to `peoples-19`, whose 478,611-assertion core result remains recorded below. The complete core suite was not repeated for this presentation change. Save format V9 and prior story compatibility are retained.
+
+Final SHA-256:
+
+- `Clio.exe`: `F900CB856C5EAEE1907B0DA3462348014168E039CDDAB5A129BF12048BB84FC2`
+- `Clio.Simulation.dll`: `A54D7586DBD9D39B461080FF8DF147450B3C8023446F6D7B87D3F914CD857378`
+
+## Dispositions, independence and side advisers
+
+The final `peoples-19` desktop compiles without warnings. Its exact simulation assembly passes the complete **478,611-assertion core suite**, including all existing legacy suites and 3,909 new personality checks. Native checks cover the new rules, presentation and older story compatibility:
+
+| Review | Assertions | Evidence |
+|---|---:|---|
+| Complete core, old fingerprints and personality campaigns | 478,611 | [Core and balance evidence](../artifacts/personality-review/REVIEW.md) |
+| V1–V9 replay, migration, autonomous movement and household ledgers | 1,301 | [Desktop integration](../artifacts/peoples-review/REVIEW.md) |
+| Automatic fullscreen, restore, aspect ratios and input | 162 | [Startup and native windows](../artifacts/startup-review/REVIEW.md) |
+| Side guidance, current condition UI and pure adviser policy | 226 | [Adviser side cards](../artifacts/adviser-side-review/REVIEW.md) |
+| Personality displays, deadlines, Hold and ownership guards | 77 | [Units and band cards](../artifacts/personality-ui-review/REVIEW.md) |
+| Native autoplay timer, actor/camera changes, takeover and V9 replay | 215 | [Controller review](../artifacts/peoples-autoplay-review/REVIEW.md) |
+
+Four unmodified 120-turn autoplay campaigns produced **11 visible secessions with dispositions versus zero under the prior behavior**. All four original tribes survived in both modes; the combined 3,750 decisions made progress without rejected-order loops. Twelve supplied ten-close manual scenarios produced six secessions versus zero, with 33 ordinary voluntary journeys. These are comparative test scenarios, not a guarantee for every seed or a claim of final balance.
+
+A separate desktop campaign reaches Turn 120 with nine voluntary journeys and three independent peoples. Its population and food receipts reconcile after every command, and the complete V9 game, receipts, journal and RNG state replay exactly. V1–V8 compare against historical binaries/fingerprints; V9 records whether dispositions applied at founding or were introduced by `enable-personalities` after replay. Invalid loads preserve the active story.
+
+The native startup event enters borderless fullscreen on the current monitor and offers a dismissible introduction. F11 restores the prepared window exactly. Side advisers prioritize current dangers and important developments, yield to map inspections, and expose fuller counsel without issuing a game order. Tests cover repeated/stale dismissal, optional guidance, retirement after secession/death, ordinary salt warning presentation, actual-loss modal priority, privacy, long names and minimum client dimensions. Dispositions and actual near/far deadlines remain legible; Hold spends the correct household's remaining actions and prevents voluntary travel while retaining normal upkeep/contact rules.
+
+The final six-page smoke run passes map picking, pixel privacy, Atlas positive controls, drawing/state/RNG invariance, page/subpage and event rendering, save/replay, replacement and malformed-load rejection. [Smoke output](../artifacts/peoples-smoke/output.log). All tests use isolated fixtures and test-owned native windows without changing the player's open game or saves.
+
+The **1,981 native assertions** include real WinForms autoplay timer ticks, suspension during map gestures/navigation, actor switching and camera following, manual takeover through advisers and P, full V9 replay, salt-warning specificity, historical modal queue/resume and event-pause preferences. A shortened ten-turn fixture still exercises three different controlled actors; the added timer/event tests use bounded waits. No camera-follow failure occurred. [Controller output](../artifacts/peoples-autoplay-review/current-output.log).
+
+Final SHA-256:
+
+- `Clio.exe`: `DF846BFEC860436072A5942463FBF79202459129B0E3053210BCA60594E82185`
+- `Clio.Simulation.dll`: `A54D7586DBD9D39B461080FF8DF147450B3C8023446F6D7B87D3F914CD857378`
+
+## Diplomacy after the first separation
+
+The final `diplomacy-18` desktop compiles without warnings and passes **614 focused native assertions**, plus its six-page rendering/save smoke checks:
+
+| Native review | Assertions | Evidence |
+|---|---:|---|
+| Secession gate, observed foreign polities, relations and persistence | 52 | [Diplomacy policy](../artifacts/diplomacy-policy-review/REVIEW.md) |
+| Six-tab navigation, blank page, records, inspection and privacy | 57 | [Diplomacy UI](../artifacts/diplomacy-ui-review/REVIEW.md) |
+| V1–V8 replay, upgrades and household accounting | 505 | [Integration](../artifacts/diplomacy-review/REVIEW.md) |
+
+The page body stays pixel-identical and free of content controls for a new story, four known starting founders, and a controlled daughter band. A real split followed by sixteen missed reunion closes unlocks it only on the recorded secession; fifteen closes remain locked. The derived records include living observed foreign members only, group bands by polity, retain recorded player-origin lineage, and use actual feuds for Enemy status. Loaded legacy independent splits do not invent a qualifying secession. An actual long V7 write/reload preserves the game and derived diplomatic report.
+
+All six navigation slots were clicked in native and 1034×661 client layouts, including the separate History and Diplomacy mappings. Tests cover actual hostile encounters, visibility loss after a stale inspection button, Atlas hidden-data pixel invariance, actor-preserving inspection, pagination, adviser-modal protection and pure rendering. Blank, neutral, enemy, long-name, minimum-size and paged screens were visually inspected.
+
+The smoke run passes all six pages, subpages, events, map picking, known-land pixel privacy and Atlas controls, drawing/state/RNG invariance, save replay, replacement and malformed-load rejection. [Smoke output](../artifacts/diplomacy-review/smoke-output.log). All processes and fixtures are isolated from the player's game and saves.
+
+The simulation DLL is byte-identical to the preceding release. No simulation rule, diplomatic command or save field was added; the full core suite was not repeated. The page currently reports Neutral or Enemy and neighboring presence; friendship, rivalry and treaty mechanics remain future work.
+
+Final SHA-256:
+
+- `Clio.exe`: `B84F99F50270874A83C830EAC452B76C4A2F2D813C3B03DE0A95A6D90DA9925C`
+- `Clio.Simulation.dll`: `435BFD9C821BAEA5D2681D3587C5B964C94C64C7C714BEF7A7C0727B43DCE252`
+
+## Economic and military advisers
+
+The final `advisers-17` desktop compiles without warnings and passes **819 focused native assertions**, plus native rendering and save smoke checks:
+
+| Native review | Assertions | Evidence |
+|---|---:|---|
+| Current-state advice, forecast outcomes, hostility and knowledge boundary | 51 | [Adviser policy](../artifacts/adviser-policy-review/REVIEW.md) |
+| Council, notices, acknowledgement, links, input and text fit | 69 | [Adviser UI](../artifacts/adviser-ui-review/REVIEW.md) |
+| V1–V8 replay, upgrades and exact household accounting | 505 | [Integration](../artifacts/advisers-review/REVIEW.md) |
+| Real autoplay timer/controller, actor switches, camera and takeover | 194 | [Controller log](../artifacts/advisers-review/autoplay/current-output.log) |
+
+Policy checks compare warnings with actual turn-end hunger and salt losses. They cover controlled daughters, dead households, self-sustaining camps, companion care, thresholds and Warning/Urgent/Critical escalation. Military advice requires established hostility and explored same/adjacent land, with one report per enemy. Neutral, distant, dead and unknown enemies are excluded. Evaluation preserves the complete game and random state.
+
+UI checks cover the C shortcut, council pause/manual close, blocked gameplay keys and map input, economic links to the affected daughter, observed-enemy inspection preserving the correct actor, and rejection of a target that is no longer observed. Dismissal remembers the displayed severity and occurrence; an old close button cannot acknowledge an unseen escalation or a later recurrence. History notices remain recorded when adviser notices use their compact display area. Normal and long-name council pages, pagination, map notices, hidden-enemy mutations and the 1034×661 client layout were rendered and inspected. The longest tested 40-character names retain the complete main title and explanation at 22px and 16.5px; ordinary text remains larger.
+
+The final smoke run passes map picking, known-land pixel privacy, Atlas positive controls, drawing/state/RNG invariance, page/subpage and event rendering, save/replay, atomic save replacement and malformed-load rejection. [Smoke output](../artifacts/advisers-review/smoke-output.log). All tests use isolated fixtures and hidden processes without touching a player session or save. These are native handler/timer/render checks, not full OS input automation.
+
+The simulation DLL remains byte-identical to `atlas-16` and `landscape-15`. No simulation rules or save format changed, and the complete core suite was not repeated. Adviser acknowledgements are presentation state and reset after a successful load or new story. Older revision results below are historical evidence.
+
+Final SHA-256:
+
+- `Clio.exe`: `DC1AA10D727AB9CACB2479CCA0C34D11703EEB1279A49AAD262D0DDC29645778`
+- `Clio.Simulation.dll`: `435BFD9C821BAEA5D2681D3587C5B964C94C64C7C714BEF7A7C0727B43DCE252`
+
+## Atlas framing, crowded hexes and band navigation
+
+The final `atlas-16` desktop compiles without warnings and passes **688 focused native assertions**, plus its native rendering/save smoke checks:
+
+| Native review | Assertions | Evidence |
+|---|---:|---|
+| V1–V8 replay, upgrades and exact tribal accounting | 505 | [Integration](../artifacts/atlas-review/REVIEW.md) |
+| Selected-band card, crowded roster, privacy and minimum-window input | 73 | [Band UI](../artifacts/band-panel-review/REVIEW.md) |
+| Next-ready selection and known-land reunion routes | 39 | [Navigation](../artifacts/band-navigation-review/REVIEW.md) |
+| Bounded crowded-hex drawing, complete group access and badge input | 31 | [Crowd renderer](../artifacts/crowd-renderer-review/REVIEW.md) |
+| Connected relief, forests, rivers and hidden-land privacy | 40 | [Landscape art](../artifacts/atlas-relief-review/REVIEW.md) |
+
+The crowd fixture creates twelve actual controlled tribal bands and twenty-four animal groups on one cell. The map keeps a representative party, at most one animal counter and a group-count badge, while the roster retains all 36 IDs. Actual scaled mouse dispatch opens the roster. A regression locates a badge extending over a different geometric hex and verifies that hover preview and right-click use the badge's cell, preserve the commanded actor and open the correct encounter without spending an action. Resources yield space to units, with at most one opportunity beacon per unoccupied cell.
+
+Navigation checks cover manual takeover, ready-band cycling, dead/foreign/stale actors, reunion contact status, terrain action costs, remaining actions, blocked and unknown routes, and live leader movement. Reunion paths are previews, not queued orders. Band-card tests distinguish tribe totals from each household's supplies, test pagination and stale targets, and verify that overlays block map input. The 1034×661 client layout, crowded roster, expanded edge tooltip, terrain and reunion route were rendered and visually inspected.
+
+The final native smoke checks pass map picking, exact-pixel known-land privacy in Terrain, Speech and Polities, hidden-neighbor mutations, Atlas positive controls, drawing/state/RNG invariance, five-page and subpage rendering, save/replay, save replacement and invalid-load rejection. Whole Atlas retains its observational debug behavior, including unseen counters; unexplored places cannot open an inhabitants roster or receive movement orders. [Smoke output](../artifacts/atlas-review/smoke-output.log).
+
+No simulation source or save format changed. The shipped simulation DLL is byte-identical to `landscape-15`; its 474,702-assertion core run below is retained evidence, not a new run for this presentation revision. Frozen earlier replay fingerprints were not regenerated. All tests use isolated fixtures and hidden processes, without controlling the player's window or saves.
+
+Final SHA-256:
+
+- `Clio.exe`: `7DBA7352490F10562BCDE7A9F0E4E279521D0430C34F5B71075F45E8C70491ED`
+- `Clio.Simulation.dll`: `435BFD9C821BAEA5D2681D3587C5B964C94C64C7C714BEF7A7C0727B43DCE252`
+
+The following sections retain results for earlier named revisions.
+
+## Salt, tribal households and landscape travel
+
+The complete simulation suite passed **474,702 assertions in 258.84 seconds** against the final `landscape-15` DLL. This includes **9,044 salt**, **8,035 tribe**, and **8,798 terrain** assertions, plus the existing geometry, language, historical-template, naming, time, domestication, encounter and autoplay checks. Counts include repeated invariants across worlds and turns, not that many independent scenarios. [Full core output](../artifacts/landscape-review/core-output.log).
+
+Salt trials kept all twelve tested bands alive through turn 141. All four tribal trials reached turn 81 and included 446 orders addressed to a daughter. All four terrain trials reached turn 101; deterministic twin replays and focused cases cover actual two-action movement, encounter approaches, river visibility and NPC effort limits. These establish tested behavior, not final game balance or guaranteed survival.
+
+The final executable and DLL also passed **898 focused native assertions**:
+
+| Native review | Assertions | Evidence |
+|---|---:|---|
+| V1–V8 replay, upgrades and exact tribal accounting | 505 | [Integration](../artifacts/landscape-review/REVIEW.md) |
+| Real autoplay timer/controller, actor switches, camera and takeover | 194 | [Autoplay](../artifacts/tribes-autoplay-review/REVIEW.md) |
+| Useful-place drawing, river privacy, movement and approach costs | 43 | [Terrain/map](../artifacts/terrain-map-review/REVIEW.md) |
+| Daughter selection, supplies, orders, encounters and stale controls | 44 | [Tribal Units](../artifacts/tribe-units-review/REVIEW.md) |
+| Floating controls, guide, text fit and visual toggle | 33 | [Landscape UI](../artifacts/landscape-ui-review/REVIEW.md) |
+| Salt ledger, forecasts and household links | 40 | [Salt UI](../artifacts/salt-ui-review/REVIEW.md) |
+| Fatal causes, final household, dismissal and minimum-window ending | 39 | [Ending](../artifacts/ending-review/REVIEW.md) |
+
+Historical compatibility uses frozen original V1–V5 fingerprints and actual V6/V7 game and journal hashes captured from the preserved `tribes-14` binaries. New V8 journeys reproduce the complete game, river geography, household accounts, journal and private random streams. Invalid loads leave the active story unchanged. Normal Load replays first, then records current-rule introductions for future play; it does not rewrite past movement or annex old independent peoples.
+
+The final native smoke run passed exact-pixel known-land privacy in Terrain, Speech and Polities, hidden-neighbor mutations, Atlas positive controls, rendering/state/RNG invariance, picking, the main pages and Economy/Culture subpages, save/replay, atomic replacement and malformed-load rejection. Starting map, river, movement/encounter costs, opportunity guide, salt, tribal Units and ending screens were visually reviewed, including minimum-window guide and ending layouts. All checks use hidden isolated processes and fixtures, never the player's live window or saves. [Smoke output](../artifacts/landscape-review/smoke-output.log).
+
+Local smoke observations at 1600×960 were 37.8 ms for a camera preview and 6.1 ms for a cached regional redraw. Initial regional drawing took 254.4 ms and warmed full drawing took 59.2 ms. These are single-run observations, not a frame-rate guarantee. The map remains native 2D illustration over a globe; mountains and river crossings use the same two-action budget shown in the UI. Glowing opportunities still require ordinary gathering/exploration actions.
+
+Final SHA-256:
+
+- `Clio.exe`: `E788F9BA325885C75B41A5ED5568A059137834A6014878F897162BD9E4EC11FB`
+- `Clio.Simulation.dll`: `435BFD9C821BAEA5D2681D3587C5B964C94C64C7C714BEF7A7C0727B43DCE252`
+
+The sections below retain evidence and behavior descriptions for earlier named revisions. They are historical records, not additional runs or current limitations of `landscape-15`.
+
+## Right-click orders and reference-inspired artwork
+
+The `orders-12` release passed **93 right-click order assertions**, **115 map interaction assertions**, **67 card checks**, **110 ledger/replay assertions**, **25 unit-art checks** and **32 terrain checks**: **442 focused checks** in total. Its native smoke run also passed exact-pixel fog privacy, picking, main pages, save/replay, replacement and rejected loads. No simulation source or save format changed in that revision; the full core suite was not repeated then.
+
+The commanded band is separate from the inspected place. Tests compare a real right-click move with direct `Game.Move`, including companions, actions, food, the complete game state and private RNG. V1/V5 replays and a seeded committed encounter reproduce exactly. Invalid terrain, unknown atlas cells, ice reserves, stale/dead/non-player selections, UI overlays, drag and letterbox input add no movement command. Occupied destinations open the existing encounter sheet with the destination's group before commitment. [Order evidence](../artifacts/orders-review/REVIEW.md).
+
+Original procedural parties, cloth standards and gold command rings preserve picking and identity at regional and atlas scales. Terrain fixtures cover ten biomes, repeated-render determinism, navigation subsets and unchanged game state. Known-land, detail, atlas, sprite sheets and biome comparisons were visually inspected. [Unit art](../artifacts/unit-party-review/REVIEW.md), [terrain comparison and timing limits](../artifacts/terrain-12-review/REVIEW.md).
+
+Observed integrated draw times on the final build were approximately 29.2 ms for a camera preview and 5.1 ms for a cached regional redraw; these are local measurements rather than frame-rate guarantees. Larger terrain sprites cost more in isolated drawing tests, so camera movement uses fewer of the same placements. Full illustration returns after settling.
+
+This is native 2D illustration over the globe. It does not claim Civ IV's 3D terrain, animated character models or dynamic lighting. Player-controlled movement remains one adjacent hex per action; companions follow the band and multi-turn paths are not queued. All reviews run hidden isolated processes rather than controlling the player's game window.
+
+## Quieter map and contextual information
+
+The Map uses a full-width canvas, a slim household ribbon, six essential dock controls, and grouped Map views, Orders and Watch settings menus. Delayed hover notes and dismissible selection cards provide local facts and relevant ledger links. Ordinary event notices are compact; important event and encounter reading sheets retain their existing behavior. The simulation and save format are unchanged.
+
+The native `build.ps1 -Render` checks pass against this release, including map picking, exact-pixel fog privacy, all main pages and subpages, event rendering, save/replay, replacement and rejected loads. The existing **110 ledger desktop assertions** and **113 Economy checks** also pass against `map-11`, preserving replay baselines, navigation, Units ownership, economic accounting and hidden-household privacy. The complete core suite was not repeated for a presentation-only change.
+
+The release also passes **115 map interaction assertions** and **67 card checks**: a real delayed tooltip timer, pure selection and hover, unseen-data pixel invariance, stacked unit selection, stale target handling, menu/card/toast hit protection, menu switching, drag/wheel dismissal, scaled and letterboxed picking, deep links and replay resets. The four focused suites total **405 checks**.
+
+Known and unknown land, band and animal cards, domestic benefits, hostile dragons, long names and edge hover placement were rendered and visually inspected. The compact paragraphs were measured and shortened where the installed fonts would clip them. [Card review evidence](../artifacts/map-card-review/REVIEW.md) and [map input review](../artifacts/map-review/REVIEW.md) record the focused checks and final binary hashes. These are isolated native rendering and handler checks, not foreground OS mouse automation; no player process or save was touched.
+
+## Zholhen, Culture, Economy and Units
+
+The main navigation is Map, Economy, Culture, Units and History. Culture contains Practices and Language; Economy contains Overview, Demographics, Resources, Trade and Finance. The Units roster lists only the living commanded band and its owned living companions, with role filters, stable selections, pagination and map-inspector links. Daughters remain autonomous.
+
+New Zhol stories explicitly save **Zholhen** as the founding name, including when the New Story name input is blank. Older blank-name stories retain their released naming recipe and custom names stay authoritative. No simulation source or save-format change was needed for this presentation revision; the preceding 448,825 core-assertion run below remains historical evidence rather than a newly repeated core run.
+
+Economy displays recorded demographic and provision changes, the actual gathering multipliers, domestic benefits and care, and conditional end-turn forecasts from the shared simulation helpers. Finance uses provisions rather than inventing a currency balance. Trade lists explored peoples and explicitly states that goods exchange, prices and trade orders are not yet simulated.
+
+The final release passes **110 focused desktop assertions** covering eight actual V1–V5 replay baselines, explicit Zholhen naming, Culture/Language navigation and paging, event deep links, Units ownership/filtering/stale selections, Finance arithmetic, and hidden-household privacy. [Desktop regression evidence](../artifacts/ledgers-review/REVIEW.md).
+
+It separately passes **113 Economy checks** covering all five subpages in opening, recorded, dense, hungry and ended states; complete rendering purity; actual twelve-turn provision reconciliation; shortfall and terminal accounting; both pagers; and explanatory text fit. An actual Classic dragon hunt supplies a regression fixture for encounter deaths before and after upgrading to MobileUnits. Both the cause row and population-chart footnote retain those deaths. Normal, dense and minimum-window layouts were inspected. [Economy evidence](../artifacts/economy-review/REVIEW.md). Both harnesses record hashes matching the final release; no player process or save was touched.
+
+`.\build.ps1 -Render` passes the native smoke checks: all five main pages plus Economy and Culture sub-tabs render, map picking and fog/privacy checks pass, and save/replay, replacement and invalid-load checks succeed. Earlier named validation runs follow below.
+
+## Turn iterations and cultural place names
+
+The complete core suite passes **448,825 assertions**, including **5,391 place-name checks**, against the final simulation source. The initial `.\build.ps1 -Test -Render` run passed 448,822; the final isolated core run adds three assertions for attacking a neutral foreign companion without borrowing its owner's or a bystander's maps. The final `.\build.ps1 -Render` native build and smoke run also pass. Naming checks cover distinct local names for every hex, independent same-language discoveries, exact foreign-name adoption and relaying, stable labels after later arrival and language branching, peaceful contact and attack exclusion, inherited daughter maps, read-only queries, deterministic replay and legacy upgrades. The earlier rules and released legacy fingerprints remain covered. Most counts are repeated invariants across cells or states, rather than that many separate scenarios.
+
+The interface presents **Map, Economy, Culture, Languages, History** and measures progress in turns. New Story has no calendar selector; older stories retain their simulation calendars internally. Names are displayed on individual known hexes and in a dedicated inspector, with event notices for borrowed maps. [Implemented naming rules and limits](PLACE_NAMES.md).
+
+The focused desktop review passes **223 assertions** against the released binaries. Eight V1–V4 fixtures match actual old-build core hashes and preserve their original save bytes. V5 upgrades and a 37-turn, 96-command journey replay every people's remembered names and sources; eleven malformed V5 fixtures leave the active story unchanged. Five-page exact-pixel checks protect hidden foreign maps, including the unknown original author of a relayed name. [Replay and privacy evidence](../artifacts/place-review/REVIEW.md).
+
+The isolated native presentation review passes **1,098 assertions** against the final `places-09` binaries: all four saved calendars display turns, New Story has no pace choice, five renamed pages navigate and render, turn advancement agrees with the displayed labels, and a place-name event opens the Names inspector. Direct, inherited, shared and unrecorded name views and the simplified New Story dialog were visually inspected. [UI review evidence](../artifacts/turn-ui-review/REVIEW.md). These are native rendering and handler tests, not foreground OS input automation.
+
+The native smoke run passes exact-pixel fog/privacy checks in Terrain, Speech and Polities, map picking, drawing/state purity, five-page rendering, save/replay, atomic replacement and rejected loads. The following sections retain evidence for earlier named revisions.
+
+## Fullscreen revision
+
+Command:
+
+```powershell
+.\build.ps1 -Render
+.\artifacts\fullscreen-review\review.ps1
+```
+
+The focused native review passes **150 assertions** against the final `fullscreen-08` binaries. It verifies full-monitor borderless bounds; exact normal and maximized window restoration; F11, Alt+Enter and held-key suppression; event/encounter preservation and Escape ordering; footer controls; resize gesture cancellation; and current-monitor refitting after a local display-change message. Rendering and input checks cover 1440×1000, 1600×960, 1920×1080 and 2200×900 clients, with proportional artwork, correct map picks and no map input through the surrounding margins. Fullscreen changes preserve the simulation, random streams, journal, commands and autoplay state.
+
+The native smoke run also passes five-page rendering, exact-pixel fog/identity checks, map picking, save/replay, atomic save replacement and rejected-load checks. Fullscreen world/event and tall/ultrawide screenshots were inspected. [Focused evidence, hashes and reproduction notes](../artifacts/fullscreen-review/README.md) distinguish hidden native-window and handler tests from foreground OS input automation or physical monitor hotplug testing. No running player process was changed. No simulation source changed in this revision; the complete core count below is from the preceding Zhol run, not a new fullscreen core run.
+
+## Zhol revision
+
+Command used for `zhol-07`:
+
+```powershell
+.\build.ps1 -Test -Render
+```
+
+The Zhol revision's complete core suite passes **443,434 assertions**, including **822 Zhol checks**, **813 founding-template checks** and all retained world/language/simulation, autoplay, time, domestic and encounter checks. The new checks verify the exact proper name and twelve roots, frozen v1 profile, distinct people name, inventory validity, seed independence, descent, borrowing, parent immutability, other founders and gameplay parity. Most assertions are repeated geometric or state invariants across cells and turns, not that many independent scenarios.
+
+Its native desktop review passes **1,951 assertions** against the final `zhol-07` binaries: all five selector mappings, both dialog constructors, actual preview text fit, default game language, fresh-dialog Zhol defaults after older loads, explicit alternatives, custom people names, V4 Zhol replay and exact save bytes, original V1–V4 roots/headers, rejected-load atomicity, and rendering purity. The Zhol New Story, Languages and World screens were rendered and inspected. Reproduce with `artifacts/zhol-review/desktop-review.ps1`; hashes and output are stored alongside it. The complete native smoke run also passes five-page rendering, exact-pixel fog/identity checks, map picking, save replacement and replay. These are native render/handler tests, not full OS input automation.
+
+The following table retains the earlier chapters-05 checks, whose core aggregate was **437,953 assertions**. Separate journal and native-dialog checks below are not included in that core total.
+
+| Area | Evidence |
+|---|---|
+| World | 214,430 assertions; subdivisions 0–4 and six seeds; connected reciprocal adjacency; exactly 12 pentagons; remaining cells hexagons; shared corners; complete 4π spherical area; pole connectivity; deterministic generation; all ten biomes |
+| Languages | 6,903 assertions; 45 seed/palette combinations; repeatable lexicons; consistent inherited sound laws; parent immutability; stable naming recipes; multigeneration branches; borrowing provenance; custom inventories |
+| Simulation | 196,268 assertions; rejected commands do not mutate stocks/actions/random state; food/population bounds; fission conservation; one animal contact per turn; deliberate domestic lineage formation; garden security/reset rules; habituated wildlife reproduction and resumed migration; terminal state |
+| Repeatability | Eight seeds run through paired 120-turn policies; state and chronicles compared, including random-stream state |
+| Native presentation | Actual 1600×960 renders of World, People, Knowledge, Languages and Chronicle, plus planetary zoom and the event reading sheet |
+| Map interaction | Visible interior cell centers pick back to their cell IDs |
+| Persistence | Played commands save/load to the same turn/population/food; replacing an existing save succeeds; invalid-version load is rejected without changing the active story |
+
+The retained legacy food-aware policy survived all eight 120-turn runs without hunger events. Ending populations ranged from 383 to 417, with zero to four domestic groups. These legacy results do not describe the new aggregate historical calendar or its revised lineage-support limits. They show a viable tested path, not balance or guaranteed success for an uninstructed player.
+
+## Mobile units and encounters revision
+
+Encounters-06 adds individually selectable moving groups, targeted approaches/attacks, species-specific trust, persistent wounds, band feuds, foreign companion combat and ownerless-companion release. V4 records the initial rules and supports a logged Classic-to-MobileUnits transition without changing earlier replay semantics. [Implemented rules and limitations](UNIT_ENCOUNTERS.md).
+
+The isolated renderer harness passes **4,918 assertions** plus the existing exact-pixel terrain/speech/polity privacy and identity checks. It verifies dense 36-group picking at regional and globe scale, moving band/animal hit targets, final arrival frames, fog transitions, clipping and full simulation/encounter/RNG purity. An actual end-chapter fixture moves an independent band, its dogs and wild deer; their records and presentation transitions are checked. Regional, dense-stack, movement, wound and foreign-domestic-hostility renders were inspected. Most of this count consists of sampled clipping pixels. Reproduce with `artifacts/mobile-renderer-review/renderer-review.ps1`.
+
+The journal checks pass **7,556 mobile assertions** and all **9,510 retained Classic assertions**. Coverage includes exact selected targets, trust/chances, wounds/casualties, NPC raids, terminal attacks and approaches, foreign-companion feuds, immediate surviving companion releases, hidden-activity privacy, rules upgrades and complete paired replay with gross food/population reconciliation. Four autoplay histories include actual autonomous encounters and animal movement; controlled combat fixtures exercise difficult branches. Reproduce with `artifacts/encounters-review/journal-mobile-review.ps1` and `artifacts/chapters-review/journal-review.ps1`; [journal evidence and scope](../artifacts/encounters-review/JOURNAL_REVIEW.md).
+
+The complete core suite passes **442,458 assertions**, including **4,505 mobile encounter assertions** and all retained checks. Five paired mobile campaigns reach Year 3,000 with zero hunger events in these fixtures, 27–70 people, two companion groups each and 0–12 player-involved attacks. Their animal movement records range from 3,213 to 4,931. These outcomes demonstrate working autonomous histories, not guaranteed survival or calibrated historical balance.
+
+The desktop harness passes **113 assertions against the final encounters-06 binaries**. It covers exact selected IDs, combined adjacent encounters, hostile occupied places, stale/dead/hidden selections, foreign companions, modal input blocking, actual WinForms autoplay timer takeover, V1–V4 replay and upgrades across all 16 pace/culture combinations, atomic invalid-load rejection, and locked-save failure/retry behavior. Fixtures are isolated from player saves. The final native smoke run also passes map picking, exact-pixel privacy, save/replay and five-page rendering. Actual minimum-window renders at 1050×700 outer / 1034×661 client fit the animal, lost-selection, dragon and foreign-companion views; secondary annotations remain small. Reproduce with `artifacts/encounters-review/desktop-review.ps1`; [desktop evidence and scope](../artifacts/encounters-review/DESKTOP_REVIEW.md). Prior chapters-05 event-controller counts below describe that earlier revision.
+
+## Historical chapters and household revision
+
+The chapters-05 build adds a compact status ribbon, larger central map, right-hand Place/Band/Animals inspector and persistent bottom orders. The five-page interface includes a People ledger with actual population history, recorded births and losses, gathering/hunting totals, household forecasts, domestic lineages and known-band links. Event cards, full reading sheets and a persistent archive explain material changes. Autoplay can flow through events or pause for major developments.
+
+New stories offer 25 years, 100 years, or undated chapters. Relative calendars start at Year 0; each chapter is one aggregate resolution, with provision capacity representing support across its interval. Shared `BandEconomy` helpers drive both simulation and displayed dog assistance, care, cattle output and closing forecasts. Historical checks exercise actual assisted hunts/gathering, hungry and secure accounting, bounded supported domestic groups, and multi-polity autoplay spanning 6,000 relative years. [Rules and limits](HISTORY_TIME.md).
+
+Completed checks for this revision:
+
+- **437,953 core assertions** pass in the full build. Released V1/V2 regression fingerprints still pass; new historical-time stories record their pace in V3.
+- The desktop smoke run passes exact-pixel hidden-information checks, map picking, save/replay, save replacement and rejected-load checks, and renders all five pages.
+- **9,510 journal assertions** pass. Detached snapshots, rejected-command suppression, real births/losses, hunger, clamped care, cattle output, encounters, fission, known-contact privacy, all-pace replay, and cumulative reconciliation are covered. Receipt mismatch tests preserve actual net state without inventing causal totals. Reproduce with `artifacts/chapters-review/journal-review.ps1`.
+- **644 new-story dialog assertions** pass across every culture and pace. These check constructor compatibility, explicit pace mapping, legacy-to-default selection, vocabulary preservation, other-founder palette behavior, keyboard order, explanation text fitting and control bounds. Actual 25-year, 100-year and undated dialogs were rendered and inspected.
+- **Four focused People navigation/fog assertions** pass for animal pagination, cycling present bands, following known-band links and suppressing hidden-place detail controls. This isolated harness used notice placeholders; it does not validate the full event controller.
+- Opening and played People ledgers, unknown places, four co-located bands, five domestic groups and long names were rendered. The 1050×700 review remains usable, with small secondary annotations. These are native render/targeted handler checks, not full OS input automation.
+
+The complete desktop review passes **157 assertions against the final released chapters-05 binaries**, covering real timer dispatch, event flow/pause, immediate control from queued modals, input protection, reading positions, known-land privacy and exact V1/V2/V3 game/journal replay across all 16 culture/pace combinations. Played People and domestic-event renders and the longest combined-animal effects sheet were inspected. Native file-dialog ordering is source-reviewed; these are hidden-form timer/render/handler checks, not full OS input automation. One isolated fixture-replacement IOException did not recur in the next complete source or final binary run; its cause remains unknown. Results, hashes, qualifications and reproduction notes are in `artifacts/chapters-review/REVIEW.md`.
+
+Reproduce: `& .\artifacts\chapters-review\desktop-review.ps1` (add `-FromSources` to compile current source instead).
+
+The following sections retain the validation history of earlier named revisions.
+
+## Earlier prototype fixes still covered
+
+- Gardening initially counted old food-secure wandering turns. It now requires six consecutive provisioned turns at the current camp, and resets that evidence on hunger or departure.
+- An encountered wild group initially stopped both migration and population updates indefinitely. Recent feeding now delays movement briefly; population updates continue and abandoned groups resume migration.
+- Loading a valid negative world seed could make the New Story seed control fail. The control now supports the same signed integer range as saves and world generation.
+- Writer and reader originally allowed different story lengths. Both now enforce 20,000 commands and a two-megabyte file limit.
+- Save replacement encountered a Windows metadata-permission error. The replacement call now tolerates metadata-copy errors while preserving atomic data replacement; its regression smoke check passes on this workspace.
+
+## Aesthetic revision checks
+
+At the atlas revision, the unchanged simulation suite passed all 417,601 assertions. Its native visual checks separately verified:
+
+- Known land defaults on; New Story and Load restore that default.
+- Exact rendered pixels in Terrain, Speech, and Polities remain unchanged when all hidden terrain attributes, unknown wildlife, and a nearby undiscovered polity are changed. These tests explicitly invalidate drawing caches; unchanged pixels cannot be a stale-cache false pass.
+- Atlas view reveals the changed hidden content, and returning to Known land reconstructs the same masked image. Drawing and view toggles preserve the simulation and private random streams.
+- A daughter created by the actual split command shares the parent's language but has a different color/emblem. Reconstructing the same split reproduces the daughter's identity.
+- Camera preview restores the exact full-quality image when navigation ends.
+- Existing save/replay, replace-save and invalid-load checks pass in the separate revised build.
+- All 129 compiled simulation method/constructor bodies match the original build byte-for-byte; the aesthetic revision changes the presentation assembly.
+
+Actual PNGs were reviewed for the known starting landscape, atlas overview, terrain detail, knowledge, language, chronicle, and a clearly labeled four-polity art fixture. Additional stress renders covered 40-character names, large population/food values, long chronicle entries, and multiple bands sharing one cell. These are render/source checks rather than OS mouse automation.
+
+One local 1600×960 sample at seed 73421 measured approximately 67 ms for a warmed full regional redraw, 32 ms for a camera preview, and 5 ms for a cached map redraw. The first frame includes additional setup work; an atlas overview took about 175 ms. These observations are not frame-rate guarantees. Detailed terrain is cached, and temporary reduced detail during camera motion avoids repeatedly rebuilding every decorative element. Fine detail returns when dragging stops or the zoom gesture settles.
+
+## Library typography checks
+
+The library revision compiles into `build/library-03`. The simulation suite passes all 417,601 assertions, and the final desktop smoke run passes fog/privacy, view-state invariance, picking, save/replay, save replacement, and invalid-load checks.
+
+The actual font resolver selects EB Garamond, EB Garamond SemiBold, Constantia, Libre Baskerville, and Segoe UI on this machine. The renderer uses Garamond italic for marginal notes and chronicle excerpts. Windows-family fallbacks are included in the source; a separate machine without these installed fonts was not tested.
+
+All four pages were rendered at 1600×960, the default 1440×864 client size, and the actual minimum 1034×661 client size. Isolated fixtures exercise long player/place/language names, nine-digit stocks, four living language profiles, a long domestic lineage name, and eight dense chronicle rows. They never touch player saves. The review caught clipped numeral tops and excessive shrinking of long chronicle excerpts; centered number alignment and a fixed-size excerpt with ellipsis resolve them. Small marginal notes remain small at minimum window size; this is visual inspection, not an accessibility certification.
+
+The repeatable review harness and PNGs are in `artifacts/type-review`. The launcher selects the new executable. Save dialogs from either version still start in the original `build` directory.
+## Autoplay and founding-culture revision
+
+The `stories-04` build adds a timer-driven observer mode and three experimental historical founding templates. The final core run passes 432,078 assertions in approximately 14 seconds on this machine. Policy tests cover command legality/progress, remaining actions, state and RNG purity, hidden-information independence, food/camp/migration/taming/hunting/fission behavior, deterministic replay, and game-over.
+
+Eight autoplay seeds reached chapter 181 with zero hunger events in the tested run. Parent populations ended at 74–82, with six daughter bands and one or two domestic lineages. The policy deliberately shares surplus and sometimes rests with actions unused; its smaller parent populations are not directly comparable to the older unsplit test policy. These outcomes demonstrate a viable heuristic, not guaranteed success or optimized play.
+
+Historical checks cover distinct twelve-root vocabularies and letter inventories, branch/loan provenance, custom names, unchanged other founders, identical geography/resources, and equal survival mechanics. Eight hardcoded whole-state fingerprints match initial states and twelve-turn replays from the original atlas-02 DLL, including private RNG state. Three additional frozen fingerprints protect each released V2 vocabulary, inventory and default band name from silent replay changes.
+
+The desktop review exercises real WinForms timer dispatch, queued-tick protection, start/stop/resume/disposal, immediate keyboard and action-button takeover, camera follow, older-chronicle reading position, and 126 decisions compared against ordinary commands. It checks complete replay state, continued RNG behavior, old V1 stories, every V2 template, malformed loads, and the 20,000-command limit. The controller has 320 integration assertions. Dialog/template verification has 112 assertions and actual offscreen renders of all four culture choices. Modal pause/cancellation ordering is source-reviewed; it does not rely on opening file dialogs over a player's game.
+
+Actual renders cover autoplay, each historical starting world and language page, and the new-story selector. The final rendering uses dark owner-drawn choice text and shortened culture headers. Reproduce the desktop review with `./artifacts/autoplay-review/review.ps1`; its logs, isolated fixtures, screenshots and detailed review are stored beside the script. These are native Windows checks, not Unity or full OS input-automation claims.
+## Remaining verification limits
+
+- No Unity import, C# compilation against Unity assemblies, HDRP render, standalone Unity player build or Unity profiler capture occurred. The Unity integration is source reviewed and documented, with assembly-definition JSON checked. It remains a starter.
+- The .NET Standard 2.1 SDK project was not built, since the SDK is unavailable. The exact production Unity editor/HDRP package combination is deliberately not claimed as pinned or tested.
+- No Blender assets, Shader Graph terrain, HLSL production shaders, procedural rivers, tactical combat, network multiplayer or later-age systems have been built.
+- Native event handling has been source reviewed and map picking checked. This is not an end-to-end OS input automation report or a complete accessibility/high-DPI certification.
+- V1/V2/V3 stories retain Classic rules; new mobile stories and explicit upgrades use V4. Cross-platform floating-point identity, migrations for future rule changes, actual process-interruption recovery and disk-full tests remain open.
+- Frame-rate targets in the architecture document are targets. There are no claimed Unity GPU performance measurements.
+
+## Rendered artifacts
+
+The PNGs in `artifacts/` come from the executable's real drawing code and current simulation state. They are not generated concept images standing in for a running application. The language preview shows actual generator output, clearly labeled as possible descendants rather than already existing peoples.
+
+The broader political, cultural, language-contact and advancement systems in the design documents are proposed work. Their acceptance gates should govern the next playable milestone.
