@@ -1,4 +1,4 @@
-﻿# Clio — The living atlas
+# Clio — The living atlas
 
 **A game about playing history, beginning with fifty people and an unfamiliar world.**
 
@@ -8,11 +8,15 @@ This new C# project contains a runnable Windows design prototype, an engine-inde
 
 ## Play it
 
-The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt`, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both now follow the stable launcher; the obsolete taskbar pin to a review executable has been repaired. The running build is identified in the window title and lower status bar (`battles-32` for this release).
+The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt`, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both now follow the stable launcher; the obsolete taskbar pin to a review executable has been repaired. The running build is identified in the window title and campaign menu (`horizon-33` for this release).
 
-Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)**, or run **[build/battles-32/Clio.exe](build/battles-32/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
+Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)**, or run **[build/horizon-33/Clio.exe](build/horizon-33/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
 
-**This release is an experimental design iteration, built without verification runs at the user's request.** No new regression tests, screenshot renders or playthrough checks accompany `battles-32`.
+**Open campaign map (`horizon-33`):** the map fills the window behind compact edge controls. Resources sit at the top; navigation is at the upper right; band orders and turn controls sit in opposite lower corners. Save, Load, New story and fullscreen are in the upper-left menu. Hover icons for explanations; click for ledgers and records. Brief action feedback fades, while History keeps recorded outcomes. Adviser portraits now use pencil and ink on warm paper, inspired by Michael's grounded Cromblog doodle studies.
+
+New saves use the named `CLIO-STORY-15` header introduced by the settings refactor. Earlier V1–V14 stories retain their original readers and command replay; V15 saves require this updated application.
+
+**This release is an experimental design iteration, built without verification runs at the user's request.** No new regression tests, screenshot renders or playthrough checks accompany `horizon-33`.
 
 **Clio opens fullscreen automatically.** Press **F11** or **Alt+Enter**, or use the lower-right window control, to restore the previous window. Toggle again to fill the current monitor without window borders. **Esc** closes an open event, encounter, map menu or selection card first; otherwise it exits fullscreen and returns control from autoplay. The interface keeps its proportions, with unused margins on other aspect ratios; mouse picking uses the same viewport. Fullscreen spends no game action and does not alter a saved story. Offscreen rendering and smoke checks do not open fullscreen windows.
 
@@ -48,7 +52,7 @@ The **Map** fills the available width. The same symbolic status strip on every p
 
 **Crowded hexes stay compact.** Several groups share one representative party, at most one animal counter, and a count badge. Click the count to open a paged roster of every band and animal group there. Selecting your household assigns orders to it; inspecting foreign groups preserves your commanded band. The selected band's name takes priority over neighboring labels. Hover over a place, unit or map control for a brief explanation; selection cards link to **Economy**, **Culture → Language**, or **Units**. Viewing these records never spends an action.
 
-**Closer map zoom:** scroll the mouse wheel to zoom in or out. `battles-32` doubles the previous maximum magnification, letting you inspect a smaller area more closely. The starting view and farthest zoom-out are unchanged.
+**Closer map zoom:** scroll the mouse wheel to zoom in or out. `zoom-31` doubled the previous maximum magnification; this release retains that range, letting you inspect a smaller area more closely. The starting view and farthest zoom-out are unchanged.
 
 **Right-click movement:** select any controlled band's banner, then right-click an adjacent known land hex. Ordinary land uses **one action**; entering mountains or crossing a river uses **two**, including when both obstacles apply. Mountains remain passable. Occupied destinations open an encounter review before commitment. A gold ground ring and the band name in the orders dock identify the unit receiving orders; inspecting terrain or encounter targets preserves that actor in tribal play. Hovering land previews the real cost. Animal companions follow their household and do not yet have independent movement orders. Distant hexes require successive adjacent moves; this does not queue multi-turn routes.
 
