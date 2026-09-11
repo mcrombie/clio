@@ -6,19 +6,21 @@ This new C# project contains a runnable Windows design prototype, an engine-inde
 
 ![An earlier Clio map prototype](artifacts/peoples-smoke/clio-world.png)
 
-*Earlier build shown above; the current `vellum-34` paper-map pass has no new screenshot render.*
+*Earlier build shown above; the current `bestiary-35` icon pass has no new screenshot render.*
 
 ## Play it
 
-The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt`, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both now follow the stable launcher; the obsolete taskbar pin to a review executable has been repaired. The running build is identified in the window title and campaign menu; this release is `vellum-34`.
+The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt`, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both now follow the stable launcher; the obsolete taskbar pin to a review executable has been repaired. The running build is identified in the window title and campaign menu; this release is `bestiary-35`.
 
-Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)** to open the latest completed build. The compiled executable is **[build/vellum-34/Clio.exe](build/vellum-34/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
+Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)** to open the latest completed build. The compiled executable is **[build/bestiary-35/Clio.exe](build/bestiary-35/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
 
-**Paper campaign map (`vellum-34`):** the whole map reads as a hand-drawn atlas on warm parchment. Unexplored space remains paper; sparse sketched trees, hatched mountains, inked watercourses and pale watercolor washes describe known land. Paper counters, notes and controls use restrained accents for selection, supplies and danger. The compact edge layout remains: resources at the top, navigation at the upper right, and band orders and turn controls in opposite lower corners. Save, Load, New story and fullscreen stay in the upper-left menu. Hover for explanations; click for ledgers and records. The paper adviser portraits share this drawing language, inspired by Michael's Cromblog studies.
+**Paper campaign map (`bestiary-35`, introduced in `vellum-34`):** the whole map reads as a hand-drawn atlas on warm parchment. Unexplored space remains paper; sparse sketched trees, hatched mountains, inked watercourses and pale watercolor washes describe known land. Paper counters, notes and controls use restrained accents for selection, supplies and danger. The compact edge layout remains: resources at the top, navigation at the upper right, and band orders and turn controls in opposite lower corners. Save, Load, New story and fullscreen stay in the upper-left menu. Hover for explanations; click for ledgers and records. The paper adviser portraits share this drawing language, inspired by Michael's Cromblog studies.
+
+**Drawn map symbols (`bestiary-35`):** animal silhouettes become small naturalist ink sketches, with population figures and health rules on quiet paper annotations. Food uses a leafy berry sprig; salt uses cubic crystals beside water strokes; exploration uses an engraved compass rose. These illustrations sit directly on the chart, without floating hex badges or oval pedestals. Hover still explains each opportunity and clicking still opens its place record. Existing crowding limits, selection, hostility and domestic-animal cues remain.
 
 New saves use the named `CLIO-STORY-15` header introduced by the settings refactor. Earlier V1–V14 stories retain their original readers and command replay; V15 saves require this updated application.
 
-**This is an experimental design iteration. `vellum-34` compiled successfully with the installed Windows compiler.** Regression tests, screenshot renders and playthrough checks remain paused at the user's request.
+**This is an experimental design iteration. `bestiary-35` compiled successfully with the installed Windows compiler.** Regression tests, screenshot renders and playthrough checks remain paused at the user's request.
 
 **Clio opens fullscreen automatically.** Press **F11** or **Alt+Enter**, or use Fullscreen in the upper-left campaign menu, to restore the previous window. Toggle again to fill the current monitor without window borders. **Esc** closes an open event, encounter, map menu or selection card first; otherwise it exits fullscreen and returns control from autoplay. The campaign map fills the window while controls keep their proportions; ledger pages use centered margins on other aspect ratios. Mouse picking follows the same viewport. Fullscreen spends no game action and does not alter a saved story. Offscreen rendering and smoke checks do not open fullscreen windows.
 
@@ -112,7 +114,7 @@ For a first exploration, inspect the nearby salt sources and strong food markers
 
 **Known land is now the default**, including after New Story and Load. Atlas view remains available for world inspection. Food, natural-region, speech, and **Polities** overlays show alternative map readings. Polities have persistent colors, distinct emblems, and banners; their overlay depicts local presence rather than land ownership. The speech overlay is a provisional influence visualization around known bands, not a measured language census. Language previews are explicitly illustrative; switch to **Show living speech** for profiles carried by peoples visible under the chosen discovery mode.
 
-The current map uses parchment unexplored space, sparse pen-drawn vegetation, hatched ridges, watercourse strokes and faint ochre or muted blue-gray washes. Fine detail settles after camera motion; static map drawing is cached. Garamond titles, Baskerville controls, Constantia reading text and italic marginal notes continue the historical library character. [The interface notes](docs/INTERFACE.md) describe `vellum-34`; [the earlier aesthetic notes](docs/AESTHETICS.md) retain the previous painted-atlas direction and its boundaries.
+The current map uses parchment unexplored space, sparse pen-drawn vegetation, hatched ridges, watercourse strokes and faint ochre or muted blue-gray washes. Fine detail settles after camera motion; static map drawing is cached. Garamond titles, Baskerville controls, Constantia reading text and italic marginal notes continue the historical library character. [The interface notes](docs/INTERFACE.md) describe `bestiary-35`; [the earlier aesthetic notes](docs/AESTHETICS.md) retain the previous painted-atlas direction and its boundaries.
 
 ## The main design recommendation
 
@@ -172,7 +174,7 @@ From this directory in PowerShell:
 .\build.ps1
 ```
 
-The completed compilation targets `build/vellum-34` using the installed Windows compiler, embedding the four adviser portraits in the executable. It installs nothing. The optional `-Test` and `-Render` switches remain available, but are deliberately not used for this experimental design iteration at the user's request. Compilation succeeded; no render or gameplay verification was run for `vellum-34`. See [the validation record](docs/VALIDATION.md) for earlier runs. `src/Clio.Simulation/Clio.Simulation.csproj` also declares the intended .NET Standard 2.1 target for a future SDK-equipped build; that target itself was not tested here.
+The build script targets `build/bestiary-35` using the installed Windows compiler, embedding the four adviser portraits in the executable. It installs nothing. The optional `-Test` and `-Render` switches remain available, but are deliberately not used for this experimental design iteration at the user's request. `bestiary-35` compiled successfully; render and gameplay checks remain paused. See [the validation record](docs/VALIDATION.md) for earlier runs. `src/Clio.Simulation/Clio.Simulation.csproj` also declares the intended .NET Standard 2.1 target for a future SDK-equipped build; that target itself was not tested here.
 
 For a Unity HDRP project created through Unity Hub, import the sources with:
 
@@ -184,7 +186,7 @@ Use a fresh project without an existing `Assets\Clio` directory. The script impo
 
 ## Visual references from earlier builds
 
-These images document previous layouts and the painted map treatment. They are not renders of the current `vellum-34` paper-map pass.
+These images document previous layouts and the painted map treatment. They are not renders of the current `bestiary-35` icon pass.
 
 - [Diplomacy before separation](artifacts/diplomacy-ui-review/01-new-story-diplomacy.png)
 - [An independent people of your lineage — fixture](artifacts/diplomacy-ui-review/03-independent-lineage.png)
