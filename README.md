@@ -4,31 +4,47 @@
 
 This new C# project contains a runnable Windows design prototype, an engine-independent simulation foundation, a Unity presentation starter, and a substantial pre-bronze game design. It is separate from the existing Python and JavaScript Clio projects in this workspace.
 
+## Guided beginning — first-light-36
+
+**New stories now begin with the First Adviser and a deliberately small set of controls.** This experimental default follows one tribe across regions. The aged paper map carries stains, wear and uncertain marks near the known frontier; distant country remains hidden in dense haze. These suggestions are rumors, not discovered resources or revealed terrain.
+
+- **Turn 1:** read the First Adviser's evening report, then **End turn**. That is the only decision. The people rest without spending supplies.
+- **Turn 2:** gain **1 influence**, with another point each turn afterward. Unspent influence carries forward. **Gather** spends one point to collect food, wood and any available salt from the current region; **Move** spends one to enter a neighboring region. There are no separate wood or salt orders, and no Make camp command in this mode.
+- **Turn 3 onward:** the compact **Supplies**, **First Adviser** and menu controls become available. Open them when needed; the map remains the main screen.
+
+Press **Space** to end the turn. From turn 2, **F** gathers, **M** opens regional destinations, and **Ctrl+S / Ctrl+O** save or load. From turn 3, **C** opens or closes the First Adviser's counsel. Click a destination to move; the opening introduces these choices before showing the larger interface. [Guided rules and save behavior](docs/GUIDED_OPENING.md).
+
+To play the older **Manual**, **Semiautomatic** or **Automatic** modes, uncheck **Guided beginning** when starting a new story, or load an existing story. Old saves keep their rules; they are not converted to influence play.
+
 ![An earlier Clio map prototype](artifacts/peoples-smoke/clio-world.png)
 
-*Earlier build shown above; the current `bestiary-35` icon pass has no new screenshot render.*
+*Earlier build shown above; `first-light-36` has no new screenshot render.*
 
 ## Play it
 
-The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt`, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both now follow the stable launcher; the obsolete taskbar pin to a review executable has been repaired. The running build is identified in the window title and campaign menu; this release is `bestiary-35`.
+The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt`, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both follow the stable launcher. The running build is identified in the window title and campaign menu; this release is `first-light-36`.
 
-Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)** to open the latest completed build. The compiled executable is **[build/bestiary-35/Clio.exe](build/bestiary-35/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
+Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)** to open the latest completed build. The release target is **[build/first-light-36/Clio.exe](build/first-light-36/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
+
+New saves use `CLIO-STORY-16`, recording whether the story began with Guided beginning. V1–V14 positional headers and V15 named headers retain their original readers and command replay. Older applications cannot read V16 saves. Loading preserves the original file and leaves automation paused.
+
+**This is an experimental design iteration.** The simulation and desktop application compiled successfully. Tests, screenshot renders and automated playthroughs remain paused at the user's request.
+
+## Legacy modes and earlier mechanics
+
+The following reference describes the larger **Manual / Semiautomatic / Automatic** game retained alongside Guided beginning. Its two actions per band, eight order icons, multiple advisers, household splitting and battles belong to those legacy modes. They are not additional controls hidden inside the new opening. Earlier art and feature notes below retain their original release names.
 
 **Paper campaign map (`bestiary-35`, introduced in `vellum-34`):** the whole map reads as a hand-drawn atlas on warm parchment. Unexplored space remains paper; sparse sketched trees, hatched mountains, inked watercourses and pale watercolor washes describe known land. Paper counters, notes and controls use restrained accents for selection, supplies and danger. The compact edge layout remains: resources at the top, navigation at the upper right, and band orders and turn controls in opposite lower corners. Save, Load, New story and fullscreen stay in the upper-left menu. Hover for explanations; click for ledgers and records. The paper adviser portraits share this drawing language, inspired by Michael's Cromblog studies.
 
 **Drawn map symbols (`bestiary-35`):** animal silhouettes become small naturalist ink sketches, with population figures and health rules on quiet paper annotations. Food uses a leafy berry sprig; salt uses cubic crystals beside water strokes; exploration uses an engraved compass rose. These illustrations sit directly on the chart, without floating hex badges or oval pedestals. Hover still explains each opportunity and clicking still opens its place record. Existing crowding limits, selection, hostility and domestic-animal cues remain.
 
-New saves use the named `CLIO-STORY-15` header introduced by the settings refactor. Earlier V1–V14 stories retain their original readers and command replay; V15 saves require this updated application.
-
-**This is an experimental design iteration. `bestiary-35` compiled successfully with the installed Windows compiler.** Regression tests, screenshot renders and playthrough checks remain paused at the user's request.
-
 **Clio opens fullscreen automatically.** Press **F11** or **Alt+Enter**, or use Fullscreen in the upper-left campaign menu, to restore the previous window. Toggle again to fill the current monitor without window borders. **Esc** closes an open event, encounter, map menu or selection card first; otherwise it exits fullscreen and returns control from autoplay. The campaign map fills the window while controls keep their proportions; ledger pages use centered margins on other aspect ratios. Mouse picking follows the same viewport. Fullscreen spends no game action and does not alter a saved story. Offscreen rendering and smoke checks do not open fullscreen windows.
 
-Each revision has its own build folder, leaving older running games undisturbed. Save your story in the old window, open the updated launcher, then use **Load**. Older stories replay their original rules before the normal Load flow records upgrades for future play: cultural place names, salt, mobile encounters, tribal bands, terrain costs, band dispositions, gatherings, wood, livestock and tactical battles. Old independent peoples stay independent; future daughter bands join your tribe. Wood-enabled stories save as V12, retaining gameplay mode and decision records. V1–V11 files remain readable. Loading does not overwrite the original file and always leaves automation paused. [Compatibility and tribe rules](docs/TRIBES.md). [Mode and decision persistence](docs/STORY_MODE.md). [Wood upgrade](docs/WOOD.md). [Livestock upgrade](docs/LIVESTOCK.md).
+Each revision has its own build folder, leaving older running games undisturbed. Save your story in the old window, open the updated launcher, then use **Load**. Older stories replay their original rules before the normal Load flow records upgrades for future play: cultural place names, salt, mobile encounters, tribal bands, terrain costs, band dispositions, gatherings, wood, livestock and tactical battles. Old independent peoples stay independent; future daughter bands join your tribe. Wood-enabled stories introduced V12, retaining gameplay mode and decision records; current saves use V16. Loading does not overwrite the original file and always leaves automation paused. [Compatibility and tribe rules](docs/TRIBES.md). [Mode and decision persistence](docs/STORY_MODE.md). [Wood upgrade](docs/WOOD.md). [Livestock upgrade](docs/LIVESTOCK.md).
 
-**New stories open with a parchment briefing:** meet your people, read their starting food and salt, and learn the first choices ahead. Choose **Begin our story**, press **Enter/Esc**, or choose **Meet advisers**. A compact adviser cue offers **Details** for the full explanation and competing arguments. Deliberate map and band inspection temporarily hides automatic cues; their HUD counters remain available. Reading spends no action.
+**Legacy stories open with a parchment briefing:** meet your people, read their starting food and salt, and learn the first choices ahead. Choose **Begin our story**, press **Enter/Esc**, or choose **Meet advisers**. A compact adviser cue offers **Details** for the full explanation and competing arguments. Deliberate map and band inspection temporarily hides automatic cues; their HUD counters remain available. Reading spends no action.
 
-The first story starts with 50 humans, 210 food reserves, 20 salt, 12 wood, two priorities per band per turn, and **Zhol** as the founding language. The starting people are **Zholhen**. `New story` changes the band name, world seed, founding culture, language sound palette, ancestry, and one-band/four-band setup. Leaving the name blank uses Zholhen for Zhol, or the selected culture's naming recipe for other founders.
+The legacy one-band story starts with 50 humans, 210 food reserves, 20 salt, 12 wood, two priorities per band per turn, and **Zhol** as the founding language. The starting people are **Zholhen**. `New story` changes the band name, world seed, founding culture, language sound palette, ancestry, and one-band/four-band setup. Leaving the name blank uses Zholhen for Zhol, or the selected culture's naming recipe for other founders.
 
 **Zhol** is Michael's custom Chinese–Spanish sound fusion: *shua* (water), *huego* (fire), *lanbo* (wolf), and *rente* (people). Its name joins *zhong* with the *ol* of *español*. It is the default for new stories, while loaded stories keep their own languages. [The full founding vocabulary and design rule](docs/ZHOL.md).
 
@@ -36,7 +52,7 @@ The first story starts with 50 humans, 210 food reserves, 20 salt, 12 wood, two 
 
 **Every people remembers its own map.** Firsthand discovery gives each hex a name coined in that people's tongue. Peaceful neighbors exchange their known maps: unfamiliar hexes keep the exact foreign names they learned. Independent discovery creates a local name even if someone else already named the land. Existing names are never overwritten by later visits or contact. A daughter people inherits its parent's map. Select a hex to read how its name was learned; opening Atlas view never discovers or names land. [Naming rules](docs/PLACE_NAMES.md).
 
-The bottom dock's **Mode** button offers **Manual**, **Semiautomatic** and **Automatic**. **Manual** remains the default: choose each band's actions yourself. **Semiautomatic** presents two or three choices drawn from your people's current situation. Read the consequences, then click a choice card or press **1 / 2 / 3** to apply it immediately. Your bands carry out that direction for three turns, with urgent developments able to bring the next decision sooner. **Pause / Continue story** or **P** controls the run; **Return to Manual** restores individual orders. **History → Your decisions** remembers the choices. [All three gameplay modes](docs/STORY_MODE.md).
+The legacy bottom dock's **Mode** button offers **Manual**, **Semiautomatic** and **Automatic**. **Manual** is the initial legacy mode: choose each band's actions yourself. **Semiautomatic** presents two or three choices drawn from your people's current situation. Read the consequences, then click a choice card or press **1 / 2 / 3** to apply it immediately. Your bands carry out that direction for three turns, with urgent developments able to bring the next decision sooner. **Pause / Continue story** or **P** controls the run; **Return to Manual** restores individual orders. **History → Your decisions** remembers the choices. [All three legacy modes](docs/STORY_MODE.md).
 
 Choose **Automatic** to start watching immediately. The computer handles the bands and turns without story choices, using the existing autoplay rules. The dock reads **Automatic** while it runs; **P** or **Take control** returns to Manual. **Watch settings** retains **1× / 3× / 10×**, camera following and major-event pauses. Opening Save, Load or New Story stops automation. Automatic is temporary: its saves load in Manual with automation stopped. Saved Semiautomatic stories retain their mode and direction but load paused. This change adds no new save format. [Autoplay background](docs/AUTOPLAY.md).
 
@@ -156,7 +172,9 @@ The core distinction is between **what people know, what they do, whom they reco
 
 ## What runs now, and what is still design
 
-Implemented: generated globe/climate/biomes; known rivers and terrain movement costs; useful-place highlights; roaming bands and individually selectable animal groups; food and salt provisioning, depletion, historical conditions, growth and starvation; wood gathering, fire fuel and bonuses, wood-costed camps and camp yield; regional tactical battles, deployment and persistent results; targeted attacks and peaceful approaches; persistent group trust, wounds, casualties and retreats; inter-band feuds; population-scaled cattle and goat milk, explicit herd slaughter and care, hunting dogs; eight knowledge milestones; four ancestry adaptations; multiple controlled tribal bands, reunions, drift, secession and leader succession; tribe-wide autoplay; experimental semiautomatic story decisions and remembered priorities; deterministic languages and sound changes; experimental founding templates; language-root place names; event archive, chronicle and dramatic final account; population and household ledgers; paid invitations, physical gatherings, food/salt gifts and recorded return promises between independent peoples; V1–V12 save/replay; native atlas interface.
+The current default is the guided influence opening described above. The broader systems below remain implemented in the legacy modes, with larger social and economic systems still in design.
+
+Implemented across the prototype: generated globe/climate/biomes; known rivers and terrain movement costs; useful-place highlights; roaming bands and individually selectable animal groups; food and salt provisioning, depletion, historical conditions, growth and starvation; wood gathering, fire fuel and bonuses, wood-costed camps and camp yield; regional tactical battles, deployment and persistent results; targeted attacks and peaceful approaches; persistent group trust, wounds, casualties and retreats; inter-band feuds; population-scaled cattle and goat milk, explicit herd slaughter and care, hunting dogs; eight knowledge milestones; four ancestry adaptations; multiple controlled tribal bands, reunions, drift, secession and leader succession; tribe-wide autoplay; experimental semiautomatic story decisions and remembered priorities; deterministic languages and sound changes; experimental founding templates; language-root place names; event archive, chronicle and dramatic final account; population and household ledgers; paid invitations, physical gatherings, food/salt gifts and recorded return promises between independent peoples; V1–V16 save/replay; native atlas interface.
 
 Mobile encounters require 6 successful contacts for deer, 10 for wolves, 12 for aurochs, 18 for mammoths and 40 for dragons, with different offering costs and chances. Each attempt spends food reserves; only one encounter with the same group is allowed per turn. A successful bond retains the existing group and surviving population. Companions travel with their owner; if that household dies, they become independent groups again. These are compressed prototype relationships, with breeding, genetic selection and multigeneration viability still to be designed in depth.
 
@@ -174,7 +192,7 @@ From this directory in PowerShell:
 .\build.ps1
 ```
 
-The build script targets `build/bestiary-35` using the installed Windows compiler, embedding the four adviser portraits in the executable. It installs nothing. The optional `-Test` and `-Render` switches remain available, but are deliberately not used for this experimental design iteration at the user's request. `bestiary-35` compiled successfully; render and gameplay checks remain paused. See [the validation record](docs/VALIDATION.md) for earlier runs. `src/Clio.Simulation/Clio.Simulation.csproj` also declares the intended .NET Standard 2.1 target for a future SDK-equipped build; that target itself was not tested here.
+The build script targets `build/first-light-36` using the installed Windows compiler and embeds the adviser artwork. It installs nothing. The optional `-Test` and `-Render` switches remain available, but are deliberately not used for this experimental design iteration at the user's request. This release is delivered through a compile-only build; render and gameplay checks remain paused. See [the validation record](docs/VALIDATION.md) for earlier runs. `src/Clio.Simulation/Clio.Simulation.csproj` also declares the intended .NET Standard 2.1 target for a future SDK-equipped build; that target itself was not tested here.
 
 For a Unity HDRP project created through Unity Hub, import the sources with:
 
@@ -186,7 +204,7 @@ Use a fresh project without an existing `Assets\Clio` directory. The script impo
 
 ## Visual references from earlier builds
 
-These images document previous layouts and the painted map treatment. They are not renders of the current `bestiary-35` icon pass.
+These images document previous layouts and the painted map treatment. They are not renders of the current `first-light-36` opening or map.
 
 - [Diplomacy before separation](artifacts/diplomacy-ui-review/01-new-story-diplomacy.png)
 - [An independent people of your lineage — fixture](artifacts/diplomacy-ui-review/03-independent-lineage.png)

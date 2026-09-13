@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
 $compilerPath = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $compilerPath)) { throw 'The Windows .NET Framework C# compiler is required for this build script.' }
-$outputPath = Join-Path $projectRoot 'build\bestiary-35'
+$outputPath = Join-Path $projectRoot 'build\first-light-36'
 New-Item -ItemType Directory -Path $outputPath -Force | Out-Null
 $coreSources = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src\Clio.Simulation') -Filter '*.cs' | ForEach-Object { $_.FullName })
 $coreLibrary = Join-Path $outputPath 'Clio.Simulation.dll'
@@ -13,7 +13,7 @@ $desktopSources = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src\Clio
 $desktopApp = Join-Path $outputPath 'Clio.exe'
 $desktopIcon = Join-Path $projectRoot 'src\Clio.Desktop\Clio.ico'
 $portraitRoot = Join-Path $projectRoot 'src\Clio.Desktop\Assets\Advisers'
-$portraitResources = @('sula', 'tavo', 'yara', 'lian') | ForEach-Object {
+$portraitResources = @('sula', 'tavo', 'yara', 'lian', 'first-adviser') | ForEach-Object {
     $portraitFile = Join-Path $portraitRoot ($_ + '.png')
     if (-not (Test-Path -LiteralPath $portraitFile -PathType Leaf)) { throw "Missing adviser portrait: $portraitFile" }
     "/resource:$portraitFile,Clio.Advisers.$_.png"

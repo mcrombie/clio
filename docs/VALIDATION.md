@@ -415,3 +415,9 @@ Actual renders cover autoplay, each historical starting world and language page,
 The PNGs in `artifacts/` come from the executable's real drawing code and current simulation state. They are not generated concept images standing in for a running application. The language preview shows actual generator output, clearly labeled as possible descendants rather than already existing peoples.
 
 The broader political, cultural, language-contact and advancement systems in the design documents are proposed work. Their acceptance gates should govern the next playable milestone.
+
+## first-light-36 — September 13, 2026
+
+The simulation library and desktop executable compiled successfully with `build.ps1` (no switches). A final spacing adjustment to the First Adviser card was included in the delivered build. The stable launcher now selects `build/first-light-36`.
+
+No automated tests, screenshot renders, UI automation, save/replay roundtrips or gameplay runs were performed for this iteration, respecting the user's pause on verification. Guided opening, regional influence orders, the new portrait and map aging are implemented; runtime and balance validation remain pending.
