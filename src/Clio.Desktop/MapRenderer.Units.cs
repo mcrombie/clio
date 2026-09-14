@@ -138,11 +138,9 @@ namespace Clio.Desktop
             List<ProjectedCell> stacks = new List<ProjectedCell>();
             HashSet<int> liveAnimals = new HashSet<int>(), liveBands = new HashSet<int>();
             // Group once per frame. No ecology work, random draws or discovery updates occur here.
-            // The guided opening has no animal orders yet. Omit their counters
-            // before crowding/layout so hidden herds cannot displace the chief
-            // or create a misleading group badge. Their simulation is untouched.
-            var animalCells = GuidedPresentation ? new Dictionary<int, List<Beast>>() :
-                game.Beasts.Where(b => b.Count > 0 && Known(game, b.CellId)).GroupBy(b => b.CellId).ToDictionary(b => b.Key, b => b.OrderBy(a => a.Id).ToList());
+            // Wildlife remains observable in guided play even before animal
+            // orders are introduced. The ordinary stack layout keeps it compact.
+            var animalCells = game.Beasts.Where(b => b.Count > 0 && Known(game, b.CellId)).GroupBy(b => b.CellId).ToDictionary(b => b.Key, b => b.OrderBy(a => a.Id).ToList());
             var bandCells = game.Bands.Where(b => b.Population > 0 && Known(game, b.CellId)).GroupBy(b => b.CellId).ToDictionary(b => b.Key, b => b.OrderBy(a => a.Id).ToList());
             foreach (ProjectedCell p in Visible)
             {
@@ -157,7 +155,7 @@ namespace Clio.Desktop
                     // One representative party and, if space permits, one
                     // animal counter. The roster badge gives access to every
                     // real unit without expanding the map into a list of names.
-                    if (!GuidedPresentation) stacks.Add(p);
+                    stacks.Add(p);
                     if (people != null)
                     {
                         Band representative = people.FirstOrDefault(b => b.Id == CommandedBandId) ?? people.FirstOrDefault(b => b.Id == SelectedBandId) ??

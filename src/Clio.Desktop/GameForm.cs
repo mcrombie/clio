@@ -64,7 +64,7 @@ namespace Clio.Desktop
             selected = game.Player.CellId; map.Focus(game.World.Cells[selected]); ArmMapCommandBand(game.Player.Id);
             ResetAdvisers();
             MouseLeave += delegate { hoverPoint = new PointF(-1, -1); HideMapHover(); map.OrderPreviewCell = -1; Invalidate(); };
-            Deactivate += delegate { HideMapHover(); map.OrderPreviewCell = -1; Invalidate(); };
+            Deactivate += delegate { HideMapHover(); map.OrderPreviewCell = -1; StopFirstAdviserVoice(); Invalidate(); };
             MouseDown += OnDown; MouseMove += OnMove; MouseUp += OnUp; MouseWheel += OnWheel; KeyDown += OnKey;
             settleCamera.Tick += delegate { settleCamera.Stop(); if (!dragging) { map.IsNavigating = false; Invalidate(); } };
             autoplayTimer.Tick += delegate { AutoplayStep(); };
@@ -77,7 +77,7 @@ namespace Clio.Desktop
             Resize += delegate { CancelWindowGesture(); Invalidate(); };
         }
         protected override void Dispose(bool disposing)
-        { if (disposing) { autoplay = false; autoplayTimer.Dispose(); settleCamera.Dispose(); noticeTimer.Dispose(); campaignFeedbackTimer.Dispose(); unitAnimationTimer.Dispose(); mapHoverTimer.Dispose(); DisposeBattleView(); map.Dispose(); } base.Dispose(disposing); }
+        { if (disposing) { if (firstAdviserVoice != null) firstAdviserVoice.Dispose(); autoplay = false; autoplayTimer.Dispose(); settleCamera.Dispose(); noticeTimer.Dispose(); campaignFeedbackTimer.Dispose(); unitAnimationTimer.Dispose(); mapHoverTimer.Dispose(); DisposeBattleView(); map.Dispose(); } base.Dispose(disposing); }
         private PointF Virtual(Point p)
         {
             RectangleF viewport = GameViewport;
@@ -536,6 +536,7 @@ namespace Clio.Desktop
         }
         internal static string Execute(Game target, string command)
         {
+            if (command == "enable-guided-wildlife") return target.EnableGuidedWildlife();
             if (command == "guided-gather")
             {
                 if (!target.GuidedOpening) throw new InvalidDataException("Influence orders require a guided story.");

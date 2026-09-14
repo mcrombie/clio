@@ -4,13 +4,21 @@
 
 This new C# project contains a runnable Windows design prototype, an engine-independent simulation foundation, a Unity presentation starter, and a substantial pre-bronze game design. It is separate from the existing Python and JavaScript Clio projects in this workspace.
 
-## Guided beginning — first-light-36
+## Guided beginning — sage-37
 
 **New stories now begin with the First Adviser and a deliberately small set of controls.** This experimental default follows one tribe across regions. The aged paper map carries stains, wear and uncertain marks near the known frontier; distant country remains hidden in dense haze. These suggestions are rumors, not discovered resources or revealed terrain.
+
+The opening now starts closer to the tribe, at zoom **14** instead of **7**. **Move** opens a small left-hand drawer beside numbered arrival markers on the map. Hover a destination or marker to see its route before spending influence; click either to travel immediately. Known portions use solid ink and unknown portions use dashes, while undiscovered terrain stays hidden. Cancel restores the previous camera.
 
 - **Turn 1:** read the First Adviser's evening report, then **End turn**. That is the only decision. The people rest without spending supplies.
 - **Turn 2:** gain **1 influence**, with another point each turn afterward. Unspent influence carries forward. **Gather** spends one point to collect food, wood and any available salt from the current region; **Move** spends one to enter a neighboring region. There are no separate wood or salt orders, and no Make camp command in this mode.
 - **Turn 3 onward:** the compact **Supplies**, **First Adviser** and menu controls become available. Open them when needed; the map remains the main screen.
+
+**Wildlife is visible again from turn 2.** Actual animal groups roam between turns, with compact counters and group badges to avoid crowding. Click a counter or group badge for a short observation card. These early lessons allow observation; hunting, taming and combat remain later additions to guided play.
+
+**The First Adviser now reports actual changes:** food consumed and spoiled, salt and wood used, population changes and newly observed animals. Routine updates stay in the bottom summary or are available through First Adviser; automatic reports focus on lessons, new sightings and material changes such as shortages or recovery. The same generic advice no longer returns every turn.
+
+**Voice is on by default.** The visible **Voice** control is available even during the first introduction; press **V** to mute or unmute, with the preference remembered between sessions. A calm, synthetic Northern British male voice narrates the two opening reports and live counsel. Closing a report or issuing an order stops its speech. [Voice setup and credits](src/Clio.Desktop/Assets/Advisers/Voice/README.md) · [Original sage portrait](src/Clio.Desktop/Assets/Advisers/FIRST_ADVISER.md).
 
 Press **Space** to end the turn. From turn 2, **F** gathers, **M** opens regional destinations, and **Ctrl+S / Ctrl+O** save or load. From turn 3, **C** opens or closes the First Adviser's counsel. Click a destination to move; the opening introduces these choices before showing the larger interface. [Guided rules and save behavior](docs/GUIDED_OPENING.md).
 
@@ -18,15 +26,17 @@ To play the older **Manual**, **Semiautomatic** or **Automatic** modes, uncheck 
 
 ![An earlier Clio map prototype](artifacts/peoples-smoke/clio-world.png)
 
-*Earlier build shown above; `first-light-36` has no new screenshot render.*
+*Earlier build shown above; `sage-37` has no new screenshot render.*
 
 ## Play it
 
-The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt`, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both follow the stable launcher. The running build is identified in the window title and campaign menu; this release is `first-light-36`.
+The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt`, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both follow the stable launcher. The running build is identified in the window title and campaign menu; this release is `sage-37`.
 
-Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)** to open the latest completed build. The release target is **[build/first-light-36/Clio.exe](build/first-light-36/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
+Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)** to open the latest completed build. The release target is **[build/sage-37/Clio.exe](build/sage-37/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable, and retain its `voice` folder for offline live narration. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
 
 New saves use `CLIO-STORY-16`, recording whether the story began with Guided beginning. V1–V14 positional headers and V15 named headers retain their original readers and command replay. Older applications cannot read V16 saves. Loading preserves the original file and leaves automation paused.
+
+Existing guided stories replay their original commands before a recorded `enable-guided-wildlife` upgrade adds future animal movement. The format stays V16; executables from before this upgrade cannot read that new command. Existing full-mode stories retain their rules.
 
 **This is an experimental design iteration.** The simulation and desktop application compiled successfully. Tests, screenshot renders and automated playthroughs remain paused at the user's request.
 
@@ -192,7 +202,9 @@ From this directory in PowerShell:
 .\build.ps1
 ```
 
-The build script targets `build/first-light-36` using the installed Windows compiler and embeds the adviser artwork. It installs nothing. The optional `-Test` and `-Render` switches remain available, but are deliberately not used for this experimental design iteration at the user's request. This release is delivered through a compile-only build; render and gameplay checks remain paused. See [the validation record](docs/VALIDATION.md) for earlier runs. `src/Clio.Simulation/Clio.Simulation.csproj` also declares the intended .NET Standard 2.1 target for a future SDK-equipped build; that target itself was not tested here.
+The build script targets `build/sage-37` using the installed Windows compiler and embeds the adviser artwork and two opening voice recordings. It installs nothing. To add the optional offline Piper engine and voice model, run `tools/prepare-adviser-voice.ps1` once, then build; the download is approximately 97 MB. The build copies `build/narration/runtime` into `build/sage-37/voice`. Without it, the embedded recordings still work and live reports use installed Windows speech. [Voice asset licenses and setup](src/Clio.Desktop/Assets/Advisers/Voice/README.md).
+
+The optional `-Test` and `-Render` switches remain available, but are deliberately not used for this experimental design iteration at the user's request. This release is delivered through a compile-only build; render, gameplay, replay and aloud-audio checks remain paused. See [the validation record](docs/VALIDATION.md) for earlier runs. `src/Clio.Simulation/Clio.Simulation.csproj` also declares the intended .NET Standard 2.1 target for a future SDK-equipped build; that target itself was not tested here.
 
 For a Unity HDRP project created through Unity Hub, import the sources with:
 
@@ -204,7 +216,7 @@ Use a fresh project without an existing `Assets\Clio` directory. The script impo
 
 ## Visual references from earlier builds
 
-These images document previous layouts and the painted map treatment. They are not renders of the current `first-light-36` opening or map.
+These images document previous layouts and the painted map treatment. They are not renders of the current `sage-37` opening or map.
 
 - [Diplomacy before separation](artifacts/diplomacy-ui-review/01-new-story-diplomacy.png)
 - [An independent people of your lineage — fixture](artifacts/diplomacy-ui-review/03-independent-lineage.png)

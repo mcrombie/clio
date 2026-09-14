@@ -421,3 +421,11 @@ The broader political, cultural, language-contact and advancement systems in the
 The simulation library and desktop executable compiled successfully with `build.ps1` (no switches). A final spacing adjustment to the First Adviser card was included in the delivered build. The stable launcher now selects `build/first-light-36`.
 
 No automated tests, screenshot renders, UI automation, save/replay roundtrips or gameplay runs were performed for this iteration, respecting the user's pause on verification. Guided opening, regional influence orders, the new portrait and map aging are implemented; runtime and balance validation remain pending.
+
+## sage-37 — September 13, 2026
+
+The simulation library and desktop executable compiled successfully with `build.ps1` (no switches). The release is `build/sage-37`, with embedded opening narration and the optional local voice runtime copied into its `voice` directory when available.
+
+This iteration adds the closer guided starting zoom, map-integrated destination previews, restored animal counters and peaceful wildlife movement, situation-based First Adviser reports, and narration with a persistent mute control. The V16 wildlife upgrade is implemented as an explicit replay command.
+
+No automated tests, save/replay roundtrips, screenshot renders, UI automation, gameplay runs or aloud-audio checks were run for this release. The compile result does not establish runtime layout, replay correctness, balance or subjective voice quality. Those checks remain paused at the user's request.

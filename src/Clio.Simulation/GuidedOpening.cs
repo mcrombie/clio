@@ -27,6 +27,7 @@ namespace Clio.Simulation
     public sealed partial class Game
     {
         public bool GuidedOpening { get; private set; }
+        public bool GuidedWildlifeEnabled { get; private set; }
         public int Influence { get; private set; }
         private const string GuidedOrdersOnly = "For now, spend influence on Gather or Move. End the turn to receive one more influence.";
 
@@ -37,6 +38,16 @@ namespace Clio.Simulation
             if (!SaltEnabled) InitializeSaltEconomy();
             if (!WoodEnabled) EnableWood();
             SetGuidedInfluence(0);
+        }
+
+        // Recorded as an explicit story command. Older guided stories replay
+        // their original, still wildlife until this upgrade is encountered.
+        public string EnableGuidedWildlife()
+        {
+            if (!GuidedOpening) return "This story already follows its original wildlife rules.";
+            if (GuidedWildlifeEnabled) return "Roaming wildlife is already part of this story.";
+            GuidedWildlifeEnabled = true;
+            return "Wild animal groups now roam between turns. Their numbers and movements can be observed on known land.";
         }
 
         private void SetGuidedInfluence(int amount)
@@ -195,12 +206,44 @@ namespace Clio.Simulation
             ResolveSaltHousehold(Player);
             if (Player.Food >= Upkeep(Player) * 2) foodSecureTurns++;
             for (int i = 0; i < Depletion.Length; i++) Depletion[i] = Math.Max(0, Depletion[i] - .09);
+            if (GuidedWildlifeEnabled) { MoveGuidedWildlife(); GrowMobileAnimals(); }
             ReconcileTribe(false);
             Turn++; SetGuidedInfluence(IsOver ? Influence : Influence == Int32.MaxValue ? Influence : Influence + 1);
             if (!IsOver) Reveal(Player.CellId);
             UpdateKnowledge();
             if (IsOver) { Log("The last hearth goes cold. The history of " + Player.Name + " remains."); return "Your people's story has ended. Their history remains."; }
             return "Turn " + Turn + ". One influence gained; " + Influence + " available.";
+        }
+
+        private void MoveGuidedWildlife()
+        {
+            // Use the mobile world's species rhythms and forage preference,
+            // without its combat branches. Wildlife is visible and alive during
+            // the early lessons, but cannot initiate an unintroduced battle.
+            foreach (Beast animal in Beasts.Where(b => b.Count > 0 && !b.Domestic).OrderBy(b => b.Id).ToArray())
+            {
+                bool lingers = animal.LastContactTurn >= 0 && Turn - animal.LastContactTurn <= 2;
+                if (lingers) continue;
+                double mobility = animal.Kind == BeastKind.Deer ? .85 : animal.Kind == BeastKind.Goats ? .72 :
+                    animal.Kind == BeastKind.Aurochs ? .65 : animal.Kind == BeastKind.Wolves ? .52 :
+                    animal.Kind == BeastKind.Mammoths ? .38 : .20;
+                if (Next(ref ecologyRandom) >= mobility) continue;
+                int[] options = World.Cells[animal.CellId].Neighbors.Where(n => World.Cells[n].IsLand &&
+                    World.Cells[n].Terrain != Terrain.Ice).OrderBy(n => n).ToArray();
+                if (options.Length == 0) continue;
+                // Timid grazers favor unoccupied ground when people are near.
+                // Other wildlife still wanders; it is not pulled toward the
+                // player or kept artificially inside the explored area.
+                if (animal.Kind == BeastKind.Deer || animal.Kind == BeastKind.Goats)
+                {
+                    int[] quiet = options.Where(n => !Bands.Any(b => b.Population > 0 && b.CellId == n)).ToArray();
+                    if (quiet.Length > 0) options = quiet;
+                }
+                int target = Next(ref ecologyRandom) < .4 ?
+                    options.OrderByDescending(n => World.Cells[n].Forage - Depletion[n] * .2).ThenBy(n => n).First() :
+                    options[(int)(Next(ref ecologyRandom) * options.Length)];
+                RelocateAnimal(animal, target, EncounterKind.Move);
+            }
         }
 
         private static string GuidedNumber(double number)

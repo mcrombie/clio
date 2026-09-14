@@ -17,19 +17,24 @@ namespace Clio.Desktop
         private int guidedRoutePage;
         private string guidedResult = "";
         private readonly List<RectangleF> guidedPanels = new List<RectangleF>();
-        private bool GuidedModal { get { return game.Turn == 1 || game.IsOver || guidedTravel || game.Turn == 2 && guidedReport; } }
+        private bool GuidedModal { get { return game.Turn == 1 || game.IsOver || game.Turn == 2 && guidedReport && !guidedTravel; } }
 
         private void ResetGuidedPresentation()
         {
+            StopFirstAdviserVoice();
+            guidedTravelCameraSaved = false; EndGuidedTravelPreview(false);
+            if (!game.GuidedWildlifeEnabled && commands.Count < MaximumCommands)
+            { Execute(game, "enable-guided-wildlife"); commands.Add("enable-guided-wildlife"); }
             ResetStoryMode(); ClearNotices(true); ResetOpeningAnnouncement(); ResetEnding();
             adviserOpen = false; encounterChoice = false; gatheringChoice = false;
             ClearMapTransient(); HideMapHover();
             page = 0; selected = game.Player.CellId; selectedAnimalId = -1;
-            guidedReport = true; guidedTravel = guidedSupplies = guidedMenu = guidedDetails = false;
+            guidedReport = game.Turn != 2 || game.Influence > 0; guidedTravel = guidedSupplies = guidedMenu = guidedDetails = false;
             guidedRoutePage = 0; guidedResult = "";
+            ResetGuidedReports(); map.Zoom = MapRenderer.GuidedOpeningZoom;
             map.Fog = true; map.Grid = false; map.Layer = 0; map.PlaceLabels = false;
             map.SelectedBandId = game.Player.Id; map.SelectedAnimalId = -1;
-            map.InvalidateTerrain(); buttons.Clear(); Invalidate();
+            map.InvalidateTerrain(); buttons.Clear(); Invalidate(); SpeakGuidedAdviser();
         }
 
         private void RunGuidedCommand(string command)
@@ -48,14 +53,16 @@ namespace Clio.Desktop
                 guidedReport = true; Invalidate(); return;
             }
             JournalSnapshot before = StoryJournal.Capture(game);
+            GuidedObservation observation = CaptureGuidedObservation(); StopFirstAdviserVoice();
             guidedResult = Execute(game, command); status = guidedResult;
             commands.Add(command); journal.Record(game, before, command, guidedResult);
             selected = game.Player.CellId;
+            if (guidedTravelCameraSaved) EndGuidedTravelPreview(move);
             if (move) map.Focus(game.World.Cells[selected]);
             map.InvalidateTerrain(); map.OrderPreviewCell = -1;
             guidedTravel = guidedSupplies = guidedMenu = guidedDetails = false;
-            guidedReport = end || game.Turn >= 3;
-            buttons.Clear(); hoverPoint = new PointF(-1, -1); Invalidate();
+            UpdateGuidedReport(observation, command);
+            buttons.Clear(); hoverPoint = new PointF(-1, -1); Invalidate(); SpeakGuidedAdviser();
         }
 
         private static string GuidedAmount(double value)
@@ -87,9 +94,9 @@ namespace Clio.Desktop
             map.SetBounds(campaignSurface); map.GuidedPresentation = true; map.IntroPresentation = game.Turn == 1;
             map.OrderPreviewCell = -1; map.SelectedAnimalId = -1; map.SelectedBandId = game.Player.Id;
             map.Draw(g, game, game.Player.CellId);
-            if (game.Turn == 1 || game.IsOver) { DrawGuidedOpening(g); return; }
-            if (guidedTravel) { DrawGuidedTravel(g); DrawGuidedTooltip(g); return; }
-            if (game.Turn == 2 && guidedReport) { DrawGuidedInfluenceLesson(g); DrawGuidedTooltip(g); return; }
+            if (game.Turn == 1 || game.IsOver) { DrawGuidedOpening(g); DrawFirstAdviserVoiceControl(g); DrawGuidedTooltip(g); return; }
+            if (guidedTravel) { DrawGuidedTravelPreview(g); DrawFirstAdviserVoiceControl(g); DrawGuidedTooltip(g); return; }
+            if (game.Turn == 2 && guidedReport) { DrawGuidedInfluenceLesson(g); DrawFirstAdviserVoiceControl(g); DrawGuidedTooltip(g); return; }
 
             GuidedSheet(g, new RectangleF(24, 20, 310, 63), false);
             Typography.Line(g, game.Player.Name, new RectangleF(43, 25, 222, 30), 28, MapPaper.Ink, TypeRole.Heading, true);
@@ -103,7 +110,7 @@ namespace Clio.Desktop
             {
                 GuidedButton(g, "Supplies", new RectangleF(1238, 22, 144, 46), delegate { guidedSupplies = !guidedSupplies; guidedMenu = false; guidedReport = false; },
                     "Food, salt and wood: reserves, needs and the regional gathering forecast.", true, "leaf");
-                GuidedButton(g, "First Adviser", new RectangleF(1392, 22, 183, 46), delegate { guidedReport = !guidedReport; guidedSupplies = guidedMenu = false; },
+                GuidedButton(g, "First Adviser", new RectangleF(1392, 22, 183, 46), ToggleGuidedReport,
                     "Ask your First Adviser what matters now.");
             }
             bool canSpend = game.Influence > 0;
@@ -118,6 +125,8 @@ namespace Clio.Desktop
             if (guidedReport && game.Turn >= 3) DrawGuidedAdviser(g);
             if (guidedSupplies) DrawGuidedSupplies(g);
             if (guidedMenu) DrawGuidedMenu(g);
+            DrawGuidedAnimalCard(g);
+            DrawFirstAdviserVoiceControl(g);
             DrawGuidedTooltip(g);
         }
 
@@ -190,6 +199,7 @@ namespace Clio.Desktop
         {
             if (game.Turn == 1 || game.Influence < 1 || game.IsOver) return;
             guidedTravel = true; guidedRoutePage = 0; guidedSupplies = guidedMenu = false;
+            guidedAnimalCell = -1; StopFirstAdviserVoice(); BeginGuidedTravelPreview();
         }
 
         private string GuidedBearing(int cellId)
@@ -201,80 +211,24 @@ namespace Clio.Desktop
             return names[((int)Math.Round(angle * 4 / Math.PI) + 8) % 8];
         }
 
-        private void DrawGuidedTravel(Graphics g)
-        {
-            GuidedDimMap(g); GuidedSheet(g, new RectangleF(360, 148, 880, 674));
-            Typography.Label(g, "Move / 1 influence", new RectangleF(398, 183, 731, 24), 13, MapPaper.Russet);
-            Typography.Line(g, "Choose a neighboring region", new RectangleF(396, 220, 805, 52), 34, MapPaper.Ink, TypeRole.Display, true);
-            Typography.Draw(g, "Your tribe travels together. Reports beyond the known land are only rumors; a journey reveals the truth.",
-                new RectangleF(399, 286, 797, 62), 20, MapPaper.MutedInk, TypeRole.Body);
-            GuidedRegionDestination[] routes = game.GuidedDestinations();
-            int pages = Math.Max(1, (routes.Length + 3) / 4);
-            guidedRoutePage = Math.Max(0, Math.Min(pages - 1, guidedRoutePage));
-            for (int i = guidedRoutePage * 4; i < Math.Min(routes.Length, guidedRoutePage * 4 + 4); i++)
-            {
-                GuidedRegionDestination route = routes[i];
-                string label = GuidedBearing(route.CellId) + "  /  " + route.Name;
-                GuidedButton(g, label, new RectangleF(399, 367 + (i % 4) * 79, 801, 62),
-                    delegate { RunGuidedCommand("guided-move:" + route.CellId.ToString(CultureInfo.InvariantCulture)); },
-                    route.Known ? "Enter this neighboring region for one influence. Your tribe arrives at its nearest land entrance." : "An uncharted neighboring region. Its resources are unknown. Choose to enter for one influence.", true, "move");
-            }
-            if (routes.Length == 0) Typography.Draw(g, "No neighboring land region can be reached from here. Gather while your people remain in this country.", new RectangleF(405, 397, 779, 108), 23, MapPaper.Ink, TypeRole.Body);
-            GuidedButton(g, "Back", new RectangleF(399, 731, 140, 48), delegate { guidedTravel = false; }, "Return without spending influence. [Esc]");
-            if (pages > 1)
-            {
-                GuidedButton(g, "Previous", new RectangleF(790, 731, 150, 48), delegate { guidedRoutePage--; }, "Previous routes.", guidedRoutePage > 0);
-                GuidedButton(g, "More routes", new RectangleF(955, 731, 245, 48), delegate { guidedRoutePage++; }, "More neighboring regions.", guidedRoutePage + 1 < pages);
-            }
-        }
-
-        private string GuidedAdvice(out string title)
-        {
-            if (commands.Count >= MaximumCommands) { title = "A full chronicle"; return guidedResult; }
-            double foodNeed = game.Upkeep(game.Player);
-            GuidedResourceYield yield = game.GuidedGatherForecast();
-            if (game.Player.Food < foodNeed * 2)
-            {
-                title = "First, feed the people";
-                return "We hold " + GuidedAmount(game.Player.Food) + " food; the coming turn needs about " + GuidedAmount(foodNeed) +
-                    ". Gather here before moving on. A hungry household cannot live on its chief's good intentions.";
-            }
-            if (SaltEconomy.ReserveTurns(game.Player) < 2)
-            {
-                title = "Mind the salt supply";
-                return yield.Salt > 0 ? "Our salt is running low. This region has a source: Gather brings salt back with the food and wood. One sensible errand can settle several worries." :
-                    "Our salt is running low, and gathering here brings none. Move to another region and look for a supply. A full food basket is not the whole of a household's needs.";
-            }
-            if (game.Turn == 3)
-            {
-                title = "What the baskets hold";
-                return "Food feeds us. Salt sustains health. Wood keeps cooking fires burning and helps food go further. Gather brings them back together, in amounts this region can provide. Open Supplies when you want the figures.";
-            }
-            if (WoodEconomy.ReserveTurns(game.Player) < 2)
-            {
-                title = "Keep a little wood in reserve";
-                return "Our firewood is running low. Cooking fires help our food go further. Gather replenishes wood with our other supplies; wooded regions tend to offer more.";
-            }
-            title = "A little foresight";
-            return game.Influence < 1 ? "Your influence is spent for now. End the turn when you are ready. Tomorrow brings another point, and another chance to put it to good use." :
-                "Our stores allow us a little choice. Gather to build reserves, or Move to seek a different country. You may keep unused influence. The marks at the map's edge are local rumors, not promises.";
-        }
-
         private void DrawGuidedAdviser(Graphics g)
         {
-            float height = guidedDetails ? 604 : 436;
+            string title; string advice = GuidedSituationAdvice(out title);
+            float bodySize = 19;
+            while (bodySize > 17 && g.MeasureString(advice, Typography.Font(TypeRole.Body, bodySize), 386).Height > 320) bodySize -= .5f;
+            float bodyHeight = Math.Max(108, Math.Min(320, g.MeasureString(advice, Typography.Font(TypeRole.Body, bodySize), 386).Height + 8));
+            float height = 240 + bodyHeight + (guidedDetails ? 154 : 0);
             GuidedSheet(g, new RectangleF(1134, 96, 442, height));
             FirstAdviserArt.Draw(g, new RectangleF(1155, 118, 88, 88));
             Typography.Line(g, "First Adviser", new RectangleF(1259, 123, 264, 36), 25, MapPaper.Ink, TypeRole.Heading);
             Typography.Line(g, "Counsel for turn " + game.Turn, new RectangleF(1261, 165, 265, 29), 17, MapPaper.MutedInk, TypeRole.Annotation);
-            GuidedButton(g, "\u00d7", new RectangleF(1531, 108, 31, 29), delegate { guidedReport = false; }, "Dismiss. Reopen with First Adviser. [Esc]");
-            string title; string advice = GuidedAdvice(out title);
+            GuidedButton(g, "\u00d7", new RectangleF(1531, 108, 31, 29), delegate { guidedReport = false; StopFirstAdviserVoice(); }, "Dismiss. Reopen with First Adviser. [Esc]");
             Typography.Line(g, title, new RectangleF(1158, 224, 392, 37), 26, MapPaper.Ink, TypeRole.Heading, true);
-            Typography.Draw(g, advice, new RectangleF(1159, 277, 386, 184), 20, MapPaper.Ink, TypeRole.Body);
+            Typography.Draw(g, advice, new RectangleF(1159, 277, 386, bodyHeight), bodySize, MapPaper.Ink, TypeRole.Body);
             if (guidedDetails)
             {
-                Art.Line(g, MapPaper.Rule, .8f, 1160, 474, 1548, 474);
-                Typography.Draw(g, "Influence belongs to the chief, not to separate bands. You gain one at each turn's end. Gather and Move each cost one.\n\nA region contains many hexes. Its resources supply a single gathering order; moving enters another region.", new RectangleF(1159, 491, 386, 146), 18, MapPaper.MutedInk, TypeRole.Body);
+                Art.Line(g, MapPaper.Rule, .8f, 1160, 277 + bodyHeight + 8, 1548, 277 + bodyHeight + 8);
+                Typography.Draw(g, "Each turn adds one influence. Gather and Move each cost one. Unspent influence carries forward.\n\nFood feeds the tribe, salt sustains health, and wood fuels cooking fires. The Supplies panel shows the current amounts.", new RectangleF(1159, 277 + bodyHeight + 20, 386, 129), 18, MapPaper.MutedInk, TypeRole.Body);
             }
             GuidedButton(g, guidedDetails ? "Less" : "Explain more", new RectangleF(1338, 96 + height - 55, 209, 36), delegate { guidedDetails = !guidedDetails; }, "Explain influence and regional orders.");
         }
@@ -338,11 +292,12 @@ namespace Clio.Desktop
             if (e.Button == MouseButtons.Left)
             {
                 UiButton button = buttons.LastOrDefault(b => b.Bounds.Contains(p));
-                if (button != null) { button.Click(); buttons.Clear(); Invalidate(); return; }
+                if (button != null) { button.Click(); if (!guidedReport || guidedTravel || guidedMenu || guidedSupplies) StopFirstAdviserVoice(); buttons.Clear(); Invalidate(); return; }
             }
             if (GuidedModal || guidedPanels.Any(b => b.Contains(p))) return;
             if (e.Button == MouseButtons.Right)
             {
+                if (guidedTravel) { TryGuidedTravelMapClick(p); return; }
                 int cell = map.Pick(p.X, p.Y);
                 if (cell >= 0 && game.Explored.Contains(cell) && game.CanGuidedMoveToCell(cell))
                     RunGuidedCommand("guided-move:" + cell.ToString(CultureInfo.InvariantCulture));
@@ -358,7 +313,9 @@ namespace Clio.Desktop
             int previous = buttons.FindLastIndex(b => b.Bounds.Contains(hoverPoint));
             int current = buttons.FindLastIndex(b => b.Bounds.Contains(p));
             hoverPoint = p;
-            Cursor = current >= 0 ? Cursors.Hand : GuidedModal || guidedPanels.Any(b => b.Contains(p)) ? Cursors.Default : Cursors.SizeAll;
+            bool routeHover = UpdateGuidedTravelHover(p);
+            bool animalHover = !guidedTravel && !GuidedModal && (map.PeekAnimal(p.X, p.Y) >= 0 || map.PickUnitStack(p.X, p.Y) >= 0);
+            Cursor = current >= 0 || routeHover || animalHover ? Cursors.Hand : GuidedModal || guidedPanels.Any(b => b.Contains(p)) ? Cursors.Default : Cursors.SizeAll;
             if (previous != current || current >= 0) Invalidate();
             if (!dragging) return;
             if (Math.Abs(e.X - dragStart.X) + Math.Abs(e.Y - dragStart.Y) > 5) moved = true;
@@ -376,6 +333,11 @@ namespace Clio.Desktop
         private void GuidedPointerUp(MouseEventArgs e)
         {
             if (e.Button != MouseButtons.Left || !dragging) return;
+            if (!moved)
+            {
+                if (guidedTravel) TryGuidedTravelMapClick(Virtual(e.Location));
+                else TryGuidedAnimalClick(Virtual(e.Location));
+            }
             dragging = false; Capture = false; map.IsNavigating = false; Invalidate();
         }
 
@@ -392,14 +354,15 @@ namespace Clio.Desktop
         {
             // Turn one has a single way forward. Window controls remain available.
             e.Handled = true; e.SuppressKeyPress = true;
+            if (e.KeyCode == Keys.V) { ToggleFirstAdviserVoice(); return; }
             if (game.Turn == 1 && !game.IsOver)
             { if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) RunGuidedCommand("end"); return; }
             if (e.Control && e.KeyCode == Keys.S) { SaveStory(); return; }
             if (e.Control && e.KeyCode == Keys.O) { LoadStory(); return; }
             if (e.KeyCode == Keys.Escape)
             {
-                if (guidedTravel) guidedTravel = false;
-                else if (game.Turn >= 3) guidedReport = guidedSupplies = guidedMenu = false;
+                if (guidedTravel) EndGuidedTravelPreview(false);
+                else if (game.Turn >= 3) { guidedReport = guidedSupplies = guidedMenu = false; guidedAnimalCell = -1; StopFirstAdviserVoice(); }
             }
             else if (!game.IsOver && !guidedTravel)
             {
@@ -407,7 +370,7 @@ namespace Clio.Desktop
                 else if (e.KeyCode == Keys.F) RunGuidedCommand("guided-gather");
                 else if (e.KeyCode == Keys.M) OpenGuidedTravel();
                 else if (e.KeyCode == Keys.Home) map.Focus(game.World.Cells[game.Player.CellId]);
-                else if (e.KeyCode == Keys.C && game.Turn >= 3) { guidedReport = !guidedReport; guidedSupplies = guidedMenu = false; }
+                else if (e.KeyCode == Keys.C && game.Turn >= 3) ToggleGuidedReport();
             }
             buttons.Clear(); Invalidate();
         }
