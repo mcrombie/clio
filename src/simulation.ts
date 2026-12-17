@@ -5,14 +5,13 @@
  *
  * Technical role:
  * Process each turn in order using the persisted RNG: O(grid cells + turns *
- * maximum forest tiles) time. Scheduling counts 24-hour intervals from explicit
- * activation, independently of manual turns. This module never saves files.
+ * maximum forest tiles) time. Scheduling counts New York date changes after
+ * explicit activation, independently of manual turns. Never saves files.
  */
 import { FIRST_FOREST_TILE, validateWorld } from './world.ts';
 import type { World, WorldEvent } from './world.ts';
 import { growForest } from './forest.ts';
-
-const REAL_DAY_MS = 24 * 60 * 60 * 1000;
+import { calendarDay } from './chronicle.ts';
 
 export function advanceWorld(world: World, turns: number): { world: World; events: WorldEvent[] } {
   if (!Number.isSafeInteger(turns) || turns < 0 || !Number.isSafeInteger(world.turn + turns)) {
@@ -40,7 +39,6 @@ export function advanceWorld(world: World, turns: number): { world: World; event
 export function pendingScheduledTurns(world: World, now: Date): number {
   if (!Number.isFinite(now.getTime())) throw new Error('Cannot calculate the schedule with an invalid timestamp.');
   if (world.automationStartedAt === null) return 0;
-  const elapsed = now.getTime() - Date.parse(world.automationStartedAt);
-  const due = Math.max(0, Math.floor(elapsed / REAL_DAY_MS));
+  const due = Math.max(0, calendarDay(world, now) - calendarDay(world, new Date(world.automationStartedAt)));
   return Math.max(0, due - world.scheduledTurns);
 }

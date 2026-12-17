@@ -30,6 +30,7 @@ Technical role:
           <div><dt>Simulation turn</dt><dd id="turn">—</dd></div>
           <div><dt>Islands</dt><dd id="islands">—</dd></div>
           <div><dt>Forest tiles</dt><dd id="forest">—</dd></div>
+          <div><dt>Daily turn</dt><dd id="daily-turn">—</dd></div>
           <div><dt>Last advancement (UTC)</dt><dd id="last-advanced">—</dd></div>
         </dl>
       </section>
@@ -38,7 +39,7 @@ Technical role:
         <figcaption>
           <span><i class="swatch water" aria-hidden="true"></i> Water</span>
           <span><i class="swatch land" aria-hidden="true"></i> Bare land</span>
-          <span><i class="swatch forest" aria-hidden="true"></i> First Forest</span>
+          <span><i class="swatch land forest" aria-hidden="true"></i> First Forest</span>
           <span id="dimensions"></span>
         </figcaption>
       </figure>
@@ -49,7 +50,9 @@ Technical role:
       </section>
       <footer>
         <p>This page shows the latest published world. Refresh to see a newer record.</p>
-        <a href="https://github.com/mcrombie/clio/tree/clio-v2">Explore Clio's source and full Chronicle</a>
+        <p>One automatic turn is due each new day in America/New_York. The first check is scheduled for 12:07 a.m.; hourly checks retry delays without adding extra daily turns.</p>
+        <a href="https://github.com/mcrombie/clio/actions/workflows/advance.yml" target="_blank" rel="noopener">Check daily run status</a>
+        · <a href="https://github.com/mcrombie/clio/blob/main/CHRONICLE.md" target="_blank" rel="noopener">Read the full Chronicle</a>
       </footer>
       <noscript>Enable JavaScript to view the world grid and its saved history.</noscript>
     </main>

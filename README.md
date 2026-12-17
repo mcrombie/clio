@@ -61,7 +61,7 @@ The other fields are:
 | `calendar.timeZone` | Midnight boundary, `America/New_York`, including daylight-saving changes. |
 | `forest` | Array of `[row, column]` land coordinates, in order of occupation. Empty at Turn 0. |
 | `rng.seed`, `rng.state` | Original seed and current nonzero 32-bit xorshift state. Both begin at `20261217`; the state continues across saves. |
-| `automationStartedAt` | `null` until explicitly activated; subsequent scheduled turns use elapsed 24-hour intervals from this timestamp. |
+| `automationStartedAt` | `null` until explicitly activated; one automatic turn is due at each New York midnight after its local date. |
 
 Counters must remain nonnegative safe integers. Validation rejects malformed dates, grids, RNG state, duplicate forest cells, forest on water, and inconsistent counters. The saved pair must have three islands, consecutive Chronicle dates, matching daily totals and exactly the forest's planting/growth history.
 
@@ -172,20 +172,24 @@ npm run chronicle
 
 This updates daily entries without adding turns or rewriting `world.json`. Repeating it within the same day leaves both saved files byte-for-byte unchanged. Advancing turns also refreshes the daily entry, so manual work is included immediately when saved and published.
 
-After activation, GitHub checks at **17 minutes past every UTC hour**. The schedule runs this Chronicle-only command; **automatic turn iteration is off**. New York midnight controls the date regardless of when a job starts. An hourly check normally creates the next entry shortly after midnight, but GitHub can delay or miss jobs. The next successful check fills missing dates and retries publication. This is a daily record with catch-up, not an exact-midnight service guarantee.
+The primary GitHub check is scheduled for **12:07 a.m. America/New_York**, with retries at **17 minutes past every UTC hour**. With automatic turns enabled, a check runs the daily turn if one is owed and updates its Chronicle entry. Once that day's turn is recorded, further checks only maintain history and retry publication. New York midnight controls the date, including daylight-saving changes. GitHub can delay or miss jobs; this is a daily record with catch-up, not an exact-midnight service guarantee.
 
-## Optional elapsed-time advancement
+## Automatic daily advancement
 
 `npm run advance -- --scheduled` uses the same forest process, but currently owes **zero turns** because `automationStartedAt` is null. Both a committed activation anchor and explicit workflow opt-in are needed for unattended turns. Development time since December 17 does not accumulate a backlog.
 
 After separate approval, on a clean current canonical checkout, run `npm run advance -- --activate-schedule --expect-turn 1` if the current committed turn is 1 (otherwise supply its actual number). This records the current UTC time without adding turns, changing founding dates or reseeding. Check and commit/push the pair before enabling the GitHub repository variable **`CLIO_AUTOMATIC_TURNS=enabled`**. Do not backdate the anchor. It cannot be reset with this command.
 
 ```text
-expected scheduled turns = max(0, floor((now - automationStartedAt) / 24 hours))
+expected scheduled turns = max(0, New York calendar date(now) - New York calendar date(automationStartedAt))
 pending turns = max(0, expected scheduled turns - scheduledTurns)
 ```
 
-Only an automatic batch increments `scheduledTurns`. Manual turns leave it alone. Three missed elapsed days after activation owe three simulated turns, processed in order with the saved RNG and recorded on the actual catch-up date. A duplicate execution owes none, so it repeats neither planting nor growth outcomes. Chronicle maintenance remains separate: with the variable unset, the hourly workflow only refreshes daily entries. Removing the variable pauses execution but retains its anchor, so re-enabling it catches up the pause; changing that policy needs explicit review.
+Only an automatic batch increments `scheduledTurns`. Manual turns leave it alone. Three missed calendar dates after activation owe three simulated turns, processed in order with the saved RNG and recorded on the actual catch-up date. A duplicate execution owes none, so it repeats neither planting nor growth outcomes. Chronicle maintenance remains separate: with the variable unset, the hourly workflow only refreshes daily entries. Removing the variable pauses execution but retains its anchor, so re-enabling it catches up the pause; changing that policy needs explicit review.
+
+For this launch, Turn 1 is the approved manual planting on December 17 (Day Zero). Activating on that date makes Turn 2 due at New York midnight on December 18 (Day 1), even though fewer than 24 hours have elapsed. Only that one automatic iteration is owed on December 18. It may grow the forest or leave coverage unchanged; either outcome is valid. The date, turn counter and Chronicle establish whether the iteration ran.
+
+To check tomorrow morning, refresh the live page and look for **Day 1, Turn 2**, and a December 18 Chronicle entry with one automatic turn. Forest coverage need not increase. The page's **Daily turn** field warns when the published snapshot still owes a turn. Follow **Check daily run status** for the workflow result, step logs and summary. A failed publication can be retried with `turns: 0`; selecting `check_daily_turn: true` runs the same idempotent due-turn check. Neither retry adds another turn after the day's turn is saved.
 
 ## Publish after review
 

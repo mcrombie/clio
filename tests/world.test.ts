@@ -68,16 +68,27 @@ test('turn counts reject fractions, negatives, nonfinite values and overflow', (
   assert.deepEqual(advanceWorld(initial, 0), { world: initial, events: [] });
 });
 
-test('schedule counts from explicit activation, never from development or manual turns', () => {
-  const activated = { ...initial, automationStartedAt: '2027-01-01T12:00:00.000Z' };
+test('schedule counts New York date changes after activation, never development or manual turns', () => {
+  const activated = { ...initial, automationStartedAt: '2026-12-17T20:00:00.000Z' };
   assert.equal(pendingScheduledTurns(initial, new Date('2030-01-01T00:00:00Z')), 0);
-  assert.equal(pendingScheduledTurns(activated, new Date('2027-01-02T11:59:59Z')), 0);
-  assert.equal(pendingScheduledTurns(activated, new Date('2027-01-02T12:00:00Z')), 1);
-  assert.equal(pendingScheduledTurns(activated, new Date('2027-01-04T12:00:00Z')), 3);
-  assert.equal(pendingScheduledTurns({ ...activated, turn: 1002, scheduledTurns: 2 }, new Date('2027-01-04T12:00:00Z')), 1);
-  assert.equal(pendingScheduledTurns({ ...activated, turn: 3, scheduledTurns: 3 }, new Date('2027-01-04T18:00:00Z')), 0);
+  assert.equal(pendingScheduledTurns(activated, new Date('2026-12-18T04:59:59Z')), 0);
+  assert.equal(pendingScheduledTurns(activated, new Date('2026-12-18T05:00:00Z')), 1);
+  assert.equal(pendingScheduledTurns(activated, new Date('2026-12-20T05:00:00Z')), 3);
+  assert.equal(pendingScheduledTurns({ ...activated, turn: 1002, scheduledTurns: 2 }, new Date('2026-12-20T05:00:00Z')), 1);
+  assert.equal(pendingScheduledTurns({ ...activated, turn: 3, scheduledTurns: 3 }, new Date('2026-12-20T23:00:00Z')), 0);
   assert.equal(pendingScheduledTurns(activated, new Date('2026-12-17T00:00:00Z')), 0);
   assert.throws(() => pendingScheduledTurns(initial, new Date('invalid')), /timestamp/);
+});
+
+test('automatic daily turns follow both 23-hour and 25-hour New York dates', () => {
+  for (const [activation, midnight] of [
+    ['2027-03-14T05:00:00.000Z', '2027-03-15T04:00:00Z'],
+    ['2027-11-07T04:00:00.000Z', '2027-11-08T05:00:00Z'],
+  ]) {
+    const activated = { ...initial, automationStartedAt: activation };
+    assert.equal(pendingScheduledTurns(activated, new Date(Date.parse(midnight) - 1)), 0);
+    assert.equal(pendingScheduledTurns(activated, new Date(midnight)), 1);
+  }
 });
 
 test('saved state rejects malformed geography, counters, timestamps and calendars', () => {

@@ -14,7 +14,8 @@ import worldData from '../data/world.json';
 import chronicle from '../CHRONICLE.md?raw';
 import { validateWorld } from './world.ts';
 import { countIslands } from './worldcraft.ts';
-import { calendarDay, readChronicle } from './chronicle.ts';
+import { calendarDay, dayHeading, readChronicle } from './chronicle.ts';
+import { pendingScheduledTurns } from './simulation.ts';
 
 function element(id: string): HTMLElement {
   const node = document.getElementById(id);
@@ -33,6 +34,12 @@ try {
   element('turn').textContent = savedWorld.turn.toLocaleString();
   element('islands').textContent = String(islands);
   element('forest').textContent = String(savedWorld.forest.length);
+  const pending = pendingScheduledTurns(savedWorld, new Date());
+  element('daily-turn').textContent = savedWorld.automationStartedAt === null ? 'Not enabled'
+    : pending > 0 ? `${pending} daily ${pending === 1 ? 'turn pending' : 'turns pending'} — check run status`
+    : savedWorld.scheduledTurns === 0
+      ? `First daily turn: ${dayHeading(savedWorld, calendarDay(savedWorld, new Date(savedWorld.automationStartedAt)) + 1)}`
+      : 'Today’s automatic turn is recorded';
   element('world-description').textContent = savedWorld.forest.length === 0
     ? 'A lifeless ocean. Three small islands. Time to come.'
     : 'Three small islands. The First Forest has entered the world.';
@@ -47,7 +54,9 @@ try {
   for (const [rowIndex, row] of savedWorld.grid.entries()) {
     for (const [column, cell] of row.entries()) {
       const square = document.createElement('span');
-      square.className = cell === 0 ? 'water' : forest.has(`${rowIndex},${column}`) ? 'forest' : 'land';
+      square.className = cell === 0 ? 'water' : 'land';
+      if (forest.has(`${rowIndex},${column}`)) square.classList.add('forest');
+      square.title = `${forest.has(`${rowIndex},${column}`) ? 'First Forest' : cell === 0 ? 'Water' : 'Bare land'} — row ${rowIndex}, column ${column}`;
       square.setAttribute('aria-hidden', 'true');
       grid.append(square);
     }

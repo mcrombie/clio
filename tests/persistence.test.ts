@@ -331,6 +331,28 @@ test('activation adds no turns, ignores earlier development time, and cannot be 
   assert.equal(readChronicle(saved.world, saved.chronicle).events.filter(event => event.kind === 'planting').length, 1);
 });
 
+test('launch day plants Turn 1; the next New York midnight adds exactly Turn 2 despite retries', t => {
+  const directory = fixture(t, 'America/New_York');
+  advanceFiles(directory, { mode: 'manual', turns: 1, expectedTurn: 0 }, new Date('2026-12-17T20:00:00Z'));
+  advanceFiles(directory, { mode: 'activate', expectedTurn: 1 }, new Date('2026-12-17T20:01:00Z'));
+  const planted = bytes(directory);
+  assert.equal(advanceFiles(directory, { mode: 'automatic' }, new Date('2026-12-18T04:59:59Z')), 0);
+  assert.deepEqual(bytes(directory), planted);
+  assert.equal(advanceFiles(directory, { mode: 'automatic' }, new Date('2026-12-18T05:07:00Z')), 1);
+  const tomorrow = readWorldFiles(directory);
+  assert.equal(tomorrow.world.turn, 2);
+  assert.equal(tomorrow.world.scheduledTurns, 1);
+  assert.deepEqual(tomorrow.world.forest[0], [3, 3]);
+  assert.equal(readChronicle(tomorrow.world, tomorrow.chronicle).events.filter(event => event.kind === 'planting').length, 1);
+  const days = readChronicle(tomorrow.world, tomorrow.chronicle).days;
+  assert.deepEqual(days.map(day => [day.start, day.end, day.manual, day.automatic]), [[0, 1, 1, 0], [1, 2, 0, 1]]);
+  const recorded = bytes(directory);
+  for (const time of ['2026-12-18T05:17:00Z', '2026-12-18T15:00:00Z', '2026-12-19T04:59:59Z']) {
+    assert.equal(advanceFiles(directory, { mode: 'automatic' }, new Date(time)), 0);
+    assert.deepEqual(bytes(directory), recorded);
+  }
+});
+
 test('existing turn totals cannot be moved into a different calendar day', t => {
   const directory = fixture(t);
   advanceFiles(directory, { mode: 'manual', turns: 1000, expectedTurn: 0 }, new Date('2026-12-17T12:00:00Z'));

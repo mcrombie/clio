@@ -4,7 +4,7 @@
 #
 # Technical role:
 #   Test/build development pushes and pull requests. The main-only publishing
-#   job refreshes calendar-day entries hourly and handles expected-turn inputs,
+#   job checks once near local midnight with hourly retries and manual inputs,
 #   commits world.json and CHRONICLE.md together, then deploys Pages explicitly.
 #   Per-branch concurrency serializes these jobs; clio-v2 cannot publish.
 #   Repository write permissions and Pages settings are documented in README.md.
@@ -16,8 +16,10 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    # UTC checks; the Chronicle itself follows the world's America/New_York dates.
-    # A check adds no turns. Missing calendar entries are filled after delays.
+    # Primary run after New York midnight, including daylight-saving changes.
+    - cron: '7 0 * * *'
+      timezone: 'America/New_York'
+    # Hourly UTC retries owe no additional turn after today's turn is recorded.
     - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
@@ -30,6 +32,11 @@ on:
         description: 'Current saved turn (required when adding manual turns)'
         required: false
         type: string
+      check_daily_turn:
+        description: 'Run the same idempotent daily check now (requires turns=0)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -82,16 +89,17 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm test
-      - name: Refresh daily history; add turns only when explicitly requested
+      - name: Check the daily turn or handle an intentional manual batch
         env:
           EVENT_NAME: ${{ github.event_name }}
           MANUAL_TURNS: ${{ inputs.turns }}
           EXPECTED_TURN: ${{ inputs.expected_turn }}
           AUTOMATIC_TURNS: ${{ vars.CLIO_AUTOMATIC_TURNS }}
+          CHECK_DAILY_TURN: ${{ inputs.check_daily_turn }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$MANUAL_TURNS" != "0" ]; then
             npm run advance -- "$MANUAL_TURNS" --expect-turn "$EXPECTED_TURN"
-          elif [ "$EVENT_NAME" = "schedule" ] && [ "$AUTOMATIC_TURNS" = "enabled" ]; then
+          elif { [ "$EVENT_NAME" = "schedule" ] || [ "$CHECK_DAILY_TURN" = "true" ]; } && [ "$AUTOMATIC_TURNS" = "enabled" ]; then
             # Requires a separately approved, committed automationStartedAt.
             # An unset anchor owes zero turns; development time is never backdated.
             npm run advance -- --scheduled
@@ -125,6 +133,20 @@ jobs:
       - name: Deploy the saved world
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      - name: Record the result for tomorrow's review
+        if: always()
+        env:
+          RUN_STATUS: ${{ job.status }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          const world = JSON.parse(readFileSync('data/world.json', 'utf8'));
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            `Clio run: **${process.env.RUN_STATUS}**\n\n` +
+            `World in this run: turn **${world.turn}** · Automatic turns: **${world.scheduledTurns}** · Forest tiles: **${world.forest.length}**\n\n` +
+            `Last advancement: ${world.lastAdvancedAt ?? 'none'}\n\n` +
+            `Inspect the commit/deployment steps if this run failed. [Live world](https://www.mcrombie.com/clio/index.html) · [Canonical Chronicle](https://github.com/mcrombie/clio/blob/main/CHRONICLE.md)\n`);
+          NODE
       - name: Explain a failed run
         if: failure()
         run: echo "::error::Clio did not complete this run. Inspect the failed step and the latest canonical commit. Never rewind or reroll saved outcomes. A stale expected-turn input rejects duplicate manual requests; scheduled accounting prevents duplicate automatic turns. Publication can be retried with zero manual turns."
