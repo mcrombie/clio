@@ -1,0 +1,32 @@
+import type { World } from './world.ts';
+
+// Four-direction connectivity: touching at a corner does not join two islands.
+export function countIslands(world: Pick<World, 'grid'>): number {
+  const grid = world.grid;
+  const visited = new Set<string>();
+  let islands = 0;
+
+  function dfs(row: number, column: number): void {
+    // Test boundaries before reading a cell, then stop at water or known land.
+    if (row < 0 || row >= grid.length || column < 0 || column >= grid[row].length) return;
+    const coordinate = `${row},${column}`;
+    if (grid[row][column] === 0 || visited.has(coordinate)) return;
+
+    // Mark before recursing so neighboring cells cannot send us around a cycle.
+    visited.add(coordinate);
+    dfs(row - 1, column);
+    dfs(row + 1, column);
+    dfs(row, column - 1);
+    dfs(row, column + 1);
+  }
+
+  for (let row = 0; row < grid.length; row++) {
+    for (let column = 0; column < grid[row].length; column++) {
+      if (grid[row][column] === 1 && !visited.has(`${row},${column}`)) {
+        islands++;
+        dfs(row, column); // Visit this entire island before looking for another.
+      }
+    }
+  }
+  return islands;
+}

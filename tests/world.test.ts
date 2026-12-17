@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { advanceWorld, pendingScheduledTurns } from '../src/simulation.ts';
+import { validateWorld } from '../src/world.ts';
+import type { Cell, World } from '../src/world.ts';
+import { countIslands } from '../src/worldcraft.ts';
+
+const saved: unknown = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
+validateWorld(saved);
+const initial: World = { ...saved, turn: 0, scheduledTurns: 0, lastAdvancedAt: null };
+
+const cases: [string, Cell[][], number][] = [
+  ['three separate islands', [[1, 0, 1], [1, 0, 0], [0, 0, 1]], 3],
+  ['only water', [[0, 0], [0, 0]], 0],
+  ['one connected island with cycles', [[1, 1], [1, 1]], 1],
+  ['diagonal land stays separate', [[1, 0], [0, 1]], 2],
+  ['land on every edge', [[1, 1, 1], [1, 0, 1], [1, 1, 1]], 1],
+  ['separate opposite edges do not wrap', [[1, 0, 1]], 2],
+  ['a single land cell', [[1]], 1],
+  ['an empty analysis grid', [], 0],
+];
+for (const [name, grid, expected] of cases) {
+  test(`DFS: ${name}`, () => {
+    const before = structuredClone(grid);
+    assert.equal(countIslands({ grid }), expected);
+    assert.equal(countIslands({ grid }), expected); // Visits are local to a call.
+    assert.deepEqual(grid, before);
+  });
+}
+
+test('the authoritative geography is a 24 × 14 ocean with exactly three islands', () => {
+  assert.equal(saved.grid.length, 14);
+  assert.equal(saved.grid[0].length, 24);
+  assert.equal(countIslands(saved), 3);
+  assert.ok(saved.grid[0].every(cell => cell === 0));
+  assert.ok(saved.grid.at(-1)!.every(cell => cell === 0));
+  assert.ok(saved.grid.every(row => row[0] === 0 && row.at(-1) === 0));
+});
+
+for (const turns of [1, 1000]) {
+  test(`advancing ${turns} turns changes only the counter and preserves the input`, () => {
+    const before = structuredClone(initial);
+    const next = advanceWorld(initial, turns);
+    assert.deepEqual(next, { ...before, turn: turns });
+    assert.deepEqual(initial, before);
+    assert.equal(countIslands(next), 3);
+  });
+}
+
+test('turn counts reject fractions, negatives, nonfinite values and overflow', () => {
+  for (const turns of [-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => advanceWorld(initial, turns), /safe integer/);
+  }
+  assert.throws(() => advanceWorld({ ...initial, turn: Number.MAX_SAFE_INTEGER }, 1), /overflow/);
+  assert.deepEqual(advanceWorld(initial, 0), initial);
+});
+
+test('schedule uses elapsed real UTC days, not checks or total simulation turns', () => {
+  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-17T06:00:00Z')), 0);
+  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-17T23:59:59Z')), 0);
+  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-18T00:00:00Z')), 1);
+  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-20T06:00:00Z')), 3);
+  assert.equal(pendingScheduledTurns({ ...initial, turn: 1002, scheduledTurns: 2 }, new Date('2026-12-20T06:00:00Z')), 1);
+  assert.equal(pendingScheduledTurns({ ...initial, turn: 3, scheduledTurns: 3 }, new Date('2026-12-20T12:00:00Z')), 0);
+  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-16T00:00:00Z')), 0);
+  assert.throws(() => pendingScheduledTurns(initial, new Date('invalid')), /timestamp/);
+});
+
+test('saved state rejects malformed geography, counters and timestamps', () => {
+  const invalid: unknown[] = [
+    null, {}, { ...initial, version: 2 }, { ...initial, grid: [] },
+    { ...initial, grid: [[0, 1], [1]] }, { ...initial, grid: [[2]] },
+    { ...initial, grid: [['0']] }, { ...initial, turn: -1 },
+    { ...initial, turn: 0.5 }, { ...initial, turn: Number.MAX_SAFE_INTEGER + 1 },
+    { ...initial, scheduledTurns: 1 }, { ...initial, scheduledTurns: -1 },
+    { ...initial, createdAt: 'not a date' }, { ...initial, lastAdvancedAt: '2026-12-18' },
+    { ...initial, lastAdvancedAt: '2026-12-16T00:00:00.000Z' },
+  ];
+  for (const world of invalid) assert.throws(() => validateWorld(world));
+});

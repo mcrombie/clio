@@ -1,92 +1,158 @@
-# Clio — The living atlas
+# Clio
 
-**A historical strategy game about guiding a people, beginning with a band of fifty.**
+**The universe begins with three islands and silence.**
 
-Clio is an experimental Windows desktop game written in C#. Explore a generated hex world, maintain food and salt supplies, gather wood for fires and camps, form new bands, and watch related peoples separate into independent polities. Languages, place names, encounters and decisions become part of the recorded story.
+Clio is a persistent world simulation and a personal computer science learning project. Its creator establishes the initial conditions and laws, then lets time pass. Complexity should grow alongside the creator's understanding of the code.
 
-The current source corresponds to **sage-37**: a guided opening with the First Adviser, regional travel previews, visible wildlife and spoken situation reports on an aged paper campaign map. It uses a native Windows Forms interface and an engine-independent simulation. A separate Unity presentation starter is included for future development.
+Day Zero is December 17, 2026. A lifeless ocean surrounds exactly three small islands. The geography is static. There is no weather, biology, economy, civilization or autonomous agent. The only simulated change is the turn counter.
 
-## Guided beginning — sage-37
+This replaces the old desktop game. The public name remains **Clio**. The reboot is on `clio-v2`, awaiting review; it has not been merged into `main` or activated as an autonomous public world.
 
-New stories begin with fifty people and the First Adviser's evening introduction. End the first turn to rest without spending supplies. From turn 2, gain one influence each turn and spend it on **Gather** (food, wood and available salt together) or **Move** (travel to a neighboring region). Unspent influence carries forward. Move shows numbered destinations and route previews directly on the map. Wildlife counters return from turn 2; click them to inspect the animals.
+## Read the code in this order
 
-The adviser reports actual supply changes, population changes and new animal sightings. The visible **Voice** control and **V** shortcut mute narration immediately and remember the preference. Two opening recordings are embedded in the application. Live reports use an installed Windows voice unless the optional offline British voice has been prepared. See [Guided beginning](docs/GUIDED_OPENING.md) and [voice setup and credits](src/Clio.Desktop/Assets/Advisers/Voice/README.md).
+| File | Responsibility |
+| --- | --- |
+| [data/world.json](data/world.json) | The single authoritative world state: geography, counters and operational timestamps. |
+| [src/world.ts](src/world.ts) | The small `World` type and validation of JSON input. |
+| [src/worldcraft.ts](src/worldcraft.ts) | `countIslands(world)`, using recursive DFS and a visited `Set`. |
+| [src/simulation.ts](src/simulation.ts) | Pure turn advancement and calculation of outstanding scheduled turns. |
+| [scripts/advance.ts](scripts/advance.ts) | CLI, file validation, local writer lock, saving, and concise Chronicle entries. |
+| [src/main.ts](src/main.ts) | Read the published state, count islands, draw squares, and show the five latest Chronicle entries. |
+| [index.html](index.html), [style.css](style.css) | Plain page structure and responsive styling. |
+| [CHRONICLE.md](CHRONICLE.md) | The history of the simulated world. Git separately records software development. |
+| [.github/workflows/advance.yml](.github/workflows/advance.yml) | Tests/builds on the development branch; advancement and Pages publication on `main` after review. |
+| [tests/world.test.ts](tests/world.test.ts), [tests/persistence.test.ts](tests/persistence.test.ts) | Algorithm, simulation, scheduling, file and CLI checks using Node's built-in test runner. |
 
-Uncheck **Guided beginning** when starting a new story to use the older Manual, Semiautomatic and Automatic modes. Existing stories keep their original rules. The earlier mechanics documented below describe these legacy modes.
+`vite.config.ts` uses relative asset paths so the output works under GitHub Pages' `/clio/` path. `tsconfig.json` enables strict type checking. `package-lock.json` fixes dependency versions. There are no runtime packages or extra testing frameworks: the development dependencies are Vite, TypeScript and Node's type definitions.
 
-The ready-to-run Windows download on [Cromblog's Games page](https://cromblog.vercel.app/games#clio) includes the game and opening recordings. Extract the ZIP and open `Clio.exe`. Its optional **Enable offline adviser voice.cmd** downloads the additional voice only when you choose to run it; the game itself requires no network connection.
+## The saved world
 
-## Play on Windows
+The grid is an explicitly written 2D array: **14 rows × 24 columns**, or 336 cells. `grid[row][column]` is `0` for water and `1` for land. The outer edge is ocean. The grid is finite and does not wrap around.
 
-Clone this repository, then double-click **Launch Clio.cmd**. On the first launch, it builds the game using the Windows .NET Framework compiler and opens it. Later launches follow the current completed build.
+An array makes indexed cell access and neighbor traversal easy to see. There is no procedural generation, sparse-world abstraction or hidden terrain system.
 
-After pulling source updates into an existing clone, run **build.ps1** before launching to compile the new version. The launcher builds automatically only when it cannot find a valid completed build.
+The other fields are:
 
-The native build requires Windows and the .NET Framework C# compiler at `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`. It does not require a browser, account, server or Unity installation. The .NET SDK is not needed for this build path.
+| Field | Meaning |
+| --- | --- |
+| `version` | The JSON format version, currently `1`. |
+| `createdAt` | Real-world founding timestamp and fixed daily schedule anchor: `2026-12-17T00:00:00.000Z`. |
+| `turn` | Total simulation turns, including manual and automatic advancement. Initially `0`. |
+| `scheduledTurns` | How many daily scheduled turns have already been applied. Initially `0`; manual batches leave it alone. |
+| `lastAdvancedAt` | UTC timestamp of the last successful saved advancement, or `null` at Day Zero. A no-op schedule check does not change it. |
 
-To build explicitly from PowerShell:
+Counters must remain nonnegative safe integers. Input validation rejects malformed dates, ragged grids, unknown cell values and a scheduled count larger than the total. The CLI/build also checks that there are still three islands and the Chronicle ends at the saved turn.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-& ".\Launch Clio.cmd"
+## How DFS counts islands
+
+Treat every land cell as a graph vertex. A vertex connects to land directly above, below, left and right. Diagonal cells are not connected.
+
+`countIslands` scans the grid row by row. On finding land whose coordinate is absent from `visited`, it increments the island count and calls the nested `dfs` function. For example, the starting world's first land cell is `grid[2][3]`.
+
+DFS first stops if the coordinate is outside the grid, water, or already visited. Otherwise it adds a string such as `"2,3"` to the `Set`, then recursively explores four neighbors. Marking a cell **before** exploring its neighbors prevents cycles from revisiting it forever. When those calls return, the whole connected island is marked. The outer scan can then find the next island.
+
+The `Set` remembers visited coordinates without changing the geography. Its keys include a comma so `(1, 23)` and `(12, 3)` are distinct. A new set is created for each analysis.
+
+For a grid of R rows and C columns, time is **O(R × C)** with average constant-time set operations: each cell is scanned once and each land cell explores four neighbors. Extra space is **O(R × C)** in the worst case for the set and recursive call stack. Recursion is appropriate for this tiny grid; a much larger connected landmass could overflow JavaScript's stack and would need a later, explicitly reviewed change.
+
+## Three different kinds of time
+
+1. **Real-world time** is measured in UTC timestamps. It determines when the operational scheduler owes a turn.
+2. **Simulation time** is the abstract `turn` counter. A turn does not mean a fictional day or year.
+3. **Development history** is the repository's Git history. A code commit is not automatically an event in the universe.
+
+`advanceWorld(world, 1)` or `advanceWorld(world, 1000)` returns a new world object with an increased counter. It does not mutate its input, change the grid, or run a process for each turn. With no active processes, even a large batch is O(1). Future per-turn processes would belong in this function; none are implemented now.
+
+The CLI adds operational bookkeeping and one Chronicle entry per nonempty batch. Entries say **Manual advancement** or **Automatic advancement**, give the range of turns, and state that the geography did not change. The Day Zero entry records the founding. A later creator intervention would need its own truthful entry; there is no intervention command in this phase.
+
+## Run locally
+
+Use **Node.js 24.12 or newer**; Node 24 is selected by `.nvmrc` and the workflow. Node runs this small subset of TypeScript directly; TypeScript's compiler separately checks types.
+
+```sh
+npm ci
+npm test
+npm run dev
 ```
 
-The executable and simulation library are written to `build/sage-37/`. Keep them together. Build output and saved games are not included in the repository. Windows 10 or 11 with the .NET Framework 4.x runtime is the intended native environment.
+Open the URL printed by Vite. For the production build:
 
-For the optional offline British voice, run `tools/prepare-adviser-voice.ps1` once, then build again. It downloads approximately 97 MB of pinned engine/model files. The build copies those files into its `voice` folder. Without them, the opening recordings still play and live reports use installed Windows speech. [Voice notices](tools/voice-licenses/README.md).
+```sh
+npm run build
+npm run preview
+```
 
-Clio opens fullscreen. **F11** or **Alt+Enter** returns to a window; fullscreen is also available in the upper-left campaign menu. Save before closing an older build, then launch the updated version and load the story. Automation always loads stopped.
+`npm run build` first type-checks the code and validates the saved world/Chronicle, then creates `dist/`. `npm run check` runs only those checks. Tests use disposable temporary worlds; they do not advance the authoritative Day Zero file.
 
-New saves use the named **CLIO-STORY-16** header, including whether Guided beginning was selected. Earlier V1–V15 stories retain their original readers and command replay, including restoration of an active tactical battle. Compatible older stories receive recorded rules upgrades after replay. Existing guided stories receive the recorded wildlife upgrade for future turns. Older applications cannot read V16 stories or the new wildlife command; keep the original save when moving between builds.
+## Advance manually
 
-## Three ways to play
+```sh
+npm run advance -- 1
+npm run advance -- 1000
+```
 
-| Mode | What you do |
-|---|---|
-| **Manual** | Select a band and choose its actions. |
-| **Semiautomatic** | Choose between situation-based story options; the bands carry out your priorities. |
-| **Automatic** | Watch the computer handle the bands and turns without story decisions. |
+These commands update **both** `data/world.json` and `CHRONICLE.md`. They use the same `advanceWorld` function as scheduled runs. The browser never modifies shared state; there is no public write button.
 
-Choose a mode from the bottom dock. Automatic starts immediately; **P** or **Take control** returns to Manual. In Semiautomatic mode, clicking a choice applies it immediately, and **P** pauses or continues. **Watch settings** controls pace, camera following, event pauses and adviser frequency.
+Before making a local advancement of the published world, pull the current `main` with `git pull --ff-only` and make sure neither saved file has unrelated edits. Inspect the result, run the checks, and commit/push the pair together:
 
-## Reading the interface
+```sh
+npm test
+npm run build
+git diff -- data/world.json CHRONICLE.md
+git add data/world.json CHRONICLE.md
+git commit -m "Advance Clio manually"
+git push
+```
 
-The campaign map fills the window behind compact edge controls. People, food, salt and wood sit at the top center; page navigation, advisers and events sit at the upper right. Orders and turn controls occupy opposite lower corners, while the upper-left menu holds Save, Load, New story and fullscreen. Other pages retain the fuller tribal status strip. Hover a symbol for its meaning and click for its account. Resource totals cover the tribe; warning marks identify individual-band shortages even when total reserves look healthy.
+After activation, **Actions → Clio → Run workflow** on `main` is the simpler option: enter a positive integer in `turns`. The workflow validates, advances, commits and deploys. Dispatch on another branch only checks the proposed code and cannot change or publish the shared world.
 
-Warm parchment remains visible in unexplored space and between the sparse pen-drawn trees, hatched mountains and inked watercourses. Muted washes describe terrain; paper counters, notes and controls use restrained accents. Animal groups have naturalist ink sketches, food markers use leafy berry sprigs, salt uses cubic crystals beside water strokes, and exploration uses a compass rose. The markers sit directly on the chart, with existing crowding limits and hover explanations.
+## Scheduled advancement and catch-up
 
-Scroll over the map to zoom. Click the selected band's name to open its details; map selections show a short card with **More details** available. Economy opens to six summary cards, with complete ledgers behind them. Advisers appear as pencil-and-ink portraits on paper. Their advice and routine events share one compact cue at a time, retaining expanded explanations, competing views and the existing frequency setting. [Interface guide](docs/INTERFACE.md).
+The workflow checks at **00:17, 06:17, 12:17 and 18:17 UTC**. One turn is due for each complete real-world 24-hour interval since the fixed founding timestamp. The first is due December 18, 2026 at 00:00 UTC.
 
-## The early game
+```text
+expected scheduled turns = floor((now - createdAt) / 24 hours)
+pending turns = max(0, expected scheduled turns - scheduledTurns)
+```
 
-- **Food and salt:** essential supplies held separately by each band. Economy explains consumption, gathering and shortages.
-- **Wood:** gathered with **W** or the wood-bundle icon. A supplied fire reduces food upkeep and protects against cold exposure; building a camp costs food and wood. Read the exact prototype rules in [Wood, fire and camps](docs/WOOD.md).
-- **Exploration and movement:** discover and name places in your people's language. Right-click adjacent known land to move the selected band. Mountains and river crossings cost more actions.
-- **Regions and battles:** geographic regions contain connected hexes. The Regions map view outlines them. Enter combat to deploy temporary formations on the real local terrain, then move, strike, defend or retreat through tactical rounds. Losses persist; interrupted campaign turns resume afterward. Automatic and Semiautomatic use the same battle rules. [Battle guide](docs/BATTLES.md).
-- **People and animals:** roaming groups can meet, fight or attempt peaceful contact. Cattle and goats provide milk proportional to herd size. Slaughter gives meat but removes animals and reduces later milk. Dogs improve hunting without producing food or boosting gathering; deer cannot be domesticated. Select an owned livestock herd for production details and its Slaughter action. [Livestock rules](docs/LIVESTOCK.md).
-- **Tribes and diplomacy:** daughter bands initially belong to the same tribe. Personality, travel and lost contact can lead to independent peoples. Known splinters unlock the first diplomatic relationships and gatherings.
-- **Advisers:** Economic, Military, Cultural and Social advisers explain developments from different perspectives. Frequency defaults to High; Moderate, Low and None are available.
-- **Culture and history:** the default founders are the Zholhen, speaking the custom Zhol language. Historical language inspirations are experimental alternatives. The journal records actions, events and semiautomatic decisions.
+Only an automatic batch increments `scheduledTurns`. For example, a manual advance to turn 1,000 still leaves `scheduledTurns = 0`. If the first scheduled check happens three days after founding, it adds three turns: total 1,003 and scheduled 3. Another check the same day adds nothing and leaves both files byte-for-byte unchanged.
 
-Use **F** to gather food, **M** to move, **A** to review an attack, **B** to review a peaceful animal approach, **W** to gather wood, and **Space** to end a Manual turn. Hover action icons for costs and explanations. **N** selects another band with actions remaining; **C** opens advisers.
+You can invoke the same catch-up locally with `npm run advance -- --scheduled`. This is a real state-changing command if turns are due. The schedule is anchored to founding, so approval several days later intentionally catches up that elapsed time; it does not restart the clock at deployment.
 
-## Project layout
+## Publish after review
 
-| Location | Contents |
-|---|---|
-| `src/Clio.Simulation/` | World generation, resources, bands, encounters, languages and simulation rules |
-| `src/Clio.Desktop/` | Windows interface, procedural map art, advisers, story decisions and save/replay |
-| `src/Clio.Desktop/Assets/Advisers/` | Original generated portraits and their provenance |
-| `tests/` | Existing simulation checks |
-| `docs/` | Current mechanics, design notes and deferred development |
-| `unity/` | Unity presentation starter and import instructions |
+The scheduled and deployment mechanism is **prepared, not active on `clio-v2`**. GitHub runs scheduled workflows only from the default branch. Do not change the default branch or merge until the Day Zero code has been reviewed.
 
-Start with [Regions and battles](docs/BATTLES.md), [Gameplay modes](docs/STORY_MODE.md), [Tribes](docs/TRIBES.md), [Salt](docs/SALT.md), [Wood](docs/WOOD.md), [Livestock](docs/LIVESTOCK.md), [Languages](docs/LANGUAGES.md), or the [consolidated future development notes](docs/FUTURE_DEVELOPMENT.md). The broader [game design](docs/GAME_DESIGN.md) includes proposed features; it is not a list of implemented mechanics.
+After approving the merge into `main`:
 
-## Development status
+1. In **Settings → Pages**, choose **GitHub Actions** as the build/deployment source.
+2. Ensure Actions is enabled and the repository permits the official actions used in the workflow. The publishing job requests `contents: write`, `pages: write` and `id-token: write`. No personal access token is needed.
+3. Ensure any branch rules permit the Actions bot to commit the two state files to `main`. If direct bot pushes are prohibited, the current workflow will fail safely; review a different persistence approach rather than bypassing protection or force-pushing.
+4. Allow `main` in the `github-pages` environment's deployment rules. Required environment approvals would pause each automatic run, so configure these deliberately if unattended operation is wanted.
+5. Inspect the **Clio** workflow run after the merge. A push publishes the current world without advancing it. Check the deployment URL shown by the workflow; the expected default URL is `https://mcrombie.github.io/clio/`.
+6. Run one manual turn through Actions, confirm a single commit contains the JSON and Chronicle changes, and refresh the site. Then observe an actual scheduled run before considering autonomous operation verified.
 
-This is a working design prototype, with balance and interface behavior still changing. **sage-37 compiled successfully in the primary local project and this GitHub checkout.** The public ZIP was checked for complete binaries and matching checksums. Tests, screenshot renders, gameplay, save/replay and audible playback checks remain paused at the project owner's request. Existing checks remain available through `build.ps1 -Test`; optional native rendering is available through `build.ps1 -Render`. These switches are opt-in. See [Validation status](docs/VALIDATION.md).
+The website embeds the authoritative JSON and Markdown during each build. Every visitor sees that published snapshot, not a browser-local simulation. A successful scheduled or dispatched batch commits both files **before** publishing its build. Deployment runs explicitly in the same workflow because a `GITHUB_TOKEN` push does not start another push workflow. Even when no turns are due, the scheduled job rebuilds and republishes, allowing recovery from a previous deployment failure.
 
-The Unity files are a starter, not the desktop game or a finished Unity release. Follow [Unity setup](unity/README.md) to explore that path. Full 3D production, expanded institutions, agriculture and later eras remain future work.
+Relevant platform references: [Vite static deployment](https://vite.dev/guide/static-deploy), [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule), [token-triggered workflow behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow), and [custom Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-This C# game replaces the earlier Python experiment at the repository's main branch. That project's files and commits remain available in [the previous history](https://github.com/mcrombie/clio/tree/6cdf60b).
+## Reliability boundaries
+
+- GitHub serializes runs for each branch, including state commits and deployment. A queued writer checks out the latest `main`. A concurrent human push can still cause a normal non-fast-forward rejection; the workflow stops and does not force-push or deploy its uncommitted candidate.
+- Scheduled checks are idempotent and catch up after delays or missed runs. GitHub can disable public-repository schedules after 60 days without activity. Service availability, Actions settings and environment approvals still matter.
+- Manual requests deliberately add the requested turns each time. Before retrying a failed manual workflow, inspect the remote state: the commit may have succeeded while deployment failed. Rerunning a manual request could add another batch.
+- `.clio-advance.lock` prevents concurrent CLI writers in one checkout. It is not a lock across different computers or clones; use fresh pulls and ordinary Git conflict checks.
+- Temporary files are prepared before replacement, and normal replacement failure attempts to restore the original world. Two local files cannot be replaced as one filesystem transaction. A killed process may leave a stale lock or inconsistent pair. Stop, inspect the files and Git diff, preserve anything needed, then restore **both** from one known successful commit before removing a stale lock or temporary files. The next check rejects mismatched turn records. Abrupt power loss and disk-full recovery have not been verified.
+- The public snapshot can lag behind saved Git state if deployment fails. Check the workflow and the displayed last-advancement timestamp; a later scheduled run retries publication. Refresh an already open page after publication.
+- The Chronicle grows by one short entry per batch. At this scale it is deliberately a plain Markdown file. The page displays only the latest five entries, though the full file is included in the build.
+
+## Preserved legacy implementation
+
+The reboot branch descends from the existing GitHub `main` history; it is not an orphan branch. The old files are removed only from the new branch's current tree.
+
+- [Annotated tag `legacy-csharp-before-day-zero-2026-12-17`](https://github.com/mcrombie/clio/tree/legacy-csharp-before-day-zero-2026-12-17) preserves GitHub's C# release at `732bff55b85dd7f4ce94d9484f01f54ea1e340c3`.
+- [Branch `legacy/csharp-working-2026-12-17`](https://github.com/mcrombie/clio/tree/legacy/csharp-working-2026-12-17) preserves the newer local C# working game, including the December review, at `7ead29fb159a527a52045cad587efa6451d41d58`, with its original commit ancestry.
+
+The original local C# checkout, its uncommitted status, and ignored builds/review artifacts were left intact. The reboot worktree is `C:\Users\Michael\Programs\typescript\clio-day-zero`. Nothing was force-pushed or merged into `main`.
+
+Day Zero ends here. Any natural process, life, expansion or additional worldcraft algorithm should be a separate discussion and a small, understandable change.

@@ -1,0 +1,109 @@
+name: Clio
+
+on:
+  push:
+    branches: [main, clio-v2]
+  pull_request:
+    branches: [main]
+  schedule:
+    # UTC, away from the busy start of the hour. Catch-up handles missed runs.
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      turns:
+        description: 'Number of manual turns to advance (positive integer)'
+        required: true
+        default: '1'
+        type: string
+
+permissions:
+  contents: read
+
+# Push, schedule and dispatch on main share one lock, including deployment.
+# Never cancel a writer after it may have committed the world.
+concurrency:
+  group: clio-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Test and build the proposed world
+    if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  advance-and-publish:
+    name: Save and publish Clio
+    # The reboot cannot advance or publish from clio-v2. Review and merge first.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Read the latest state after waiting for another run to finish.
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test
+      - name: Advance only for a scheduled or manual request
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MANUAL_TURNS: ${{ inputs.turns }}
+        run: |
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            npm run advance -- --scheduled
+          else
+            npm run advance -- "$MANUAL_TURNS"
+          fi
+      - name: Validate and build the updated world
+        run: npm run build
+      - name: Commit the world and Chronicle together
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if git diff --quiet -- data/world.json CHRONICLE.md; then
+            echo "No new turns; the existing world will still be published."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- data/world.json CHRONICLE.md
+            git commit -m "Advance Clio ($EVENT_NAME)"
+            if ! git push origin HEAD:refs/heads/main; then
+              echo "::error::Could not publish world history. Check for a newer main commit or missing write permission. Do not force-push; review the remote state before retrying a manual batch."
+              exit 1
+            fi
+          fi
+      # GITHUB_TOKEN pushes do not start another push workflow. Deploy here,
+      # even when no turns were due, so a later run can retry a failed publish.
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: dist
+      - name: Deploy the saved world
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      - name: Explain a failed run
+        if: failure()
+        run: echo "::error::Clio did not complete this run. Inspect the failed step and the latest world/Chronicle commit. If state was saved but deployment failed, the next scheduled check retries publication without duplicating scheduled turns."

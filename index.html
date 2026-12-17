@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Clio begins with three islands and silence. A small, persistent world simulation." />
+    <title>Clio</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">A persistent world · Founded December 17, 2026</p>
+        <h1>Clio</h1>
+        <p>A lifeless ocean. Three small islands. Time to come.</p>
+      </header>
+      <p id="error" role="alert" hidden></p>
+      <section aria-label="World status">
+        <dl class="status">
+          <div><dt>Simulation turn</dt><dd id="turn">—</dd></div>
+          <div><dt>Islands</dt><dd id="islands">—</dd></div>
+          <div><dt>Last advancement (UTC)</dt><dd id="last-advanced">—</dd></div>
+        </dl>
+      </section>
+      <figure>
+        <div id="world-grid" role="img" aria-label="Clio's world grid"></div>
+        <figcaption>
+          <span><i class="swatch water" aria-hidden="true"></i> Water</span>
+          <span><i class="swatch land" aria-hidden="true"></i> Land</span>
+          <span id="dimensions"></span>
+        </figcaption>
+      </figure>
+      <p>The geography is still. Only the turn counter advances; a turn has no fixed fictional duration.</p>
+      <section aria-labelledby="chronicle-title">
+        <h2 id="chronicle-title">The Chronicle</h2>
+        <div id="chronicle"></div>
+      </section>
+      <footer>
+        <p>This page shows the latest published world. Refresh to see a newer record.</p>
+        <a href="https://github.com/mcrombie/clio">Explore Clio's source and full Chronicle</a>
+      </footer>
+      <noscript>Enable JavaScript to view the world grid and its saved history.</noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
