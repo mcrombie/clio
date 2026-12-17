@@ -1,4 +1,46 @@
 {
   "version": 1,
-  "attempts": []
+  "attempts": [
+    {
+      "id": "0bd6bf02-dbc1-4ef6-935e-ca2f50578dfc",
+      "run_scope": "50173199874/1",
+      "budget_date": "2026-12-17",
+      "packet": {
+        "version": 1,
+        "day_id": "2026-12-17@America/New_York",
+        "day": 0,
+        "heading": "Day Zero — December 17, 2026",
+        "complete": false,
+        "start_turn": 0,
+        "end_turn": 1,
+        "manual_turns": 1,
+        "automatic_turns": 0,
+        "geography": {
+          "islands": 3,
+          "fixed": true
+        },
+        "forest_before": 0,
+        "forest_after": 1,
+        "events": [
+          {
+            "id": "event-43e4652f61ab7c9b9d8671ad61c49e379ae9210ad22fea24ac764ca7e211f58e",
+            "kind": "planting",
+            "turn": 1,
+            "cell": [
+              3,
+              3
+            ]
+          }
+        ],
+        "source_hash": "a50df02ba985c1c60d802a8930d981e24b58eba6bf63a23864cca19a4b96832a"
+      },
+      "skill_hash": "e151d7dc90c3753cc627933fb29050f3b88bc678fa65ec151acdde041be2721d",
+      "model": "gpt-6.3-astra",
+      "cost_ceiling_usd": 0.794288,
+      "status": "reserved",
+      "draft": null,
+      "draft_hash": null,
+      "preview_source": "0c909c56fc8d45993edbb173ff2310d89b6a3589"
+    }
+  ]
 }
