@@ -3,6 +3,10 @@ dist/
 .clio-advance.lock
 data/world.json.tmp
 CHRONICLE.md.tmp
+.clio-narrate.lock
+LITERARY_CHRONICLE.md.tmp
+data/narration-state.json.tmp
+.clio-preview/
 *.log
 .env
 .env.*

@@ -1,0 +1,247 @@
+/*
+ * Plain language:
+ * Save literary drafts and accepted passages without touching Clio's world or
+ * technical history. Keep a spending ledger so hourly retries cannot buy rerolls.
+ *
+ * Technical role:
+ * Validate sources and Git continuity, reserve at most one API attempt per New
+ * York date, and append accepted prose atomically. GitHub commits reservations
+ * before generation and narration separately after securing the technical pair.
+ */
+import { closeSync, existsSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { readWorldFiles } from './advance.ts';
+import { checkCommittedHistory } from './canonical.ts';
+import { calendarDay } from '../src/chronicle.ts';
+import { appendEntry, assertLiteraryContinues, dayId, factPackets, HASH, narrationHash as draftHash, normalized, quietNarration, sha256, validatedLiterary, validateNarration } from '../src/literary.ts';
+import type { FactPacket, Narration } from '../src/literary.ts';
+import { MONTHLY_REQUEST_LIMIT, requestCostCeiling, requestNarration } from './openai-narrator.ts';
+import type { NarratorConfig } from './openai-narrator.ts';
+
+export const SKILL_PATH = 'skills/clio-chronicler/SKILL.md';
+export const STATE_PATH = 'data/narration-state.json';
+export const LITERARY_PATH = 'LITERARY_CHRONICLE.md';
+
+export interface Attempt {
+  id: string;
+  run_scope: string;
+  budget_date: string;
+  packet: FactPacket;
+  skill_hash: string;
+  model: string;
+  cost_ceiling_usd: number;
+  status: 'reserved' | 'attempted' | 'failed' | 'draft' | 'accepted';
+  draft: Narration | null;
+  draft_hash: string | null;
+}
+export interface NarrationState { version: 1; attempts: Attempt[] }
+type Options = { canonical?: boolean };
+
+function committed(directory: string, path: string, revision = 'HEAD'): string | null {
+  if (revision === 'HEAD^' && execFileSync('git', ['rev-list', '--parents', '-n', '1', 'HEAD'], { cwd: directory, encoding: 'utf8' }).trim().split(' ').length < 2) return null;
+  const present = execFileSync('git', ['ls-tree', '--name-only', revision, '--', path], { cwd: directory, encoding: 'utf8' });
+  if (!present.trim()) return null;
+  return execFileSync('git', ['show', `${revision}:${path}`], { cwd: directory, encoding: 'utf8' });
+}
+
+function assertStateContinues(before: NarrationState, after: NarrationState): void {
+  const allowed: Record<Attempt['status'], Attempt['status'][]> = {
+    reserved: ['reserved', 'attempted', 'failed', 'draft', 'accepted'],
+    attempted: ['attempted', 'failed', 'draft', 'accepted'], failed: ['failed'],
+    draft: ['draft', 'accepted'], accepted: ['accepted'],
+  };
+  for (const saved of before.attempts) {
+    const current = after.attempts.find(value => value.id === saved.id);
+    if (!current || JSON.stringify({ ...current, status: saved.status, draft: saved.draft, draft_hash: saved.draft_hash }) !== JSON.stringify(saved) ||
+        !allowed[saved.status]?.includes(current.status) ||
+        (saved.draft && (JSON.stringify(saved.draft) !== JSON.stringify(current.draft) || saved.draft_hash !== current.draft_hash))) {
+      throw new Error('A spending reservation or saved draft changed. Preserve history for review.');
+    }
+  }
+}
+
+export async function readNarrationFiles(directory: string, options: Options = {}) {
+  const pair = readWorldFiles(directory);
+  const packets = await factPackets(pair.world, pair.chronicle);
+  const literary = readFileSync(join(directory, LITERARY_PATH), 'utf8');
+  const accepted = await validatedLiterary(literary, packets);
+  const skill = normalized(readFileSync(join(directory, SKILL_PATH), 'utf8'));
+  const skillHash = await sha256(skill);
+  const stateText = readFileSync(join(directory, STATE_PATH), 'utf8');
+  const raw: unknown = JSON.parse(stateText);
+  if (!raw || typeof raw !== 'object' || Object.keys(raw).sort().join(',') !== 'attempts,version' ||
+      (raw as NarrationState).version !== 1 || !Array.isArray((raw as NarrationState).attempts)) throw new Error('Malformed narration state.');
+  const state = raw as NarrationState;
+  const ids = new Set<string>();
+  for (const attempt of state.attempts) {
+    if (!attempt || typeof attempt !== 'object' ||
+        Object.keys(attempt).sort().join(',') !== ['id','run_scope','budget_date','packet','skill_hash','model','cost_ceiling_usd','status','draft','draft_hash'].sort().join(',') ||
+        typeof attempt.id !== 'string' || !/^[a-f0-9-]{36}$/.test(attempt.id) || ids.has(attempt.id) ||
+        typeof attempt.run_scope !== 'string' || !/^[\w/-]{1,100}$/.test(attempt.run_scope) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(attempt.budget_date) || !HASH.test(attempt.skill_hash) ||
+        typeof attempt.model !== 'string' || !/^[\w.-]{1,100}$/.test(attempt.model) ||
+        !Number.isFinite(attempt.cost_ceiling_usd) || attempt.cost_ceiling_usd <= 0 || attempt.cost_ceiling_usd > 0.03 ||
+        !['reserved','attempted','failed','draft','accepted'].includes(attempt.status)) throw new Error('Invalid narration reservation.');
+    ids.add(attempt.id);
+    const packet = packets.find(value => value.day_id === attempt.packet?.day_id);
+    if (!packet?.complete || JSON.stringify(packet) !== JSON.stringify(attempt.packet)) throw new Error('Narration source conflict. Preserve the draft and review the changed technical record.');
+    if (attempt.draft !== null) {
+      validateNarration(attempt.draft, packet);
+      if (!['draft', 'accepted'].includes(attempt.status) || attempt.draft_hash !== await draftHash(packet, attempt.skill_hash, attempt.model, attempt.draft)) {
+        throw new Error('Draft checksum or status conflict. Review explicitly.');
+      }
+    } else if (attempt.draft_hash !== null || ['draft', 'accepted'].includes(attempt.status)) throw new Error('Missing narrator draft.');
+  }
+  if (options.canonical) {
+    checkCommittedHistory(directory, pair.world, pair.chronicle);
+    // A closed technical day must already be secured in Git before narration.
+    for (const [path, content] of [['data/world.json', pair.worldText], ['CHRONICLE.md', pair.chronicle]]) {
+      if (normalized(committed(directory, path) ?? '') !== normalized(content)) throw new Error('Commit the technical world and Chronicle before narrating.');
+    }
+    const before = committed(directory, LITERARY_PATH);
+    if (before !== null) {
+      assertLiteraryContinues(before, literary);
+      const parent = committed(directory, LITERARY_PATH, 'HEAD^');
+      if (parent !== null) assertLiteraryContinues(parent, before);
+    }
+    const oldState = committed(directory, STATE_PATH);
+    if (oldState) {
+      const old = JSON.parse(oldState) as NarrationState;
+      assertStateContinues(old, state);
+      const parentState = committed(directory, STATE_PATH, 'HEAD^');
+      if (parentState) assertStateContinues(JSON.parse(parentState) as NarrationState, old);
+    }
+  }
+  return { ...pair, packets, literary, accepted, skill, skillHash, state, stateText };
+}
+
+async function locked<T>(directory: string, action: () => Promise<T>): Promise<T> {
+  const path = join(directory, '.clio-narrate.lock');
+  let handle: number;
+  try { handle = openSync(path, 'wx'); }
+  catch { throw new Error('Narration is locked; inspect the existing lock before retrying. Technical advancement is unaffected.'); }
+  try { return await action(); } finally { closeSync(handle); unlinkSync(path); }
+}
+
+function atomicText(directory: string, path: string, text: string): void {
+  const file = join(directory, path);
+  const temp = `${file}.tmp`;
+  if (existsSync(temp)) throw new Error('A pending literary save needs explicit review.');
+  writeFileSync(temp, text, { flag: 'wx' });
+  try { renameSync(temp, file); } finally { if (existsSync(temp)) unlinkSync(temp); }
+}
+
+function saveState(directory: string, state: NarrationState): void {
+  atomicText(directory, STATE_PATH, JSON.stringify(state, null, 2) + '\n');
+}
+
+export async function prepareNarration(directory: string, config: NarratorConfig, runScope: string, now = new Date(), options: Options = {}) {
+  return locked(directory, async () => {
+    const data = await readNarrationFiles(directory, options);
+    let literary = data.literary;
+    let quietCount = 0;
+    const warnings: string[] = [];
+    const missing = data.packets.filter(packet => packet.complete && !data.accepted.some(entry => entry.day_id === packet.day_id));
+    // Quiet backfill is bounded too. It neither needs a key nor spends tokens.
+    for (const packet of missing.filter(value => value.events.length === 0).slice(0, 5)) {
+      const result = quietNarration(packet);
+      literary = appendEntry(literary, {
+        ...result, start_turn: packet.start_turn, end_turn: packet.end_turn, source_hash: packet.source_hash,
+        skill_hash: data.skillHash, model: 'deterministic-quiet-v1', accepted_at: now.toISOString(),
+        acceptance: 'deterministic-quiet-v1', reviewed_by: 'tested-quiet-template-v1',
+        draft_hash: await draftHash(packet, data.skillHash, 'deterministic-quiet-v1', result),
+      }, data.packets);
+      quietCount++;
+    }
+    if (literary !== data.literary) atomicText(directory, LITERARY_PATH, literary);
+    const packet = missing.find(value => value.events.length > 0 &&
+      !data.state.attempts.some(attempt => attempt.packet.day_id === value.day_id && attempt.draft !== null));
+    if (!packet) return { reservation: null, quietCount, warnings };
+    if (!config.enabled || !config.apiKey) {
+      warnings.push('Eventful days remain pending: paid narration is disabled or OPENAI_API_KEY is missing.');
+      return { reservation: null, quietCount, warnings };
+    }
+    const budgetDate = dayId(data.world, calendarDay(data.world, now)).split('@')[0];
+    if (data.state.attempts.some(attempt => attempt.budget_date > budgetDate)) throw new Error('The narration budget clock cannot move backward.');
+    const thisMonth = data.state.attempts.filter(attempt => attempt.budget_date.slice(0, 7) === budgetDate.slice(0, 7));
+    if (data.state.attempts.some(attempt => attempt.budget_date === budgetDate)) {
+      warnings.push('Today already has a reserved API attempt; hourly retries spend nothing.');
+      return { reservation: null, quietCount, warnings };
+    }
+    const ceiling = requestCostCeiling(packet, data.skill, config);
+    if (thisMonth.length >= MONTHLY_REQUEST_LIMIT || thisMonth.reduce((total, attempt) => total + attempt.cost_ceiling_usd, 0) + ceiling > config.monthlyUsd) {
+      warnings.push('Monthly narration budget reached; missing passages remain pending.');
+      return { reservation: null, quietCount, warnings };
+    }
+    const attempt: Attempt = {
+      id: randomUUID(), run_scope: runScope, budget_date: budgetDate, packet,
+      skill_hash: data.skillHash, model: config.model, cost_ceiling_usd: ceiling,
+      status: 'reserved', draft: null, draft_hash: null,
+    };
+    data.state.attempts.push(attempt);
+    saveState(directory, data.state);
+    return { reservation: attempt.id, quietCount, warnings };
+  });
+}
+
+export async function generateReserved(directory: string, id: string, runScope: string, config: NarratorConfig,
+  client: typeof requestNarration = requestNarration, options: Options = {}) {
+  return locked(directory, async () => {
+    const data = await readNarrationFiles(directory, options);
+    const attempt = data.state.attempts.find(value => value.id === id);
+    if (!attempt || attempt.run_scope !== runScope || attempt.status !== 'reserved') throw new Error('No unused reservation belongs to this run attempt.');
+    if (data.accepted.some(entry => entry.day_id === attempt.packet.day_id)) return { draft: false, warning: 'This day already has accepted prose.' };
+    if (options.canonical && normalized(committed(directory, STATE_PATH) ?? '') !== normalized(data.stateText)) {
+      throw new Error('Commit and push the spending reservation before sending an API request.');
+    }
+    if (attempt.skill_hash !== data.skillHash || attempt.model !== config.model ||
+        requestCostCeiling(attempt.packet, data.skill, config) > attempt.cost_ceiling_usd) throw new Error('Narrator instructions, model or price changed after reservation. Review before retrying.');
+    attempt.status = 'attempted';
+    saveState(directory, data.state);
+    try {
+      const result = await client(attempt.packet, data.skill, config);
+      validateNarration(result, attempt.packet);
+      attempt.draft = result;
+      attempt.draft_hash = await draftHash(attempt.packet, attempt.skill_hash, attempt.model, result);
+      attempt.status = 'draft';
+      saveState(directory, data.state);
+      return { draft: true, warning: 'A draft is saved for creator review; no literary passage was published.' };
+    } catch {
+      // Deliberately do not log an arbitrary client error, response or secret.
+      attempt.status = 'failed'; attempt.draft = null; attempt.draft_hash = null;
+      saveState(directory, data.state);
+      return { draft: false, warning: 'Narration failed validation, saving, or the API request. The technical world is untouched; retry a missing day on a later budget date.' };
+    }
+  });
+}
+
+export async function acceptDraft(directory: string, day: string, expectedHash: string, reviewer: string, now = new Date(), options: Options = {}) {
+  return locked(directory, async () => {
+    const data = await readNarrationFiles(directory, options);
+    const existing = data.accepted.find(entry => entry.day_id === day);
+    if (existing) {
+      if (existing.draft_hash === expectedHash) return false;
+      throw new Error('This literary day is already accepted and cannot be overwritten.');
+    }
+    const attempt = data.state.attempts.find(value => value.packet.day_id === day && value.status === 'draft' && value.draft_hash === expectedHash);
+    if (!attempt?.draft || !HASH.test(expectedHash) || !/^[\p{L}\p{N} ._-]{1,100}$/u.test(reviewer)) throw new Error('Review the exact saved draft and supply its SHA-256 and reviewer name.');
+    if (options.canonical) {
+      const saved = JSON.parse(committed(directory, STATE_PATH) ?? '{}') as NarrationState;
+      if (!saved.attempts?.some(value => value.draft_hash === expectedHash)) throw new Error('Commit the reviewed draft before acceptance.');
+    }
+    const packet = attempt.packet;
+    const next = appendEntry(data.literary, { ...attempt.draft,
+      start_turn: packet.start_turn, end_turn: packet.end_turn, source_hash: packet.source_hash,
+      skill_hash: attempt.skill_hash, model: attempt.model, accepted_at: now.toISOString(),
+      acceptance: 'creator-review', reviewed_by: reviewer, draft_hash: expectedHash,
+    }, data.packets);
+    atomicText(directory, LITERARY_PATH, next);
+    // If this second save fails, the accepted Markdown wins; retrying cannot
+    // overwrite it. Nothing here rolls back a technical or literary history.
+    attempt.status = 'accepted';
+    saveState(directory, data.state);
+    return true;
+  });
+}

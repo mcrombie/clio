@@ -1,0 +1,355 @@
+/*
+ * Plain language:
+ * Prove that literary history stays attached to real completed days and cannot
+ * advance, rewrite or hold back the world when narration is missing or fails.
+ *
+ * Technical role:
+ * Use disposable file/Git fixtures and mocked HTTP responses. Exercise source
+ * hashes, immutable drafts, review, budgeting, failures and escaped paired HTML.
+ * No test contacts OpenAI or edits the repository's canonical world files.
+ */
+import assert from 'node:assert/strict';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import test from 'node:test';
+import type { TestContext } from 'node:test';
+import { advanceFiles, readWorldFiles } from '../scripts/advance.ts';
+import { acceptDraft, generateReserved, LITERARY_PATH, prepareNarration, readNarrationFiles, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
+import { dryRun, previewDayZero } from '../scripts/narrate.ts';
+import { narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
+import { appendEntry, factPackets, LITERARY_HEADER, quietNarration, readLiterary, validateNarration } from '../src/literary.ts';
+import type { FactPacket, Narration } from '../src/literary.ts';
+import { pairedDays, renderChroniclePairs } from '../src/chronicle-view.ts';
+
+const nextMorning = new Date('2026-12-18T15:00:00Z');
+const config = narratorConfig({ CLIO_NARRATION_ENABLED: 'enabled', OPENAI_API_KEY: 'fixture-key-never-sent' });
+
+function fixture(t: TestContext, closed = true): string {
+  const directory = mkdtempSync(join(tmpdir(), 'clio-literary-'));
+  mkdirSync(join(directory, 'data'));
+  mkdirSync(join(directory, 'skills/clio-chronicler'), { recursive: true });
+  const world = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
+  Object.assign(world, { turn: 1, scheduledTurns: 0, forest: [[3, 3]],
+    lastAdvancedAt: '2026-12-17T20:00:00.000Z', automationStartedAt: '2026-12-17T20:01:00.000Z',
+    calendar: { dayZero: '2026-12-17', timeZone: 'America/New_York' }, rng: { seed: world.rng.seed, state: world.rng.seed } });
+  writeFileSync(join(directory, 'data/world.json'), JSON.stringify(world));
+  writeFileSync(join(directory, 'CHRONICLE.md'), `# The Chronicle of Clio\n\n## Day Zero — December 17, 2026\n\nThe First God created a lifeless ocean world with three small islands.\n\nStatus: In progress.\nTurns: 0 → 1 (1 manual, 0 automatic).\nSummary: The First God planted one forest tile.\nTurn: 1.\n\nEvent: creator intervention; turn 1; cell (3, 3). The First Planting: the First God planted the First Forest. Life entered the world for the first time.\n`);
+  writeFileSync(join(directory, LITERARY_PATH), LITERARY_HEADER);
+  writeFileSync(join(directory, STATE_PATH), '{"version":1,"attempts":[]}\n');
+  copyFileSync(new URL(`../${SKILL_PATH}`, import.meta.url), join(directory, SKILL_PATH));
+  if (closed) advanceFiles(directory, { mode: 'chronicle' }, nextMorning);
+  t.after(() => {
+    assert.ok(resolve(directory).startsWith(join(resolve(tmpdir()), 'clio-literary-')));
+    rmSync(directory, { recursive: true, force: true });
+  });
+  return directory;
+}
+
+function technicalBytes(directory: string) {
+  return ['data/world.json', 'CHRONICLE.md'].map(path => readFileSync(join(directory, path), 'utf8'));
+}
+
+function prose(packet: FactPacket): Narration {
+  return { day_id: packet.day_id, title: 'The First Planting',
+    prose: 'The First God planted the First Forest upon a single patch of land. The three islands and their surrounding waters remained unchanged.',
+    cited_event_ids: packet.events.map(event => event.id) };
+}
+
+async function draft(directory: string) {
+  const preparation = await prepareNarration(directory, config, 'fixture/1', nextMorning);
+  assert.ok(preparation.reservation);
+  await generateReserved(directory, preparation.reservation, 'fixture/1', config, async packet => prose(packet));
+  const state = await readNarrationFiles(directory);
+  const attempt = state.state.attempts[0];
+  assert.equal(attempt.status, 'draft');
+  return attempt;
+}
+
+function git(directory: string, ...args: string[]) {
+  return execFileSync('git', ['-c', 'user.name=Clio tests', '-c', 'user.email=clio-tests@example.invalid', ...args], { cwd: directory, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+}
+function commit(directory: string) { git(directory, 'add', '.'); git(directory, 'commit', '-m', 'Save isolated literary fixture'); }
+
+test('fact packets contain only verified planting facts and keep a closed source hash stable', async t => {
+  const directory = fixture(t);
+  const initial = await readNarrationFiles(directory);
+  const packet = initial.packets[0];
+  assert.equal(packet.day_id, '2026-12-17@America/New_York');
+  assert.deepEqual([packet.start_turn, packet.end_turn, packet.forest_before, packet.forest_after], [0, 1, 0, 1]);
+  assert.equal(packet.events.length, 1);
+  assert.equal(packet.events[0].kind, 'planting');
+  assert.deepEqual(packet.events[0].cell, [3, 3]);
+  assert.ok(!JSON.stringify(packet).includes('weather'));
+  assert.ok(!JSON.stringify(packet).includes('rng'));
+  advanceFiles(directory, { mode: 'automatic' }, new Date('2026-12-19T15:00:00Z'));
+  const later = await readNarrationFiles(directory);
+  assert.deepEqual(later.packets[0], packet);
+});
+
+test('open Day Zero stays pending and makes no reservation even with credentials', async t => {
+  const directory = fixture(t, false);
+  const before = technicalBytes(directory);
+  const result = await prepareNarration(directory, config, 'fixture/1', new Date('2026-12-17T22:00:00Z'));
+  assert.equal(result.reservation, null);
+  assert.equal(result.quietCount, 0);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), LITERARY_HEADER);
+  const data = await readNarrationFiles(directory);
+  assert.match(renderChroniclePairs(data.world, data.chronicle, []), /Awaiting the Chronicler/);
+  assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('quiet zero-turn days are accepted once without credentials and backfill by stable ID', async t => {
+  const directory = fixture(t);
+  advanceFiles(directory, { mode: 'chronicle' }, new Date('2026-12-21T15:00:00Z'));
+  const before = technicalBytes(directory);
+  const result = await prepareNarration(directory, narratorConfig({}), 'fixture/1', new Date('2026-12-21T15:00:00Z'));
+  assert.equal(result.quietCount, 3);
+  assert.equal(result.reservation, null);
+  const data = await readNarrationFiles(directory);
+  assert.deepEqual(data.accepted.map(entry => entry.day_id), ['2026-12-18@America/New_York', '2026-12-19@America/New_York', '2026-12-20@America/New_York']);
+  assert.ok(data.accepted.every(entry => entry.start_turn === 1 && entry.end_turn === 1));
+  const bytes = readFileSync(join(directory, LITERARY_PATH), 'utf8');
+  await prepareNarration(directory, narratorConfig({}), 'fixture/2', new Date('2026-12-21T16:00:00Z'));
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), bytes);
+  assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('one missing eventful day produces a stable draft, explicit acceptance and no rerolls', async t => {
+  const directory = fixture(t);
+  const before = technicalBytes(directory);
+  const attempt = await draft(directory);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), LITERARY_HEADER);
+  await assert.rejects(acceptDraft(directory, attempt.packet.day_id, '0'.repeat(64), 'Michael', nextMorning), /exact saved draft/);
+  assert.equal(await acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning), true);
+  const acceptedBytes = readFileSync(join(directory, LITERARY_PATH), 'utf8');
+  assert.equal(await acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning), false);
+  assert.equal((await prepareNarration(directory, config, 'fixture/2', new Date('2026-12-19T15:00:00Z'))).reservation, null);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), acceptedBytes);
+  await assert.rejects(generateReserved(directory, attempt.id, 'fixture/1', config, async () => { throw new Error('Must not call'); }), /unused reservation/);
+  assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('late accepted Day Zero joins quiet days by ID instead of file position', async t => {
+  const directory = fixture(t);
+  advanceFiles(directory, { mode: 'chronicle' }, new Date('2026-12-20T15:00:00Z'));
+  await prepareNarration(directory, narratorConfig({}), 'fixture/quiet', new Date('2026-12-20T15:00:00Z'));
+  const attempt = await draft(directory);
+  await acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning);
+  const data = await readNarrationFiles(directory);
+  assert.equal(data.accepted.at(-1)!.day_id, '2026-12-17@America/New_York');
+  const rows = pairedDays(data.world, data.chronicle, data.accepted);
+  assert.deepEqual(rows.map(row => row.day_id), data.packets.map(packet => packet.day_id).reverse());
+  assert.equal(rows[0].literary, undefined);
+  assert.equal(rows.at(-1)!.literary!.title, 'The First Planting');
+  assert.equal(rows[1].literary!.title, 'The Unchanged Bounds');
+});
+
+test('paired markup escapes source text, keeps technical first, and has responsive columns', async t => {
+  const directory = fixture(t);
+  const data = await readNarrationFiles(directory);
+  const technical = data.chronicle.replace('The First God created', '<script>alert("unsafe")</script> The First God created');
+  const html = renderChroniclePairs(data.world, technical, []);
+  assert.ok(!html.includes('<script>'));
+  assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(html.indexOf('class="technical-chronicle"') < html.indexOf('class="literary-chronicle"'));
+  assert.match(html, /class="chronicle-pair"/);
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  assert.match(css, /repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /@media \(max-width: 700px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
+});
+
+test('invalid narrator IDs, event citations, types, excessive text and invented claims are rejected', async t => {
+  const packet = (await readNarrationFiles(fixture(t))).packets[0];
+  const good = prose(packet);
+  for (const bad of [
+    null, { ...good, day_id: 'wrong' }, { ...good, prose: 3 }, { ...good, title: '' },
+    { ...good, cited_event_ids: [] }, { ...good, cited_event_ids: ['invented'] },
+    { ...good, cited_event_ids: [good.cited_event_ids[0], good.cited_event_ids[0]] },
+    { ...good, extra: true }, { ...good, prose: 'word '.repeat(181).trim() },
+    { ...good, prose: 'Winds stirred the leaves of the First Forest.' },
+    { ...good, prose: 'The forest expanded across the island.' },
+    { ...good, prose: '<script>The First God planted.</script>' },
+  ]) assert.throws(() => validateNarration(bad, packet));
+  assert.doesNotThrow(() => validateNarration(good, packet));
+});
+
+test('stored source conflicts and duplicate or open-day literary records are rejected', async t => {
+  const directory = fixture(t);
+  const attempt = await draft(directory);
+  await acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning);
+  const data = await readNarrationFiles(directory);
+  assert.throws(() => readLiterary(data.literary.replace(data.packets[0].source_hash, '0'.repeat(64)), data.packets), /source conflict/);
+  assert.throws(() => readLiterary(data.literary + '\n' + data.literary.slice(data.literary.indexOf('## ')), data.packets), /source conflict/);
+  const changed = await factPackets(data.world, data.chronicle.replace('three small islands', 'three enduring islands'));
+  assert.throws(() => readLiterary(data.literary, changed), /source conflict/);
+  assert.throws(() => readLiterary(data.literary, data.packets.map(packet => ({ ...packet, complete: false }))), /source conflict/);
+  assert.throws(() => appendEntry(data.literary, { ...data.accepted[0], prose: 'A revised but unapproved passage.' }, data.packets), /cannot be replaced/);
+  assert.equal(appendEntry(data.literary, data.accepted[0], data.packets), data.literary);
+});
+
+test('missing credentials and failed API requests leave technical files untouched and advancement usable', async t => {
+  const directory = fixture(t);
+  const before = technicalBytes(directory);
+  const noKey = await prepareNarration(directory, { ...config, apiKey: undefined }, 'fixture/1', nextMorning);
+  assert.equal(noKey.reservation, null);
+  assert.match(noKey.warnings[0], /missing/);
+  const reserved = await prepareNarration(directory, config, 'fixture/1', nextMorning);
+  const result = await generateReserved(directory, reserved.reservation!, 'fixture/1', config, async () => { throw new Error('secret body must not be logged'); });
+  assert.equal(result.draft, false);
+  assert.ok(!result.warning.includes('secret body'));
+  assert.deepEqual(technicalBytes(directory), before);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), LITERARY_HEADER);
+  assert.ok(!existsSync(join(directory, '.clio-narrate.lock')));
+  assert.equal(advanceFiles(directory, { mode: 'automatic' }, nextMorning), 1);
+  assert.equal(readWorldFiles(directory).world.turn, 2);
+});
+
+test('a reserved attempt consumes the daily allowance even after a crash or API failure', async t => {
+  const directory = fixture(t);
+  const first = await prepareNarration(directory, config, 'fixture/1', nextMorning);
+  const repeated = await prepareNarration(directory, config, 'fixture/2', new Date('2026-12-18T16:00:00Z'));
+  assert.ok(first.reservation);
+  assert.equal(repeated.reservation, null);
+  await assert.rejects(generateReserved(directory, first.reservation!, 'fixture/2', config), /belongs to this run/);
+  await generateReserved(directory, first.reservation!, 'fixture/1', config, async () => { throw new Error('quota'); });
+  const later = await prepareNarration(directory, config, 'fixture/3', new Date('2026-12-19T15:00:00Z'));
+  assert.ok(later.reservation);
+  const attempts = (await readNarrationFiles(directory)).state.attempts;
+  assert.deepEqual(attempts[0].packet, attempts[1].packet);
+});
+
+test('monthly budget and request-size limits prevent unbounded backlog spending', async t => {
+  const directory = fixture(t);
+  const capped = await prepareNarration(directory, { ...config, monthlyUsd: 0.001 }, 'fixture/1', nextMorning);
+  assert.equal(capped.reservation, null);
+  assert.match(capped.warnings[0], /budget/);
+  const data = await readNarrationFiles(directory);
+  assert.throws(() => requestCostCeiling(data.packets[0], 'x'.repeat(30_000), config), /bound/);
+  assert.throws(() => narratorConfig({ CLIO_NARRATOR_MODEL: 'unpriced-model' }), /price/);
+  assert.throws(() => narratorConfig({ CLIO_NARRATOR_MONTHLY_USD: '-1' }), /budget/);
+});
+
+test('quiet backlog is limited to five accepted dates per run and never consumes requests', async t => {
+  const directory = fixture(t);
+  advanceFiles(directory, { mode: 'chronicle' }, new Date('2027-01-01T15:00:00Z'));
+  const prepared = await prepareNarration(directory, narratorConfig({}), 'fixture/1', new Date('2027-01-01T15:00:00Z'));
+  assert.equal(prepared.quietCount, 5);
+  assert.equal((await readNarrationFiles(directory)).state.attempts.length, 0);
+});
+
+test('Responses integration uses strict structured output and only the skill and bounded facts', async t => {
+  const data = await readNarrationFiles(fixture(t));
+  let calls = 0;
+  const client: typeof fetch = async (url, options) => {
+    calls++;
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    assert.equal(options!.redirect, 'error');
+    const body = JSON.parse(options!.body as string);
+    assert.equal(body.instructions, data.skill);
+    assert.equal(body.model, VERIFIED_MODEL);
+    assert.equal(body.store, false);
+    assert.equal(body.service_tier, 'default');
+    assert.equal(body.max_output_tokens, 900);
+    assert.equal(body.text.format.type, 'json_schema');
+    assert.equal(body.text.format.strict, true);
+    assert.ok(!('tools' in body));
+    assert.ok(!JSON.stringify(body).includes(config.apiKey!));
+    return new Response(JSON.stringify({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(prose(data.packets[0])) }] }] }));
+  };
+  assert.deepEqual(await requestNarration(data.packets[0], data.skill, config, client), prose(data.packets[0]));
+  assert.equal(calls, 1);
+});
+
+test('Responses refusal, incomplete, quota, malformed JSON and wrong citations never become prose', async t => {
+  const data = await readNarrationFiles(fixture(t));
+  const responses = [
+    new Response('quota', { status: 429 }), new Response('not JSON'),
+    new Response(JSON.stringify({ status: 'incomplete', output: [] })),
+    new Response(JSON.stringify({ status: 'completed', output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'No' }] }] })),
+    new Response(JSON.stringify({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ ...prose(data.packets[0]), cited_event_ids: ['fake'] }) }] }] })),
+  ];
+  for (const response of responses) await assert.rejects(requestNarration(data.packets[0], data.skill, config, async () => response));
+  await assert.rejects(requestNarration(data.packets[0], data.skill, { ...config, apiKey: undefined }, async () => { assert.fail('Must not call API'); }));
+});
+
+test('dry-run and Day Zero HTML preview use fixtures without API calls or canonical writes', async t => {
+  const directory = fixture(t, false);
+  const before = technicalBytes(directory);
+  assert.equal((await dryRun(directory)).packets.length, 0);
+  const preview = await dryRun(directory, true);
+  assert.equal(preview.paid_api_calls, 0);
+  assert.equal(preview.canonical_writes, 0);
+  assert.equal(preview.packets[0].complete, false);
+  const output = await previewDayZero(directory);
+  assert.match(readFileSync(output, 'utf8'), /Noncanonical preview/);
+  assert.match(readFileSync(output, 'utf8'), /The First Planting/);
+  assert.deepEqual(technicalBytes(directory), before);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), LITERARY_HEADER);
+});
+
+test('a literary save failure cannot undo a secured simulation turn', async t => {
+  const directory = fixture(t);
+  advanceFiles(directory, { mode: 'automatic' }, nextMorning);
+  advanceFiles(directory, { mode: 'chronicle' }, new Date('2026-12-20T15:00:00Z'));
+  const before = technicalBytes(directory);
+  const rename = fs.renameSync;
+  const failing = t.mock.method(fs, 'renameSync', (from: fs.PathLike, to: fs.PathLike) => {
+    if (String(from).endsWith('LITERARY_CHRONICLE.md.tmp')) throw new Error('Injected literary save failure');
+    return rename(from, to);
+  });
+  syncBuiltinESMExports();
+  try { await assert.rejects(prepareNarration(directory, narratorConfig({}), 'fixture/1', new Date('2026-12-20T15:00:00Z')), /Injected literary/); }
+  finally { failing.mock.restore(); syncBuiltinESMExports(); }
+  assert.deepEqual(technicalBytes(directory), before);
+  assert.equal(readWorldFiles(directory).world.turn, 2);
+  assert.ok(!existsSync(join(directory, '.clio-narrate.lock')));
+});
+
+test('Git requires a committed reservation and preserves accepted prose against edits', async t => {
+  const directory = fixture(t);
+  git(directory, 'init'); commit(directory);
+  const prepared = await prepareNarration(directory, config, 'fixture/1', nextMorning, { canonical: true });
+  await assert.rejects(generateReserved(directory, prepared.reservation!, 'fixture/1', config, async packet => prose(packet), { canonical: true }), /Commit and push/);
+  commit(directory);
+  await generateReserved(directory, prepared.reservation!, 'fixture/1', config, async packet => prose(packet), { canonical: true });
+  const attempt = (await readNarrationFiles(directory, { canonical: true })).state.attempts[0];
+  await assert.rejects(acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning, { canonical: true }), /Commit the reviewed draft/);
+  commit(directory);
+  await acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning, { canonical: true });
+  commit(directory);
+  const path = join(directory, LITERARY_PATH);
+  writeFileSync(path, readFileSync(path, 'utf8').replace('remained unchanged', 'kept their bounds'));
+  await assert.rejects(readNarrationFiles(directory, { canonical: true }), /checksum conflict|Accepted literary history changed/);
+});
+
+test('committed spending reservations cannot disappear from the ledger', async t => {
+  const directory = fixture(t);
+  git(directory, 'init'); commit(directory);
+  await prepareNarration(directory, config, 'fixture/1', nextMorning, { canonical: true });
+  commit(directory);
+  writeFileSync(join(directory, STATE_PATH), '{"version":1,"attempts":[]}\n');
+  commit(directory);
+  await assert.rejects(readNarrationFiles(directory, { canonical: true }), /spending reservation/);
+});
+
+test('quiet formulations distinguish no turns from elapsed turns without inventing activity', () => {
+  const packet = { complete: true, day_id: 'quiet', events: [], start_turn: 0, end_turn: 0, forest_after: 0 } as unknown as FactPacket;
+  assert.match(quietNarration(packet).prose, /without recorded life/);
+  assert.match(quietNarration({ ...packet, start_turn: 1, end_turn: 2, forest_after: 1 }).prose, /Turns passed/);
+  assert.throws(() => quietNarration({ ...packet, complete: false }), /completed/);
+});
+
+test('five recent rows retain the open day even when it has no literary entry', async t => {
+  const directory = fixture(t);
+  advanceFiles(directory, { mode: 'chronicle' }, new Date('2026-12-25T15:00:00Z'));
+  const data = await readNarrationFiles(directory);
+  const rows = pairedDays(data.world, data.chronicle, []);
+  assert.equal(rows.length, 5);
+  assert.equal(rows[0].day_id, '2026-12-25@America/New_York');
+  assert.equal(rows[0].complete, false);
+  assert.equal(rows[0].literary, undefined);
+});

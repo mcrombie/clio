@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "advance": "node scripts/advance.ts",
     "chronicle": "node scripts/advance.ts --chronicle",
-    "experiment": "node scripts/experiment.ts"
+    "experiment": "node scripts/experiment.ts",
+    "narrate": "node scripts/narrate.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

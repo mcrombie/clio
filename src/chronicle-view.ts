@@ -1,0 +1,38 @@
+/*
+ * Plain language:
+ * Put each day's factual record beside its accepted literary history. Open or
+ * missing passages wait honestly, and small screens read technical text first.
+ *
+ * Technical role:
+ * Join by stable day ID and produce escaped, read-only HTML for the browser and
+ * an isolated preview. No Markdown HTML is interpreted and no API is imported.
+ */
+import { readChronicle } from './chronicle.ts';
+import { dayId } from './literary.ts';
+import type { LiteraryEntry, Narration } from './literary.ts';
+import type { World } from './world.ts';
+
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
+}
+
+export function pairedDays(world: World, technical: string, literary: LiteraryEntry[], limit = 5) {
+  const byId = new Map(literary.map(entry => [entry.day_id, entry]));
+  return readChronicle(world, technical).days.slice(-limit).reverse().map(day => ({
+    day_id: dayId(world, day.day), heading: day.text.split('\n')[0],
+    technical: day.text.split('\n').slice(1).join('\n').trim(),
+    complete: /^Status: Complete\.$/m.test(day.text),
+    literary: /^Status: Complete\.$/m.test(day.text) ? byId.get(dayId(world, day.day)) : undefined,
+  }));
+}
+
+export function renderChroniclePairs(world: World, technical: string, literary: LiteraryEntry[], preview?: Narration): string {
+  return pairedDays(world, technical, literary).map(day => {
+    const sample = preview?.day_id === day.day_id ? preview : undefined;
+    const passage = day.literary ?? sample;
+    const narrative = passage
+      ? `${sample ? '<p class="preview-label">Noncanonical preview — awaiting day closure and review</p>' : ''}<h4>${escapeHtml(passage.title)}</h4><p class="literary-prose">${escapeHtml(passage.prose)}</p>`
+      : `<p class="pending">Awaiting the Chronicler</p><p>${day.complete ? 'This completed day is awaiting narration or review.' : 'This day is still in progress. Its literary history will wait until the record closes.'}</p>`;
+    return `<article class="chronicle-day" data-day-id="${escapeHtml(day.day_id)}"><h3>${escapeHtml(day.heading)}</h3><div class="chronicle-pair"><section class="technical-chronicle" aria-label="Technical Chronicle"><h4>Technical Chronicle</h4><p class="entry-body">${escapeHtml(day.technical)}</p></section><section class="literary-chronicle" aria-label="Literary Chronicle"><h4>Literary Chronicle</h4>${narrative}</section></div></article>`;
+  }).join('\n');
+}

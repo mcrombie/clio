@@ -193,6 +193,8 @@ To check tomorrow morning, refresh the live page and look for **Day 1, Turn 2**,
 
 ## Publish after review
 
+The **Chronicler enhancement is prepared for review on `feature/clio-chronicler-20261217`**. Its merge, deployment and paid API activation have not been approved or performed. The existing First Forest publication and daily simulation remain independent. See [the Chronicler guide](docs/CHRONICLER.md) for the paired preview, record format, review commands, cost controls and activation steps.
+
 Clio's main-branch workflow publishes `dist/` to GitHub Pages. Cromblog proxies
 `/clio/:path*` to that publication, keeping the live address
 `https://www.mcrombie.com/clio/index.html`. Its entry HTML is not cached by

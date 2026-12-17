@@ -5,14 +5,15 @@
 # Technical role:
 #   Test/build development pushes and pull requests. The main-only publishing
 #   job checks once near local midnight with hourly retries and manual inputs,
-#   commits world.json and CHRONICLE.md together, then deploys Pages explicitly.
+#   commits world.json and CHRONICLE.md together, then optionally reserves and
+#   generates literary drafts in separate commits before deploying Pages.
 #   Per-branch concurrency serializes these jobs; clio-v2 cannot publish.
 #   Repository write permissions and Pages settings are documented in README.md.
 name: Clio
 
 on:
   push:
-    branches: [main, clio-v2]
+    branches: [main, clio-v2, 'feature/clio-chronicler-*']
   pull_request:
     branches: [main]
   schedule:
@@ -64,6 +65,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run narrate -- --check
 
   advance-and-publish:
     name: Save and publish Clio
@@ -109,6 +111,7 @@ jobs:
       - name: Validate and build the updated world
         run: npm run build
       - name: Commit the world and Chronicle together
+        id: technical_save
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
@@ -124,6 +127,78 @@ jobs:
               exit 1
             fi
           fi
+      # Paid narration stays disabled until the creator configures the flag/key.
+      # The technical commit is already safe. These optional steps never roll
+      # it back or stop the website from publishing an honest pending state.
+      - name: Prepare quiet passages and reserve a bounded draft request
+        id: narration_prepare
+        if: vars.CLIO_NARRATION_ENABLED == 'enabled'
+        continue-on-error: true
+        env:
+          CLIO_NARRATION_ENABLED: ${{ vars.CLIO_NARRATION_ENABLED }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          CLIO_NARRATOR_MODEL: ${{ vars.CLIO_NARRATOR_MODEL }}
+          CLIO_NARRATOR_MONTHLY_USD: ${{ vars.CLIO_NARRATOR_MONTHLY_USD }}
+          CLIO_NARRATOR_INPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_INPUT_USD_PER_MILLION }}
+          CLIO_NARRATOR_OUTPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_OUTPUT_USD_PER_MILLION }}
+        run: npm run narrate -- --prepare
+      - name: Secure the spending reservation before any API request
+        id: narration_reserve
+        if: steps.narration_prepare.outcome == 'success'
+        continue-on-error: true
+        run: |
+          npm run narrate -- --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- LITERARY_CHRONICLE.md data/narration-state.json; then
+            git add -- LITERARY_CHRONICLE.md data/narration-state.json
+            git commit -m "Record Clio literary backfill and narration budget"
+            git push origin HEAD:refs/heads/main
+          fi
+      - name: Request one literary draft for creator review
+        id: narration_generate
+        if: steps.narration_reserve.outcome == 'success' && steps.narration_prepare.outputs.reservation != ''
+        continue-on-error: true
+        env:
+          RESERVATION: ${{ steps.narration_prepare.outputs.reservation }}
+          CLIO_NARRATION_ENABLED: ${{ vars.CLIO_NARRATION_ENABLED }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          CLIO_NARRATOR_MODEL: ${{ vars.CLIO_NARRATOR_MODEL }}
+          CLIO_NARRATOR_MONTHLY_USD: ${{ vars.CLIO_NARRATOR_MONTHLY_USD }}
+          CLIO_NARRATOR_INPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_INPUT_USD_PER_MILLION }}
+          CLIO_NARRATOR_OUTPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_OUTPUT_USD_PER_MILLION }}
+        run: npm run narrate -- --generate "$RESERVATION"
+      - name: Save the draft or failed attempt separately from the world
+        id: narration_save
+        if: steps.narration_generate.outcome == 'success' || steps.narration_generate.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          npm run narrate -- --check
+          if ! git diff --quiet -- data/narration-state.json; then
+            git add -- data/narration-state.json
+            git commit -m "Save Clio narrator attempt for review"
+            git push origin HEAD:refs/heads/main
+          fi
+      - name: Build the website with secured literary history
+        run: |
+          # A failed literary push must never publish an uncommitted passage.
+          # Only this derived file is restored; the technical pair is untouched.
+          git show origin/main:LITERARY_CHRONICLE.md > LITERARY_CHRONICLE.md
+          npm run build
+      - name: Explain the optional Chronicler outcome
+        if: always()
+        env:
+          NARRATION_ENABLED: ${{ vars.CLIO_NARRATION_ENABLED }}
+          PREPARED: ${{ steps.narration_prepare.outcome }}
+          RESERVED: ${{ steps.narration_reserve.outcome }}
+          GENERATED: ${{ steps.narration_generate.outcome }}
+          SAVED: ${{ steps.narration_save.outcome }}
+        run: |
+          {
+            echo "Chronicler enabled: ${NARRATION_ENABLED:-disabled}"
+            echo "Prepare: $PREPARED; reservation commit: $RESERVED; draft request: $GENERATED; draft commit: $SAVED."
+            echo "API drafts require creator review. Only secured accepted passages appear on the website; all others remain awaiting the Chronicler."
+          } >> "$GITHUB_STEP_SUMMARY"
       # GITHUB_TOKEN pushes do not start another push workflow. Deploy here,
       # even when no record changed, so a later run can retry a failed publish.
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5

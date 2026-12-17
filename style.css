@@ -3,9 +3,9 @@
  * Make Clio's water, bare land, forest and history readable on all screen sizes.
  *
  * Technical role:
- * Style square CSS-grid cells, wrapping status/legend rows and Chronicle text.
- * main.ts supplies the grid's column count; a media query adjusts the layout
- * below 480px. Water is blue; green forest sits over a tan land tile.
+ * Style square map cells and paired Chronicle columns. Below 700px the pairs
+ * stack in document order, technical first. Water is blue; green forest sits
+ * over a tan land tile. Keep long records from widening the viewport.
  */
 :root {
   font-family: system-ui, sans-serif;
@@ -16,7 +16,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-main { max-width: 900px; margin: 0 auto; padding: 32px 20px 40px; }
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 40px; }
 header { margin-bottom: 28px; }
 h1 { font-size: 2.5rem; line-height: 1.1; margin: 8px 0 12px; }
 h2 { font-size: 1.4rem; margin-top: 32px; }
@@ -24,7 +24,7 @@ h3 { font-size: 1rem; }
 .eyebrow, dt, figcaption, footer { color: #4f626b; font-size: 0.9rem; }
 .status { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 0 0 22px; }
 dd { font-weight: 600; margin: 2px 0 0; }
-figure { margin: 0; }
+figure { margin: 0; max-width: 860px; }
 #world-grid { display: grid; gap: 1px; padding: 1px; background: #b4c4c7; }
 #world-grid > span { aspect-ratio: 1; }
 .water { background: #a9d2e2; }
@@ -36,9 +36,21 @@ figcaption > span { display: inline-flex; align-items: center; gap: 7px; }
 .swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #71848b; }
 article { border-top: 1px solid #d6dfdf; padding: 4px 0 12px; }
 .entry-body { white-space: pre-line; overflow-wrap: anywhere; }
+.chronicle-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.chronicle-pair > section { min-width: 0; overflow-wrap: anywhere; }
+.chronicle-pair h4 { margin: 8px 0; }
+.technical-chronicle .entry-body { font-size: 0.9rem; }
+.literary-chronicle { border-left: 1px solid #d6dfdf; padding-left: 28px; }
+.literary-prose { font-family: Georgia, serif; font-size: 1.08rem; line-height: 1.8; white-space: pre-line; }
+.pending { font-weight: 600; color: #4f626b; }
+.preview-label, #literary-warning { padding: 8px 12px; background: #f4edda; }
 footer { border-top: 1px solid #d6dfdf; margin-top: 24px; padding-top: 12px; }
 a { color: #20556c; text-underline-offset: 3px; }
 #error { color: #9b241d; }
+@media (max-width: 700px) {
+  .chronicle-pair { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .literary-chronicle { border-left: 0; border-top: 1px solid #d6dfdf; padding: 12px 0 0; }
+}
 @media (max-width: 480px) {
   main { padding: 20px 12px 32px; }
   .status { gap: 12px 28px; }

@@ -6,16 +6,20 @@
  * Technical role:
  * Vite bundles world.json and the raw Chronicle into this browser entry point.
  * Validate the saved pair, calculate the local day, and count islands. Fill
- * index.html's named elements with DOM nodes and textContent; show five entries.
+ * index.html's named elements with DOM nodes and escaped paired Chronicle HTML.
  * A new deployment and page refresh are needed to display a newer saved state.
  */
 import '../style.css';
 import worldData from '../data/world.json';
 import chronicle from '../CHRONICLE.md?raw';
+import literary from '../LITERARY_CHRONICLE.md?raw';
 import { validateWorld } from './world.ts';
 import { countIslands } from './worldcraft.ts';
 import { calendarDay, dayHeading, readChronicle } from './chronicle.ts';
 import { pendingScheduledTurns } from './simulation.ts';
+import { factPackets, validatedLiterary } from './literary.ts';
+import type { LiteraryEntry } from './literary.ts';
+import { renderChroniclePairs } from './chronicle-view.ts';
 
 function element(id: string): HTMLElement {
   const node = document.getElementById(id);
@@ -23,61 +27,61 @@ function element(id: string): HTMLElement {
   return node;
 }
 
-try {
-  const savedWorld: unknown = worldData;
-  validateWorld(savedWorld);
-  readChronicle(savedWorld, chronicle);
-  const today = calendarDay(savedWorld, new Date());
-  element('day').textContent = `Day ${today === 0 ? 'Zero' : today}`;
-  element('calendar-label').textContent = `Real-world day (${savedWorld.calendar.timeZone})`;
-  const islands = countIslands(savedWorld);
-  element('turn').textContent = savedWorld.turn.toLocaleString();
-  element('islands').textContent = String(islands);
-  element('forest').textContent = String(savedWorld.forest.length);
-  const pending = pendingScheduledTurns(savedWorld, new Date());
-  element('daily-turn').textContent = savedWorld.automationStartedAt === null ? 'Not enabled'
-    : pending > 0 ? `${pending} daily ${pending === 1 ? 'turn pending' : 'turns pending'} — check run status`
-    : savedWorld.scheduledTurns === 0
-      ? `First daily turn: ${dayHeading(savedWorld, calendarDay(savedWorld, new Date(savedWorld.automationStartedAt)) + 1)}`
-      : 'Today’s automatic turn is recorded';
-  element('world-description').textContent = savedWorld.forest.length === 0
-    ? 'A lifeless ocean. Three small islands. Time to come.'
-    : 'Three small islands. The First Forest has entered the world.';
-  element('last-advanced').textContent = savedWorld.lastAdvancedAt === null
-    ? 'Not yet advanced'
-    : savedWorld.lastAdvancedAt.replace('T', ' ').replace('Z', ' UTC');
+async function displayWorld(): Promise<void> {
+  try {
+    const savedWorld: unknown = worldData;
+    validateWorld(savedWorld);
+    readChronicle(savedWorld, chronicle);
+    const today = calendarDay(savedWorld, new Date());
+    element('day').textContent = `Day ${today === 0 ? 'Zero' : today}`;
+    element('calendar-label').textContent = `Real-world day (${savedWorld.calendar.timeZone})`;
+    const islands = countIslands(savedWorld);
+    element('turn').textContent = savedWorld.turn.toLocaleString();
+    element('islands').textContent = String(islands);
+    element('forest').textContent = String(savedWorld.forest.length);
+    const pending = pendingScheduledTurns(savedWorld, new Date());
+    element('daily-turn').textContent = savedWorld.automationStartedAt === null ? 'Not enabled'
+      : pending > 0 ? `${pending} daily ${pending === 1 ? 'turn pending' : 'turns pending'} — check run status`
+      : savedWorld.scheduledTurns === 0
+        ? `First daily turn: ${dayHeading(savedWorld, calendarDay(savedWorld, new Date(savedWorld.automationStartedAt)) + 1)}`
+        : 'Today’s automatic turn is recorded';
+    element('world-description').textContent = savedWorld.forest.length === 0
+      ? 'A lifeless ocean. Three small islands. Time to come.'
+      : 'Three small islands. The First Forest has entered the world.';
+    element('last-advanced').textContent = savedWorld.lastAdvancedAt === null
+      ? 'Not yet advanced'
+      : savedWorld.lastAdvancedAt.replace('T', ' ').replace('Z', ' UTC');
 
-  const grid = element('world-grid');
-  grid.style.gridTemplateColumns = `repeat(${savedWorld.grid[0].length}, 1fr)`;
-  const forest = new Set(savedWorld.forest.map(at => at.join(',')));
-  grid.setAttribute('aria-label', `An ocean world with ${islands} islands and ${forest.size} forest tiles. Blue is water, tan is bare land, green is forest.`);
-  for (const [rowIndex, row] of savedWorld.grid.entries()) {
-    for (const [column, cell] of row.entries()) {
-      const square = document.createElement('span');
-      square.className = cell === 0 ? 'water' : 'land';
-      if (forest.has(`${rowIndex},${column}`)) square.classList.add('forest');
-      square.title = `${forest.has(`${rowIndex},${column}`) ? 'First Forest' : cell === 0 ? 'Water' : 'Bare land'} — row ${rowIndex}, column ${column}`;
-      square.setAttribute('aria-hidden', 'true');
-      grid.append(square);
+    const grid = element('world-grid');
+    grid.style.gridTemplateColumns = `repeat(${savedWorld.grid[0].length}, 1fr)`;
+    const forest = new Set(savedWorld.forest.map(at => at.join(',')));
+    grid.setAttribute('aria-label', `An ocean world with ${islands} islands and ${forest.size} forest tiles. Blue is water, tan is bare land, green is forest.`);
+    for (const [rowIndex, row] of savedWorld.grid.entries()) {
+      for (const [column, cell] of row.entries()) {
+        const square = document.createElement('span');
+        square.className = cell === 0 ? 'water' : 'land';
+        if (forest.has(`${rowIndex},${column}`)) square.classList.add('forest');
+        square.title = `${forest.has(`${rowIndex},${column}`) ? 'First Forest' : cell === 0 ? 'Water' : 'Bare land'} — row ${rowIndex}, column ${column}`;
+        square.setAttribute('aria-hidden', 'true');
+        grid.append(square);
+      }
     }
-  }
-  element('dimensions').textContent = `${savedWorld.grid[0].length} columns × ${savedWorld.grid.length} rows`;
+    element('dimensions').textContent = `${savedWorld.grid[0].length} columns × ${savedWorld.grid.length} rows`;
 
-  // Our Chronicle uses headings and plain paragraphs. Rendering text directly
-  // needs no Markdown library and never interprets Chronicle text as HTML.
-  for (const entry of chronicle.split(/^## /m).slice(1).reverse().slice(0, 5)) {
-    const [title, ...body] = entry.trim().split('\n');
-    const article = document.createElement('article');
-    const heading = document.createElement('h3');
-    heading.textContent = title;
-    const text = document.createElement('p');
-    text.className = 'entry-body';
-    text.textContent = body.join('\n').trim();
-    article.append(heading, text);
-    element('chronicle').append(article);
+    let accepted: LiteraryEntry[] = [];
+    try {
+      accepted = await validatedLiterary(literary, await factPackets(savedWorld, chronicle));
+    } catch {
+      element('literary-warning').hidden = false;
+      element('literary-warning').textContent = 'The Literary Chronicle needs source review. The technical record remains available below.';
+    }
+    // The renderer escapes every source string. No Markdown or model HTML runs.
+    element('chronicle').innerHTML = renderChroniclePairs(savedWorld, chronicle, accepted);
+  } catch (error) {
+    element('error').hidden = false;
+    element('error').textContent = 'Clio could not display its saved world. Please try again later.';
+    console.error(error);
   }
-} catch (error) {
-  element('error').hidden = false;
-  element('error').textContent = 'Clio could not display its saved world. Please try again later.';
-  console.error(error);
 }
+
+void displayWorld();
