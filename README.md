@@ -121,6 +121,12 @@ You can invoke the same catch-up locally with `npm run advance -- --scheduled`. 
 
 ## Publish after review
 
+For a static preview on Cromblog, copy the production `dist/` contents into its
+`public/clio/` directory and publish Cromblog. The page is then available at
+`https://www.mcrombie.com/clio/index.html`. This publishes only the saved snapshot;
+it does not run the CLI, advance any turns, or activate Clio's scheduled workflow.
+Later saved-world changes need another build and publication to appear there.
+
 The scheduled and deployment mechanism is **prepared, not active on `clio-v2`**. GitHub runs scheduled workflows only from the default branch. Do not change the default branch or merge until the Day Zero code has been reviewed.
 
 After approving the merge into `main`:
