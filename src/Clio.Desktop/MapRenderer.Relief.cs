@@ -43,7 +43,8 @@ namespace Clio.Desktop
                             if (projected.TryGetValue(neighborId, out neighbor) && neighbor.Depth > .09 && neighbor.Cell.Terrain == Terrain.Mountains)
                                 mountainNeighbors.Add(neighbor.Center);
                         }
-                    TerrainReliefContext context = new TerrainReliefContext { MountainNeighbors = mountainNeighbors.ToArray(), RiverClearance = riverClearance };
+                    TerrainReliefContext context = new TerrainReliefContext { MountainNeighbors = mountainNeighbors.ToArray(), RiverClearance = riverClearance,
+                        ForestDensityEnabled = game.ForestDensityEnabled, ForestDensity = ForestEcology.Density(game.World, cell.Cell) };
                     terrain.DrawRelief(g, cell, game.World.Seed, game.Season, IsNavigating, context);
                 }
             }

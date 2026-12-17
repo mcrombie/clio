@@ -41,7 +41,7 @@ namespace Clio.Desktop
             internal ProjectedCell Cell;
             internal PointF Position;
             internal float Width, Height;
-            internal bool Detailed, Moving;
+            internal bool Detailed, Moving, CompactPolity, CompactPeople;
         }
         // Repeated clicks cycle every overlapping group. The stable selected ID is the cursor,
         // so rendering never needs to mutate the player's selection or simulation.
@@ -132,7 +132,7 @@ namespace Clio.Desktop
 
         private void DrawLife(Graphics g, Game game, int selected)
         {
-            PrepareUnits(game); animalTargets.Clear(); bandTargets.Clear(); unitStackTargets.Clear(); unitLabelBounds.Clear(); animationEndsAt = 0;
+            PrepareUnits(game); animalTargets.Clear(); bandTargets.Clear(); unitStackTargets.Clear(); unitLabelBounds.Clear(); fantasyClusters.Clear(); animationEndsAt = 0;
             long now = Stopwatch.GetTimestamp();
             List<UnitMark> animals = new List<UnitMark>(), bands = new List<UnitMark>();
             List<ProjectedCell> stacks = new List<ProjectedCell>();
@@ -156,7 +156,7 @@ namespace Clio.Desktop
                     // animal counter. The roster badge gives access to every
                     // real unit without expanding the map into a list of names.
                     stacks.Add(p);
-                    if (people != null)
+                    if (people != null && !TryAddFantasyCluster(game, p, people, herd != null, bands, liveBands, now))
                     {
                         Band representative = people.FirstOrDefault(b => b.Id == CommandedBandId) ?? people.FirstOrDefault(b => b.Id == SelectedBandId) ??
                             people.FirstOrDefault(b => game.CanControlBand(b.Id)) ?? people[0];
@@ -164,6 +164,22 @@ namespace Clio.Desktop
                         PointF position = UnitPosition(game, representative.Id, p.Cell.Id, new PointF(0, herd != null ? -9 : 8), bandMotion, now, out moving);
                         liveBands.Add(representative.Id);
                         bands.Add(new UnitMark { Band = representative, Cell = p, Position = position, Detailed = Zoom >= 1.7, Moving = moving });
+                        // A meeting must visibly contain both peoples. Keep
+                        // large allied stacks compact, but never hide the other
+                        // polity behind the player's representative counter.
+                        Band other = GuidedPresentation && game.GuidedCloseContactEnabled ?
+                            people.FirstOrDefault(b => game.TribeOf(b.Id) != game.TribeOf(representative.Id)) : null;
+                        if (other != null)
+                        {
+                            float spread = Math.Min(83, Math.Max(38, p.Radius * .38f));
+                            UnitMark first = bands[bands.Count - 1];
+                            first.Position = UnitPosition(game, representative.Id, p.Cell.Id, new PointF(-spread, herd != null ? -9 : 8), bandMotion, now, out moving);
+                            first.CompactPolity = true; first.Detailed = Zoom >= 1.7 && p.Radius >= 60;
+                            PointF otherPosition = UnitPosition(game, other.Id, p.Cell.Id, new PointF(spread, herd != null ? -9 : 8), bandMotion, now, out moving);
+                            liveBands.Add(other.Id);
+                            bands.Add(new UnitMark { Band = other, Cell = p, Position = otherPosition,
+                                Detailed = Zoom >= 1.7 && p.Radius >= 60, Moving = moving, CompactPolity = true });
+                        }
                     }
                     if (herd != null && (people == null || p.Radius >= 37))
                     {
@@ -171,7 +187,7 @@ namespace Clio.Desktop
                             herd.OrderByDescending(b => EncounterRules.Animal(game, b).Hostile).ThenBy(b => b.Id).First();
                         bool detailed = Zoom > 2 && p.Radius >= 22, moving;
                         float width = detailed ? Math.Min(58, Math.Max(40, p.Radius * .94f)) : Math.Min(27, Math.Max(15, p.Radius * 1.5f));
-                        PointF position = UnitPosition(game, representative.Id, p.Cell.Id, new PointF(0, people != null ? Math.Min(30, p.Radius * .5f) : 0), animalMotion, now, out moving);
+                        PointF position = UnitPosition(game, representative.Id, p.Cell.Id, new PointF(0, FantasyClusterAnimalY(p.Cell.Id, people != null ? Math.Min(30, p.Radius * .5f) : 0)), animalMotion, now, out moving);
                         liveAnimals.Add(representative.Id);
                         animals.Add(new UnitMark { Animal = representative, Cell = p, Position = position, Width = width, Height = detailed ? 34 : width * .82f, Detailed = detailed, Moving = moving });
                     }
@@ -217,7 +233,7 @@ namespace Clio.Desktop
 
             GraphicsState state = g.Save(); g.SetClip(unitClip, CombineMode.Intersect);
             UnitMark commandMark = bands.FirstOrDefault(m => m.Band.Id == CommandedBandId);
-            if (commandMark != null) unitLabelBounds.Add(new RectangleF(commandMark.Position.X - 100, commandMark.Position.Y - (commandMark.Detailed ? 84 : 53), 200, 28));
+            if (commandMark != null) unitLabelBounds.Add(new RectangleF(commandMark.Position.X - (commandMark.CompactPeople ? 38 : commandMark.CompactPolity ? 68 : 100), commandMark.Position.Y - (commandMark.Detailed ? 84 : 53), commandMark.CompactPeople ? 76 : commandMark.CompactPolity ? 136 : 200, 28));
             foreach (UnitMark mark in bands.OrderBy(m => m.Position.Y)) DrawBandUnit(g, game, mark);
             // Selection always stays above a dense stack, while repeated picking cycles all IDs.
             foreach (UnitMark mark in animals.OrderBy(m => m.Animal.Id == SelectedAnimalId).ThenBy(m => m.Position.Y))
@@ -237,15 +253,16 @@ namespace Clio.Desktop
         {
             Band band = mark.Band; float x = mark.Position.X, y = mark.Position.Y;
             int identity = game.TribeOf(band.Id);
+            FantasyPeople people = game.FantasyPeoplesEnabled ? game.PeopleOf(band) : FantasyPeople.Human;
             Color color = UnitArt.MapIdentity(identity);
             bool commanded = band.Id == CommandedBandId && game.CanControlBand(band.Id), inspecting = band.Id == SelectedBandId;
             RectangleF target = mark.Detailed ? new RectangleF(x - 25, y - 56, 63, 64) : new RectangleF(x - 14, y - 26, 28, 30);
-            if (mark.Detailed) UnitArt.DrawBandParty(g, band, new PointF(x, y), (float)Math.Min(1.04, .69 + Zoom * .065), inspecting, commanded, mark.Moving, identity);
+            if (mark.Detailed) UnitArt.DrawBandParty(g, band, new PointF(x, y), (float)Math.Min(1.04, .69 + Zoom * .065), inspecting, commanded, mark.Moving, identity, people);
             else
             {
                 if (inspecting || commanded)
                     using (Pen selected = new Pen(Color.FromArgb(225, commanded ? UnitArt.MapAccent : color), 2)) g.DrawEllipse(selected, x - 15, y - 5, 30, 9);
-                IdentityArt.DrawEmblem(g, identity, new RectangleF(x - 13, y - 26, 26, 30), true);
+                UnitArt.DrawPeopleEmblem(g, people, identity, new RectangleF(x - 13, y - 26, 26, 30), true);
                 if (commanded)
                     using (Brush command = new SolidBrush(UnitArt.MapAccent))
                         g.FillPolygon(command, new[] { new PointF(x + 10, y - 27), new PointF(x + 13, y - 24), new PointF(x + 10, y - 21), new PointF(x + 7, y - 24) });
@@ -268,10 +285,17 @@ namespace Clio.Desktop
             }
             AddTarget(bandTargets, target, band.Id);
             if (mark.Moving) DrawMotionMark(g, new PointF(x, y + 5), 36, 7, color);
+            if (people != FantasyPeople.Human || mark.CompactPeople)
+            {
+                DrawFantasyBandLabel(g, mark, people, color, commanded);
+                return;
+            }
             if (Zoom > 2.6 || game.CanControlBand(band.Id) || Layer == 4)
             {
                 // Above the standard leaves room below it for separate animal counters.
-                RectangleF label = new RectangleF(x - 96, y - (mark.Detailed ? 82 : 51), 192, 24);
+                if (mark.CompactPolity && mark.Cell.Radius < 60) return;
+                float labelWidth = mark.CompactPolity ? 136 : 192;
+                RectangleF label = new RectangleF(x - labelWidth / 2, y - (mark.Detailed ? 82 : 51), labelWidth, 24);
                 if (!commanded && unitLabelBounds.Any(b => b.IntersectsWith(label))) return;
                 unitLabelBounds.Add(label);
                 using (Brush plaque = new SolidBrush(Color.FromArgb(242, UnitArt.MapPaper))) g.FillRectangle(plaque, label);
@@ -280,7 +304,8 @@ namespace Clio.Desktop
                 if (commanded)
                     using (Brush command = new SolidBrush(UnitArt.MapAccent))
                         g.FillPolygon(command, new[] { new PointF(label.X + 15, label.Y + 8), new PointF(label.X + 19, label.Y + 12), new PointF(label.X + 15, label.Y + 16), new PointF(label.X + 11, label.Y + 12) });
-                Typography.Line(g, band.Name, new RectangleF(label.X + (commanded ? 25 : 10), label.Y, label.Width - (commanded ? 35 : 20), label.Height), 15, color, TypeRole.Heading, true, StringAlignment.Center);
+                string name = GuidedPresentation && game.GuidedCloseContactEnabled && band.Id == game.GuidedNeighborBandId && !game.GuidedContactMade ? "Other people" : band.Name;
+                Typography.Line(g, name, new RectangleF(label.X + (commanded ? 25 : 10), label.Y, label.Width - (commanded ? 35 : 20), label.Height), 15, color, TypeRole.Heading, true, StringAlignment.Center);
                 AddTarget(bandTargets, label, band.Id);
             }
         }

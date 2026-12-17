@@ -21,7 +21,7 @@ namespace Clio.Simulation
         public static IEnumerable<int> KnownSources(Game game)
         { return game == null || !game.SaltEnabled ? new int[0] : game.Explored.Where(id => Source(game, id) != SaltSource.None).OrderBy(id => id).ToArray(); }
         public static double GatheringMultiplier(Band band) { return band == null ? 1 : 1 - Math.Min(3, Math.Max(0, band.SaltShortageTurns)) * .1; }
-        public static double GatheringMultiplier(Game game, Band band) { return game != null && game.SaltEnabled ? GatheringMultiplier(band) : 1; }
+        public static double GatheringMultiplier(Game game, Band band) { return game != null && game.SaltEnabled && !game.GuidedForagerEconomy ? GatheringMultiplier(band) : 1; }
         public static double CohesionPenalty(int shortageTurns) { return Math.Min(3, Math.Max(0, shortageTurns)) * .03; }
 
         internal static void Forecast(Game game, Band band, EconomyForecast result)
@@ -29,6 +29,9 @@ namespace Clio.Simulation
             if (!game.SaltEnabled) return;
             result.StartingSalt = Math.Max(0, band.Salt);
             result.EndingSalt = result.StartingSalt;
+            // Dietary sodium is abstracted into food in the guided foraging economy.
+            // Mineral salt is spent only when the player chooses preservation or exchange.
+            if (game.GuidedForagerEconomy) { result.EndingSaltShortageTurns = 0; return; }
             result.EndingSaltShortageTurns = Math.Max(0, band.SaltShortageTurns);
             if (band.Population <= 0 || game.IsOver) return;
             result.SaltNeed = Need(band); result.SaltConsumed = Math.Min(result.StartingSalt, result.SaltNeed);
@@ -155,7 +158,7 @@ namespace Clio.Simulation
             if (Rules == SimulationRules.MobileUnits) RelocateBand(band, destination, true, EncounterKind.Move);
             else
             {
-                band.Food = Math.Max(0, band.Food - band.Population * .15); band.CellId = destination;
+                band.Food = Math.Max(0, band.Food - band.Population * .15); band.CellId = destination; RecordBandMove(band.Id);
                 band.Settled = false; band.HomeCell = -1;
                 foreach (Beast companion in Beasts.Where(b => b.Domestic && b.OwnerId == band.Id && b.Count > 0)) companion.CellId = destination;
                 if (CulturalPlaceNames) { DiscoverPlaces(band.Id, destination); ShareNearbyPlaceKnowledge(band); }
@@ -172,7 +175,9 @@ namespace Clio.Simulation
                 int[] safe = World.Cells[band.CellId].Neighbors.Where(n => (TerrainTravelEnabled ? TravelPlaceKnown(band, n) : SaltEnabled ? SaltPlaceKnown(band, n) : WoodEnabled || LivestockEnabled) && World.Cells[n].IsLand && World.Cells[n].Terrain != Terrain.Ice &&
                     (!TerrainTravelEnabled || TravelRules.MoveCost(this, band, band.CellId, n) <= 2 - action) &&
                     !EncounterRules.HostileAt(this, n, band.Id)).OrderByDescending(n => ForageYield(n, band)).ThenBy(n => n).ToArray();
-                if (EncounterRules.HostileAt(this, band.CellId, band.Id) && safe.Length > 0)
+                // Independent bands keep the same hex-per-turn limit as the player.
+                bool canMove = CanBandMoveAgain(band.Id);
+                if (EncounterRules.HostileAt(this, band.CellId, band.Id) && safe.Length > 0 && canMove)
                 { if (TerrainTravelEnabled) action += TravelRules.MoveCost(this, band, band.CellId, safe[0]) - 1; MoveSaltBand(band, safe[0]); continue; }
                 Beast emergencyHerd = LivestockEconomy.EmergencyHerd(this, band);
                 if (emergencyHerd != null) { ResolveSlaughter(band, emergencyHerd); continue; }
@@ -180,7 +185,7 @@ namespace Clio.Simulation
                 {
                     if (SaltEconomy.CanGather(this, band)) { band.Salt += SaltEconomy.GatherYield(this, band); continue; }
                     int step = SaltEconomy.NextSourceStep(this, band);
-                    if (step >= 0 && step != band.CellId && (!TerrainTravelEnabled || TravelRules.MoveCost(this, band, band.CellId, step) <= 2 - action))
+                    if (step >= 0 && step != band.CellId && canMove && (!TerrainTravelEnabled || TravelRules.MoveCost(this, band, band.CellId, step) <= 2 - action))
                     { if (TerrainTravelEnabled) action += TravelRules.MoveCost(this, band, band.CellId, step) - 1; MoveSaltBand(band, step); continue; }
                 }
                 int gatheringSpent;
@@ -190,7 +195,7 @@ namespace Clio.Simulation
                 if (GatheringsEnabled && TryGatheringGuestAction(band, 2 - action, out gatheringSpent)) { action += gatheringSpent - 1; continue; }
                 if (band.Food >= needs * 5) break;
                 double here = ForageYield(band.CellId, band);
-                if (action == 0 && safe.Length > 0 && (!TerrainTravelEnabled || TravelRules.MoveCost(this, band, band.CellId, safe[0]) < 2 || band.Food >= needs * 2) && ForageYield(safe[0], band) - band.Population * .15 > here * 1.6 + 8)
+                if (action == 0 && safe.Length > 0 && canMove && (!TerrainTravelEnabled || TravelRules.MoveCost(this, band, band.CellId, safe[0]) < 2 || band.Food >= needs * 2) && ForageYield(safe[0], band) - band.Population * .15 > here * 1.6 + 8)
                 { if (TerrainTravelEnabled) action += TravelRules.MoveCost(this, band, band.CellId, safe[0]) - 1; MoveSaltBand(band, safe[0]); continue; }
                 band.Food += here; Depletion[band.CellId] = Math.Min(1, Depletion[band.CellId] + .18);
             }

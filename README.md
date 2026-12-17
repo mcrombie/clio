@@ -4,41 +4,78 @@
 
 This new C# project contains a runnable Windows design prototype, an engine-independent simulation foundation, a Unity presentation starter, and a substantial pre-bronze game design. It is separate from the existing Python and JavaScript Clio projects in this workspace.
 
-## Guided beginning — sage-37
+## Guided beginning — autoplay-51
 
-**New stories now begin with the First Adviser and a deliberately small set of controls.** This experimental default follows one tribe across regions. The aged paper map carries stains, wear and uncertain marks near the known frontier; distant country remains hidden in dense haze. These suggestions are rumors, not discovered resources or revealed terrain.
+**Autoplay lets the computer play while you watch.** Click **Autoplay** beside End turn, or press **P**, at any point from the first evening. The computer gathers, travels, answers every decision, fights battles and ends turns until you click the button or press **P** again. You never need to interact for the story to continue. The **▾** arrow on the button opens a playstyle list: **Balanced** (the default), **Aggressive**, **Defensive**, **Exploratory** or **Diplomatic**. A decision shows the planned card for three seconds; clicking another card chooses it instead and autoplay carries on. Opening a panel, dragging the map or inspecting a pending decision makes autoplay wait until you close it. Saving keeps it on; a loaded story starts under manual control. This replaces the earlier Auto governance chooser. [Autoplay and reports](docs/GOVERNANCE_REPORTS.md).
 
-The opening now starts closer to the tribe, at zoom **14** instead of **7**. **Move** opens a small left-hand drawer beside numbered arrival markers on the map. Hover a destination or marker to see its route before spending influence; click either to travel immediately. Known portions use solid ink and unknown portions use dashes, while undiscovered terrain stays hidden. Cancel restores the previous camera.
+**Bands travel one hex per turn.** Every band, including independent peoples and daughter households, starts with one movement point and may enter one hex per point each turn. A Move or journey order still costs one influence, walks its first hex at once and continues each morning until it arrives; a route line and a map note show the walk. A new travel order redirects it. New stories record `enable-movement-points`; loaded stories adopt the rule from that point on, and earlier turns replay unchanged. [Travel rules](docs/GOVERNANCE_REPORTS.md#travel-one-hex-per-turn).
 
-- **Turn 1:** read the First Adviser's evening report, then **End turn**. That is the only decision. The people rest without spending supplies.
-- **Turn 2:** gain **1 influence**, with another point each turn afterward. Unspent influence carries forward. **Gather** spends one point to collect food, wood and any available salt from the current region; **Move** spends one to enter a neighboring region. There are no separate wood or salt orders, and no Make camp command in this mode.
-- **Turn 3 onward:** the compact **Supplies**, **First Adviser** and menu controls become available. Open them when needed; the map remains the main screen.
+**Choose what an observed harvest leaves behind.** From turn 16, a successful harvest you have seen can offer three optional investments: teach a habitat-specific growing lesson, enlarge that site's local store, or share real food and knowledge with a nearby peaceful people. Open the discussion from Farming or its report when you want; **Consider later** returns to the map without payment. It creates no mandatory farming tier. [Harvest learning guide](docs/AGRICULTURE.md#what-a-harvest-leaves-behind-learning-50), [actual branch comparisons and limits](docs/HARVEST_LEARNING_EXPERIMENTS.md).
 
-**Wildlife is visible again from turn 2.** Actual animal groups roam between turns, with compact counters and group badges to avoid crowding. Click a counter or group badge for a short observation card. These early lessons allow observation; hunting, taming and combat remain later additions to guided play.
+**Cultivation is now an optional direction after the first lessons.** From turn 12, try tending useful wild stands, seasonal mixed plots, or larger fields—or keep following wild food. Harvests take time and remain in bounded local stores. Households draw local meals and fuel automatically while present, and repeat planting only when supplies permit. Small ink markers, return routes and a Farming sheet keep the investment connected to the map. [How cultivation works](docs/AGRICULTURE.md), [comparative play results](docs/AGRICULTURE_EXPERIMENTS.md).
 
-**The First Adviser now reports actual changes:** food consumed and spoiled, salt and wood used, population changes and newly observed animals. Routine updates stay in the bottom summary or are available through First Adviser; automatic reports focus on lessons, new sightings and material changes such as shortages or recovery. The same generic advice no longer returns every turn.
+Big History and *Guns, Germs, and Steel* inform the emphasis on learning, energy, geography and dependencies. Farming does not automatically create a state or make a mobile people obsolete. [Historical influences and research](docs/AGRICULTURE_RESEARCH.md).
 
-**Voice is on by default.** The visible **Voice** control is available even during the first introduction; press **V** to mute or unmute, with the preference remembered between sessions. A calm, synthetic Northern British male voice narrates the two opening reports and live counsel. Closing a report or issuing an order stops its speech. [Voice setup and credits](src/Clio.Desktop/Assets/Advisers/Voice/README.md) · [Original sage portrait](src/Clio.Desktop/Assets/Advisers/FIRST_ADVISER.md).
+**Journeys and promises now connect the stories to the map.** Follow regional reports toward dwarven high grounds and elven woodland, or visit a visible band inside the current or neighboring region. Optional supply, woodland and truce promises have clear destinations, deadlines, progress and rewards. The adviser links directly to their route or terms; one compact map reminder keeps an accepted goal visible. [Journeys and promises](docs/JOURNEYS_AND_PROMISES.md).
 
-Press **Space** to end the turn. From turn 2, **F** gathers, **M** opens regional destinations, and **Ctrl+S / Ctrl+O** save or load. From turn 3, **C** opens or closes the First Adviser's counsel. Click a destination to move; the opening introduces these choices before showing the larger interface. [Guided rules and save behavior](docs/GUIDED_OPENING.md).
+**The neighboring peoples now have branching stories.** Twenty-seven chapters explore dwarven oaths and craft, elven woodland rights and memory, goblin parley and fragile friendship, shared defense, mediation, and the aftermath of a people's defeat. Choices have real costs, ideology changes and consequences across relationships. Dwarves and elves begin friendly against a common goblin enemy, but every pair can change its course. NPCs trade, quarrel, fight and can eliminate one another without waiting for the player. Nearby allies can support a shared tactical battle. [The story arcs and relationship rules](docs/FANTASY_STORY_ARCS.md).
 
-To play the older **Manual**, **Semiautomatic** or **Automatic** modes, uncheck **Guided beginning** when starting a new story, or load an existing story. Old saves keep their rules; they are not converted to influence play.
+**Forests now range from scattered woodland to dense forest.** Varied sepia tree symbols use the same local abundance value as wood gathering: thicker woods yield more wood. Units retain clear space, rivers remain visible, and hover descriptions explain the local estimate versus the whole region's gathering forecast. [Artwork sources and generation prompt](src/Clio.Desktop/Assets/Terrain/ATLAS_V2.md).
 
-![An earlier Clio map prototype](artifacts/peoples-smoke/clio-world.png)
+**New guided stories begin with three other peoples:** dwarves favor mountains and hills, elves favor dense forest, and hostile goblin raiders pursue your band. Each has a distinct map emblem, counter and details. Contacts require actual units on the same or adjacent hex. Goblins introduce the existing tactical battle screen, with deployment help, manual orders, retreat and auto-resolution. Autoplay resolves battles too; press **P** or **Take control** to command one yourself. Peaceful dwarven and elven relationships have separate memories and exchanges.
 
-*Earlier build shown above; `sage-37` has no new screenshot render.*
+Start a **new story** for harvest learning. New V23 guided stories explicitly record `enable-guided-harvest-legacy` at Turn 1. Existing V22 cultivation stories keep their original economy and receive no harvest-learning opt-in when loaded. V21 saves retain journeys and promises without adding farming; V20, V19 and earlier stories retain their recorded rules. Loading an old story does not invent a later investment.
+
+A darker, aged parchment palette now frames the map and its notes. Routine reports stack as four compact cards on the right. Their highlight starts fading after three seconds and fades over two; cards stay until dismissed and remain in Reports. Single-click a card for an inline summary; double-click for its full receipt. Reports [R] opens the latest turn summary and archive. Important adviser explanations remain available. Hover map features for explanations without revealing hidden information.
+
+**The adviser now responds through expression as well as words.** Five parchment portrait atlases supply nine emotions each: a warm first welcome, serious teaching, concern, alarm, pleasure, curiosity, skepticism, resolve and grief. Opportunity reports point back to the map. Event cards show current cultural axes and the projected result of a hovered choice. Automatic voice speaks short key-event headlines; full explanations stay on paper.
+
+Food, salt and wood now have household storage limits that grow with population and existing knowledge. At the base level each person supports 8 food, 1 salt and 1.2 wood; Food keeping and Remembered paths expand those limits. Meetings now require bands on the same or adjacent hexes, with a separate visible neighboring counter. [This release's interface and rules](docs/COUNSEL_INTERFACE.md).
+
+**New stories begin with the First Adviser and a small set of controls, then unfold into a first ten-turn arc.** The aged paper map starts close to the main band at zoom 14, with known region names written directly on the parchment. Stains, wear and uncertain frontier marks frame known land; distant country remains hidden.
+
+- **Turn 1:** read the evening introduction and End turn. The first night consumes no supplies.
+- **Turn 2:** receive one influence and learn Gather and Move, each costing one. Unused influence carries forward. Gather combines food, wood and available salt; there are no separate resource orders or Make camp command.
+- **Turn 3:** a report points to a neighboring region with a temporary food opportunity expected on turns 6–9. Supplies, counsel and the compact menu become available.
+- **Turns 4 and 6:** travellers may report dwarven high grounds and elven woodland. The adviser links to a map preview; Move also lets you approach visible bands locally.
+- **Turn 5:** choose why the households follow: council consent, an ancestral promise, or generosity. Maintaining the chosen condition earns another influence per turn.
+- **Early encounters:** discover dwarves and elves around their preferred habitats; meetings introduce sharing, route exchange and grievances. Roaming goblins can launch their first raid from turn 7, once they reach your band. Where you travel changes when you meet.
+- **Turn 8 onward:** known peaceful peoples can offer optional promises. Read the deadline, supplies and reward, then accept only the obligations you want.
+- **Turn 10:** choose a Stores Keeper, Pathfinder or Peace Speaker. Each gives useful advice biased toward its interests; the First Adviser remains.
+- **Turn 12 onward:** consider tending, mixed plots, fields, or continued mobile gathering.
+- **Turn 16 onward:** after observing a successful crop, optionally open the harvest-learning discussion. It can remain unread while normal play continues.
+
+**Autoplay** sits beside End turn from the first evening; its **▾** arrow chooses the playstyle. It issues the same recorded orders as a player and never accepts an optional promise for you. [Autoplay and reports](docs/GOVERNANCE_REPORTS.md).
+
+**The land now remembers your people.** Return visits and gathering improve local familiarity. Habitat knowledge travels with a band and begins with a small homeland imprint. Provisional native place names can develop into familiar-place and hearthland names, with original names retained. Shared foreign names keep their spelling and provenance.
+
+**Food opportunities recur.** Climate and terrain support fish, shellfish, berries, nuts, insect emergences and other temporary abundance. Real herds can be associated with feeding-ground reports and follow nearby opportunities through ordinary adjacent movement. Reports warn that animals may move before arrival. Compact animal counters remain visible from turn 2 and open observation cards when clicked.
+
+**Surpluses create choices.** Smoke with wood, cure with salt, share with nearby neighbors, or keep food fresh. Preserved food is part of the existing food total and spoils more slowly. Dietary sodium is abstracted into food; exhausting collected salt alone no longer causes deficiency deaths in this guided economy. Salt remains useful for curing, with dedicated exchange options left for later.
+
+From turn 12, observed game herds can prompt a risky hunting decision. From turn 14, sufficient population and supplies can support an autonomous daughter band. The player still directs one main band; broad guidance to daughters costs more influence as contact weakens. Reunions restore contact, and prolonged separation can create related independent peoples. This prototype caps connected daughters at three.
+
+Move opens a small drawer beside numbered map arrival pins. Hover a destination to preview its route; click or press its number to travel immediately. Both number row and numpad work; Up/Down previews and Enter travels. Numbered event cards also choose immediately. Known segments use solid ink and unknown segments use dashes. Decisions also commit with one click, with no Confirm step; Inspect map leaves the choice pending.
+
+**Voice is on by default.** The visible Voice control and **V** toggle mute, with the preference remembered. The First Adviser speaks short headlines for introductions and key developments using the existing synthetic Northern British narration. Routine receipts and detailed explanations remain written. Closing counsel or issuing an order stops speech. [Voice setup and credits](src/Clio.Desktop/Assets/Advisers/Voice/README.md).
+
+Press **Space** to end turn, **F** to gather, **M** for destinations, **P** to turn autoplay on or off, and **Ctrl+S / Ctrl+O** to save or load. **C** opens counsel from turn 3. Contextual sheets contain the detailed economy, memories, authority and relationships. [Guided rules](docs/GUIDED_OPENING.md) · [First ten turns and design comparison](docs/FIRST_TEN_TURNS.md).
+
+Old full-mode stories keep their original rules. Guided saves replay their recorded feature opt-ins; the new harvest-learning flag requires a new Turn-1 founding and is not added on load. Uncheck Guided beginning when starting a new story to use the older Manual, Semiautomatic or Automatic modes.
+
+Focused checks cover journey reachability, promise consequences, save/replay compatibility and the compact interface. Results and limits are recorded in [Validation and test commands](docs/VALIDATION.md).
 
 ## Play it
 
-The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt`, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both follow the stable launcher. The running build is identified in the window title and campaign menu; this release is `sage-37`.
+The **Clio** desktop shortcut and `Launch Clio.cmd` use the stable `launch.ps1` entry point. Successful `build.ps1` runs update `build/current-build.txt` unless `-NoPublish` is supplied, so future version folders do not require a replacement shortcut. The desktop and taskbar icons use the project's permanent `Clio.ico`. Both follow the stable launcher. The running build is identified in the window title and campaign menu; this release is `learning-50`.
 
-Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)** to open the latest completed build. The release target is **[build/sage-37/Clio.exe](build/sage-37/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable, and retain its `voice` folder for offline live narration. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
+Double-click **[Launch Clio.cmd](Launch%20Clio.cmd)** to open the latest published build. The release target is **[build/learning-50/Clio.exe](build/learning-50/Clio.exe)**. Keep `Clio.Simulation.dll` beside the executable, and retain its `voice` folder for offline live narration. The native build uses the Windows .NET Framework already present on this machine; it requires no browser, account or server.
 
-New saves use `CLIO-STORY-16`, recording whether the story began with Guided beginning. V1–V14 positional headers and V15 named headers retain their original readers and command replay. Older applications cannot read V16 saves. Loading preserves the original file and leaves automation paused.
+New saves use `CLIO-STORY-23`, recording founding settings, feature opt-ins and subsequent decisions. V1–V22 saves retain their readers and command replay. Older applications cannot read V23 saves. An unchanged real V22 cultivation save restored identical turn, resources, crop sites and commands in harvest-49 and learning-50, with harvest learning still disabled. Loading preserves the original file and leaves automation paused.
 
-Existing guided stories replay their original commands before a recorded `enable-guided-wildlife` upgrade adds future animal movement. The format stays V16; executables from before this upgrade cannot read that new command. Existing full-mode stories retain their rules.
+Existing guided stories replay their original commands before recorded `enable-guided-wildlife`, `enable-guided-foragers`, `enable-guided-storage` and `enable-guided-contact` upgrades enable the new systems for future turns, where needed. Storage upgrades preserve loaded stocks until the next turn closes. Existing full-mode stories retain their rules. Start a new Guided beginning to experience the complete first-ten-turn introduction.
 
-**This is an experimental design iteration.** The simulation and desktop application compiled successfully. Tests, screenshot renders and automated playthroughs remain paused at the user's request.
+**This is an experimental design iteration.** Learning-50 has 57 focused core assertions, 104 UI checks with eight reviewed renders, six actual short campaign branches and a separate unchanged-V22 compatibility check. Sharing was unavailable naturally in those two campaign contexts; its successful transfer UI was tested with an explicit fixture. No broad suite was rerun. Use `build.ps1 -HarvestLegacyTest -NoPublish`, `tools/test-guided-harvest-legacy-ui.ps1`, and `tools/audit-harvest-legacy.ps1` to reproduce this focused work. [Validation and limits](docs/VALIDATION.md).
 
 ## Legacy modes and earlier mechanics
 
@@ -50,7 +87,7 @@ The following reference describes the larger **Manual / Semiautomatic / Automati
 
 **Clio opens fullscreen automatically.** Press **F11** or **Alt+Enter**, or use Fullscreen in the upper-left campaign menu, to restore the previous window. Toggle again to fill the current monitor without window borders. **Esc** closes an open event, encounter, map menu or selection card first; otherwise it exits fullscreen and returns control from autoplay. The campaign map fills the window while controls keep their proportions; ledger pages use centered margins on other aspect ratios. Mouse picking follows the same viewport. Fullscreen spends no game action and does not alter a saved story. Offscreen rendering and smoke checks do not open fullscreen windows.
 
-Each revision has its own build folder, leaving older running games undisturbed. Save your story in the old window, open the updated launcher, then use **Load**. Older stories replay their original rules before the normal Load flow records upgrades for future play: cultural place names, salt, mobile encounters, tribal bands, terrain costs, band dispositions, gatherings, wood, livestock and tactical battles. Old independent peoples stay independent; future daughter bands join your tribe. Wood-enabled stories introduced V12, retaining gameplay mode and decision records; current saves use V16. Loading does not overwrite the original file and always leaves automation paused. [Compatibility and tribe rules](docs/TRIBES.md). [Mode and decision persistence](docs/STORY_MODE.md). [Wood upgrade](docs/WOOD.md). [Livestock upgrade](docs/LIVESTOCK.md).
+Each revision has its own build folder, leaving older running games undisturbed. Save your story in the old window, open the updated launcher, then use **Load**. Older stories replay their original rules before the normal Load flow records upgrades for future play: cultural place names, salt, mobile encounters, tribal bands, terrain costs, band dispositions, gatherings, wood, livestock and tactical battles. Old independent peoples stay independent; future daughter bands join your tribe. Wood-enabled stories introduced V12, retaining gameplay mode and decision records; that later legacy revision used V17. Loading does not overwrite the original file and always leaves automation paused. [Compatibility and tribe rules](docs/TRIBES.md). [Mode and decision persistence](docs/STORY_MODE.md). [Wood upgrade](docs/WOOD.md). [Livestock upgrade](docs/LIVESTOCK.md).
 
 **Legacy stories open with a parchment briefing:** meet your people, read their starting food and salt, and learn the first choices ahead. Choose **Begin our story**, press **Enter/Esc**, or choose **Meet advisers**. A compact adviser cue offers **Details** for the full explanation and competing arguments. Deliberate map and band inspection temporarily hides automatic cues; their HUD counters remain available. Reading spends no action.
 
@@ -156,7 +193,9 @@ At Earth scale these prototype cells are much too large to stand for a day's wal
 |---|---|
 | **[Quiet interface](docs/INTERFACE.md)** | Shared symbolic status, optional map details, compact advice and retained economic ledgers |
 | **[Game design](docs/GAME_DESIGN.md)** | Survival, population, nomadic and settled strategies, fission, confederacies, composite cultures, fantasy ecology, and the first pre-bronze campaign |
-| **[Future development notes](docs/FUTURE_DEVELOPMENT.md)** | Consolidated proposals: nonagricultural arcs, assemblies and chiefdoms, plus deferred sedentism, agriculture and state-formation research |
+| **[Cultivation and harvest learning](docs/AGRICULTURE.md)** | Optional crops, local stores, portable growing lessons and real neighboring exchanges |
+| **[Harvest learning results](docs/HARVEST_LEARNING_EXPERIMENTS.md)** | Actual teaching/store branches, unavailable sharing, costs and older-story compatibility |
+| **[Future development notes](docs/FUTURE_DEVELOPMENT.md)** | Completed cultivation/learning status and later questions about obligations, sedentism and state formation |
 | **[Map and art direction](docs/MAP.md)** | Hexes versus grids versus territories; globe scale, pole traversal, regions, visual layers, HDRP terrain and Blender asset plan |
 | **[The living atlas](docs/AESTHETICS.md)** | The implemented native aesthetic pass, known-land behavior, persistent polity identities, and visual review fixtures |
 | **[Turns and provisioning](docs/HISTORY_TIME.md)** | Turn iterations, conditions, household needs, domestic benefits and legacy calendars |
@@ -194,7 +233,7 @@ Still designed: household labor and mixed populations; robust contact-driven lan
 
 ## Build
 
-Keep new iterations in their own sibling folder under `build` by updating `$outputPath` in `build.ps1`. This preserves earlier binaries and allows an older game window to remain open. The build script publishes its chosen folder to the stable launcher after compilation and any requested checks succeed; do not point the desktop shortcut directly at a versioned executable.
+Keep new iterations in their own sibling folder under `build` by passing `-Build <folder-name>` to `build.ps1`. This preserves earlier binaries and allows an older game window to remain open. Add `-NoPublish` to keep the stable launcher on its existing build. Otherwise, the script publishes its chosen folder after compilation and all requested checks succeed; do not point the desktop shortcut directly at a versioned executable.
 
 From this directory in PowerShell:
 
@@ -202,9 +241,19 @@ From this directory in PowerShell:
 .\build.ps1
 ```
 
-The build script targets `build/sage-37` using the installed Windows compiler and embeds the adviser artwork and two opening voice recordings. It installs nothing. To add the optional offline Piper engine and voice model, run `tools/prepare-adviser-voice.ps1` once, then build; the download is approximately 97 MB. The build copies `build/narration/runtime` into `build/sage-37/voice`. Without it, the embedded recordings still work and live reports use installed Windows speech. [Voice asset licenses and setup](src/Clio.Desktop/Assets/Advisers/Voice/README.md).
+The build script defaults to `build/autoplay-51` using the installed Windows compiler and embeds the adviser artwork, expression atlases and existing opening voice recordings. It installs nothing. To add the optional offline Piper engine and voice model, run `tools/prepare-adviser-voice.ps1` once, then build; the download is approximately 97 MB. The build copies `build/narration/runtime` into the selected build's `voice` folder. Without it, spoken headlines use installed Windows speech. [Voice asset licenses and setup](src/Clio.Desktop/Assets/Advisers/Voice/README.md).
 
-The optional `-Test` and `-Render` switches remain available, but are deliberately not used for this experimental design iteration at the user's request. This release is delivered through a compile-only build; render, gameplay, replay and aloud-audio checks remain paused. See [the validation record](docs/VALIDATION.md) for earlier runs. `src/Clio.Simulation/Clio.Simulation.csproj` also declares the intended .NET Standard 2.1 target for a future SDK-equipped build; that target itself was not tested here.
+Use `-HarvestLegacyTest -NoPublish` for the focused learning simulation checks without changing the stable launcher. `-AgricultureTest`, `-JourneyTest`, `-GuidedTest`, the broader `-Test`, and `-Render` remain available; their presence does not imply they were all rerun for this release. The current focused UI and campaign evidence is recorded in [Validation](docs/VALIDATION.md). `src/Clio.Simulation/Clio.Simulation.csproj` also declares the intended .NET Standard 2.1 target for a future SDK-equipped build; that target itself was not tested here.
+
+Focused test switches can be combined; each requested suite runs. `-Test` runs the full simulation suite once. For an isolated review build and the file/replay checks:
+
+```powershell
+.\build.ps1 -Build review-local -JourneyTest -AgricultureTest -HarvestLegacyTest -NoPublish
+.\tools\test-story-persistence.ps1 -Build review-local
+.\tools\test-guided-autoplay.ps1 -Build review-local
+```
+
+Always pass the intended `-Build` to desktop test scripts; several older runners default to historical releases. [December review findings and validation](docs/VALIDATION.md#december-17-2026--code-review-and-persistence-refactor).
 
 For a Unity HDRP project created through Unity Hub, import the sources with:
 
@@ -216,7 +265,7 @@ Use a fresh project without an existing `Assets\Clio` directory. The script impo
 
 ## Visual references from earlier builds
 
-These images document previous layouts and the painted map treatment. They are not renders of the current `sage-37` opening or map.
+These images document previous layouts and the painted map treatment. They are not renders of the current `learning-50` opening or map.
 
 - [Diplomacy before separation](artifacts/diplomacy-ui-review/01-new-story-diplomacy.png)
 - [An independent people of your lineage — fixture](artifacts/diplomacy-ui-review/03-independent-lineage.png)

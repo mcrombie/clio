@@ -16,6 +16,8 @@ namespace Clio.Simulation
         public Ancestry Ancestry;
         public bool Settled;
         public int HomeCell = -1;
+        /// <summary>Hexes this band may enter per turn once movement points are enabled. Every band starts with one.</summary>
+        public int MovementPoints = 1;
         public double[] Culture = new double[4]; // mobility, reciprocity, stewardship, rootedness
     }
     public sealed class Beast
@@ -53,7 +55,7 @@ namespace Clio.Simulation
         public readonly HashSet<int> Explored = new HashSet<int>();
         public int Turn = 1, Actions = 2, Seed;
         public double[] Depletion;
-        public Band Player { get { return Bands[0]; } }
+        public Band Player { get { return Bands[GuidedForagerEconomy ? guidedMainBandId : 0]; } }
         public bool IsOver { get { return TribesEnabled ? !ControlledBands.Any() : Player.Population <= 0; } }
         public string Season { get { return HistoryTime.ConditionLabel(this); } }
         public double SeasonFactor { get { return HistoryTime.ConditionFactor(this); } }
@@ -150,7 +152,8 @@ namespace Clio.Simulation
             return 1.05;
         }
         public string Place(int cellId)
-        { PlaceKnowledge place = TribesEnabled && CulturalPlaceNames ? ObserverKnownPlace(cellId) : null; return place == null ? Place(cellId, Player.Id) : place.Name; }
+        { string evolved = GuidedEvolvedPlaceName(cellId, Player.Id); if (evolved != null) return evolved;
+          PlaceKnowledge place = TribesEnabled && CulturalPlaceNames ? ObserverKnownPlace(cellId) : null; return place == null ? Place(cellId, Player.Id) : place.Name; }
         public double ForageYield(int cellId, Band band)
         {
             if (SaltEnabled || LivestockEnabled || Pace != HistoryPace.LegacySeasons || Rules == SimulationRules.MobileUnits) return BandEconomy.ForageYield(this, cellId, band);
@@ -168,7 +171,7 @@ namespace Clio.Simulation
         public bool Known(string id) { Milestone m = Knowledge.Find(k => k.Id == id); return m != null && m.Known; }
         public bool CanMove(int id)
         { if (GuidedOpening) return CanGuidedMoveToCell(id);
-          return !BattleLocked && !IsOver && ActionBand.Population > 0 && ActionPoints > 0 && id >= 0 && id < World.Cells.Length && World.Cells[id].IsLand && World.Cells[ActionBand.CellId].Neighbors.Contains(id) &&
+          return !BattleLocked && !IsOver && ActionBand.Population > 0 && ActionPoints > 0 && CanBandMoveAgain(ActionBand.Id) && id >= 0 && id < World.Cells.Length && World.Cells[id].IsLand && World.Cells[ActionBand.CellId].Neighbors.Contains(id) &&
             (Rules == SimulationRules.Classic || Explored.Contains(id) && !EncounterRules.HostileAt(this, id, ActionBand.Id)) &&
             (!TerrainTravelEnabled || Explored.Contains(id) && TravelRules.MoveCost(this, ActionBand, ActionBand.CellId, id) <= ActionPoints &&
                 (World.Cells[id].Terrain != Terrain.Ice || ActionBand.Food >= Upkeep(ActionBand) * 3)); }
@@ -178,6 +181,7 @@ namespace Clio.Simulation
         {
             if (GuidedOpening) return GuidedMove(id);
             string message; if (!CanAct(out message)) return message;
+            if (!CanBandMoveAgain(ActionBand.Id)) return BandAlreadyTravelled;
             if (TerrainTravelEnabled && id >= 0 && id < World.Cells.Length && Explored.Contains(id) &&
                 TravelRules.MoveCost(this, ActionBand, ActionBand.CellId, id) > ActionPoints)
                 return "This mountain route or river crossing needs two actions. Wait until the band has enough effort.";
@@ -191,7 +195,7 @@ namespace Clio.Simulation
             if (Rules == SimulationRules.MobileUnits) { ActionPoints -= TravelRules.MoveCost(this, ActionBand, ActionBand.CellId, id); RelocateBand(ActionBand, id, true, EncounterKind.Move); return "Your people reach the selected place."; }
             if (ActionBand.Settled) { ActionBand.Settled = false; ActionBand.HomeCell = -1; campTurns = 0; provisionedCampTurns = 0; Log("The hearth is left behind; the people take to the paths again."); }
             ActionBand.Food = Math.Max(0, ActionBand.Food - ActionBand.Population * (Known("routes") ? 0.08 : 0.15));
-            ActionPoints -= TravelRules.MoveCost(this, ActionBand, ActionBand.CellId, id); ActionBand.CellId = id; visited.Add(id); Reveal(id);
+            ActionPoints -= TravelRules.MoveCost(this, ActionBand, ActionBand.CellId, id); ActionBand.CellId = id; RecordBandMove(ActionBand.Id); visited.Add(id); Reveal(id);
             ShareNearbyPlaceKnowledge(ActionBand);
             foreach (Beast herd in Beasts.Where(b => b.Domestic && b.OwnerId == ActionBand.Id)) herd.CellId = id;
             ActionBand.Culture[0] = Math.Min(1, ActionBand.Culture[0] + 0.05);
@@ -415,7 +419,8 @@ namespace Clio.Simulation
             if (SaltEnabled || TerrainTravelEnabled || WoodEnabled || LivestockEnabled) { ActSaltIndependent(band); return; }
             int best = World.Cells[band.CellId].Neighbors.Concat(new[] { band.CellId }).Where(n => World.Cells[n].IsLand)
                 .OrderByDescending(n => ForageYield(n, band)).First();
-            band.CellId = best; band.Food += ForageYield(best, band) * 1.5; Depletion[best] = Math.Min(1, Depletion[best] + 0.18);
+            if (best != band.CellId) { band.CellId = best; RecordBandMove(band.Id); }
+            band.Food += ForageYield(best, band) * 1.5; Depletion[best] = Math.Min(1, Depletion[best] + 0.18);
             if (CulturalPlaceNames) { DiscoverPlaces(band.Id, best); ShareNearbyPlaceKnowledge(band); }
             // Prototype distance + duration gate. Full contact-based divergence is specified in LANGUAGES.md.
             if (Turn % 18 == 0 && band.LanguageId == Player.LanguageId && Vec3.Dot(World.Cells[best].Center, World.Cells[Player.CellId].Center) < 0.95)

@@ -1,6 +1,59 @@
 ﻿# Clio — consolidated future development notes
 
 
+## Agricultural Revolution direction — September 14, 2026
+
+Michael has now explicitly requested implementation and repeated playability comparisons of the Agricultural Revolution. This supersedes the earlier agricultural deferral below. Big History and *Guns, Germs, and Steel* are requested influences: collective learning, energy and food production, geographical opportunities, diffusion, and the dependencies created by staying near an investment. Preserve several viable mobile, mixed and resident paths; do not convert cultivation into an automatic polity rank.
+
+**Implemented and evaluated in harvest-49:** tending useful wild stands, seasonal mixed plots and more demanding fields share one optional regional system. Delayed crops, bounded local food and dry fuel, automatic household draws, standing replanting, map markers and return routes now work. Synthetic comparisons and 27 bounded recorded campaigns informed the final governor collection/return/resow fixes. They did not establish universal balance. [Cultivation guide](AGRICULTURE.md), [comparison results](AGRICULTURE_EXPERIMENTS.md), [historical influences](AGRICULTURE_RESEARCH.md).
+
+**Implemented and evaluated in learning-50:** an observed harvest can lead to an explicitly opened, one-time choice between a portable habitat lesson, more capacity at its original local store, or real food/knowledge sharing with a nearby peaceful people. The report is postponable and never a mandatory tier. Six short actual branch comparisons, 57 focused core assertions, 104 UI checks/eight renders and one exact unchanged-V22 compatibility pair support this bounded implementation. Teaching has a modest future saving; unused store space is not immediate income; successful sharing in the UI tests used an explicit contact fixture because neither natural early checkpoint qualified. [Harvest-learning results and limits](HARVEST_LEARNING_EXPERIMENTS.md). The [prior proposal](AGRICULTURE_NEXT_ITERATION.md) is now an implementation record, with its blocking three-turn cooldown deliberately removed.
+
+Later work should grow from those results: test when larger local stores become useful, how remembered habitat lessons affect deliberate migration, whether dependable surpluses support communal obligations, and how failed harvests expose dependence. The existing skill exchange does not make NPC bands cultivate their own plots; independent farming and wider diffusion remain future work. Disease, metalworking, conquest administration and large nomadic states remain separate systems. Do not introduce them as automatic rewards or penalties for the first crop. Older proposals below retain their historical scope.
+
+## Fantasy woodland direction — September 14, 2026
+
+**Update in journeys-48:** public regional rumors and local visits now connect the map to fantasy contacts. Three voluntary promises turn dwarf supply exchange, elven woodland stewardship and goblin truces into timed goals with fixed destinations, partial delivery, bounded rewards and consequences. Accepted promises are visible through one compact reminder and a ledger. See [Journeys and promises](JOURNEYS_AND_PROMISES.md). Future tasks should depend on actual scarcity, danger and relationship memory, rather than multiplying generic errands; consider a second promise only after evaluating how these three play.
+
+**Next tuning pass, after playing journeys-48:**
+
+- Check whether the turn-4 and turn-6 reports lead naturally to a meeting without making a reported homeland feel like a guaranteed unit location. Dwarves and elves can move away; arrival should still be useful through knowledge and remembered land.
+- Compare keeping a promise with simply gathering or exploring. The reward should repay a meaningful choice, not make acceptance automatic. Keep promises optional, and continue showing costs and consequences before acceptance.
+- Consider a later consequence of an honored promise: dwarves remembering a supplier during a shortage, elves sharing knowledge of a seasonal opportunity, or goblins disagreeing over whether to preserve a profitable peace. Reuse the existing chapter and memory systems; do not add these as unconditional repeatable reward tasks.
+- Observe whether autoplay spends influence well now that travel takes several turns. The five 30-turn autoplay audits ended with 34–44 influence unspent. Autoplay honors accepted promises but never accepts one itself; retain that boundary until play shows a clear reason to change it.
+- Watch dense woodland at ordinary play zoom for obscured people and destinations. Prefer local clearance around important counters to reducing the meaningful range of forest density across the map.
+
+The three default-seed 30-turn audits establish bounded survival and usable orders, not long-run balance. Only the Pathfinder audit met all three peoples. Route searches use a bounded 32-entry cache and the map caches the selected known path; promises are bounded by the three initial partners with at most two active. Profile a larger campaign before expanding these systems to many peoples or claiming a frame-rate result.
+
+**Update in kindreds-47:** the first implementation of deeper exchanges, common-enemy cooperation, independent NPC conflict and lasting grievances is now playable. Twenty-seven branching chapters cover friendly, neutral and hostile paths for each people; six pair relationships allow alliances, truces, peace and war. Each people's fall has survivor/aftermath choices. See [Fantasy story arcs](FANTASY_STORY_ARCS.md). Regional ownership, settlement conquest, a general treaty editor and leadership succession remain future work.
+
+Implemented in `woodland-46`: continuous woodland density linked to wood yields; varied simple ink tree symbols; three starting neighboring peoples replacing the human NPC in new guided stories. Dwarves favor hills/mountains, elves favor dense woodland, and goblin raiders pursue the player and introduce actual tactical combat. The ecological resource and social-memory systems remain shared with the foraging prototype. Older saves keep their original people and yields.
+
+Future elaboration: distinctive forest names such as an elven heartwood through the existing cultural place-name system; deeper dwarven and elven exchanges; ecological competition and alliances; persistent raid grievances and longer-term goblin societies. These are not additional mechanics in this release. Preserve sparse controls and readable counters even in densely drawn woodland; density should communicate useful abundance rather than decorative noise.
+
+## September 14 direction and implementation status
+
+Michael's spoken design response establishes a first ten-turn nonagricultural arc. **Implemented in the foragers-38 guided experiment:** regional familiarity and evolving native names with original/shared provenance; portable habitat knowledge inherited by daughter bands; recurring climate-appropriate food opportunities; one nearby independent people drawn toward the opening opportunity; surplus preservation using wood or salt; food gifts, map exchange, hospitality and a small grievance memory; conditional leadership influence; a turn-10 choice of three biased advisers; and later autonomous daughters guided with increasingly expensive influence as contact weakens. Exact rules are in [First ten turns](FIRST_TEN_TURNS.md) and [Guided opening](GUIDED_OPENING.md). Existing full-mode rules remain separate.
+
+Dietary sodium is now abstracted into food in upgraded guided stories. Collected salt is useful for curing; smoking with wood is an alternative. Preservation protects a subset of existing food after processing loss. Older notes below about universal salt consumption and separate resource orders describe earlier prototypes, not this guided economy.
+
+**Accepted direction, still to deepen:**
+
+- **Memory and names:** develop culturally meaningful names through wildlife encounters, repeated journeys and significant events. Current familiar/hearth names are a first progression. Preserve borrowed names, independent naming and attestations.
+- **Living ecology:** let abundance attract several independent peoples and create cooperation or competition. Current pulses and one opening neighbor are a bounded prototype, not a complete ecological web.
+- **Knowledge and technology:** extend shared habitat skills with teaching, contact and knowledge continuity. Keep tools within a culture/knowledge system; avoid item crafting and maintenance chores unless later deliberately requested.
+- **Reciprocity and access:** expand food gifts and shared grounds into passage, refuge, joint hunts and useful exchange. Assistance must depend on real supplies. Current reciprocal relief is limited to the initial neighbor; diplomacy among all successors remains future work.
+- **Grievances and conflict:** preserve memories of raids, broken promises, exclusion and generosity. Distinguish battlefield victory, costly victory, occupation, submission and durable integration. Winning one battle must not erase culture or settle every grievance. Guided conquest and war diplomacy are not implemented.
+- **Leadership:** renegotiate customs through crises and obligations. The three initial choices and tendencies are a first experiment, not a complete civic tree or universal theory of rule.
+- **Political scale:** retain direct control of a main band while influence guides autonomous groups. Develop duties, assemblies, confederacies, chiefs and nested authority as alternative arrangements. Chiefdom is not mandatory promotion; a mobile society is not unfinished sedentism.
+- **Advisers:** deepen competing arguments, selection/replacement and developing relationships. Stores Keeper, Pathfinder and Peace Speaker advise from interests; the player may disagree. Keep role labels and consequences readable before refining flavor.
+- **Success:** value reliable access, partners, cultural continuity and recoverable setbacks alongside population. Losing a leader or a band need not end a people's history.
+- **Performance:** retain group and regional state, bounded recent reports and cached geography. Profile before sacrificing flavor. Current structural costs are documented in [First ten turns](FIRST_TEN_TURNS.md); no frame-rate measurement is claimed.
+
+**Earlier deferral, partly superseded:** agriculture and mixed cultivation are now authorized by the September 14 request above. Disease, conquest administration and large nomadic states remain later work. Historical Mongol-style polities are a comparison dependent on pastoralism, transport and political institutions, not a hunter-gatherer technology unlock. Preserve mobile and mixed economies as viable futures.
+
+Older sections retain historical research and earlier proposals. The scoped implementation record above supersedes their status where guided rules have since changed.
+
 ## Livestock prototype and later questions
 
 The current [livestock prototype](LIVESTOCK.md) adds cattle and goat milk proportional to herd population, deliberate slaughter for meat, and hunting-only dog support. Deer remain wild under Clio's rules. Milk and meat share the food reserve, with source receipts for readability.

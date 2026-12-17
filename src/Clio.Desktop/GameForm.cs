@@ -15,7 +15,9 @@ namespace Clio.Desktop
     {
         public RectangleF Bounds;
         public Action Click;
+        public Action DoubleClick;
         public string Tip;
+        public bool HideTip;
         public UiButton(RectangleF bounds, Action click) { Bounds = bounds; Click = click; }
     }
     public sealed partial class GameForm : Form
@@ -30,7 +32,7 @@ namespace Clio.Desktop
         private int autoplaySpeed;
         private static readonly int[] AutoplayIntervals = { 900, 300, 90 };
         private static readonly string[] AutoplaySpeeds = { "1×", "3×", "10×" };
-        private const int MaximumCommands = 20000;
+        private const int MaximumCommands = StoryFile.MaximumCommands;
         private int selected, page;
         // The settings the current story was founded with. They are saved as the story's header.
         private GameSettings starting = NewStorySettings(73421, LanguageStyle.Flowing, Ancestry.Human, false, NewStoryForm.ZholPeople, CultureTemplateId.Zhol, HistoryPace.Abstract);
@@ -60,7 +62,7 @@ namespace Clio.Desktop
             BackColor = Background; DoubleBuffered = true; KeyPreview = true; StartPosition = FormStartPosition.CenterScreen;
             game = new Game(starting);
             journal = new StoryJournal(game);
-            EnableWoodForStory(); if (!GuidedGame) { EnableLivestockForStory(); EnableBattlesForStory(); }
+            EnableWoodForStory(); if (!GuidedGame) { EnableLivestockForStory(); EnableBattlesForStory(); EnableMovementPointsForStory(); }
             selected = game.Player.CellId; map.Focus(game.World.Cells[selected]); ArmMapCommandBand(game.Player.Id);
             ResetAdvisers();
             MouseLeave += delegate { hoverPoint = new PointF(-1, -1); HideMapHover(); map.OrderPreviewCell = -1; Invalidate(); };
@@ -68,6 +70,10 @@ namespace Clio.Desktop
             MouseDown += OnDown; MouseMove += OnMove; MouseUp += OnUp; MouseWheel += OnWheel; KeyDown += OnKey;
             settleCamera.Tick += delegate { settleCamera.Stop(); if (!dragging) { map.IsNavigating = false; Invalidate(); } };
             autoplayTimer.Tick += delegate { AutoplayStep(); };
+            guidedReportTimer.Tick += delegate { TickGuidedReportFade(); };
+            InitializeGuidedMapTooltips();
+            InitializeGuidedChoiceKeys();
+            InitializeGuidedAutoplay();
             mapHoverTimer.Tick += delegate { RevealMapHover(); };
             noticeTimer.Tick += delegate { if (activeNotice != null && !noticeModal && DateTime.UtcNow >= noticeUntil) { activeNotice = null; noticeTimer.Stop(); Invalidate(); } };
             campaignFeedbackTimer.Tick += delegate { campaignFeedbackTimer.Stop(); campaignFeedbackVisible = false; Invalidate(); };
@@ -77,7 +83,7 @@ namespace Clio.Desktop
             Resize += delegate { CancelWindowGesture(); Invalidate(); };
         }
         protected override void Dispose(bool disposing)
-        { if (disposing) { if (firstAdviserVoice != null) firstAdviserVoice.Dispose(); autoplay = false; autoplayTimer.Dispose(); settleCamera.Dispose(); noticeTimer.Dispose(); campaignFeedbackTimer.Dispose(); unitAnimationTimer.Dispose(); mapHoverTimer.Dispose(); DisposeBattleView(); map.Dispose(); } base.Dispose(disposing); }
+        { if (disposing) { StopGuidedReportFade(); guidedReportTimer.Dispose(); if (firstAdviserVoice != null) firstAdviserVoice.Dispose(); autoplay = false; autoplayTimer.Dispose(); settleCamera.Dispose(); noticeTimer.Dispose(); campaignFeedbackTimer.Dispose(); unitAnimationTimer.Dispose(); mapHoverTimer.Dispose(); DisposeBattleView(); map.Dispose(); } base.Dispose(disposing); }
         private PointF Virtual(Point p)
         {
             RectangleF viewport = GameViewport;
@@ -125,8 +131,8 @@ namespace Clio.Desktop
         {
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(Background); buttons.Clear();
-            if (GuidedGame) { DrawGuidedFrame(g); return; }
             if (BattleOverlayActive) { DrawBattle(g); return; }
+            if (GuidedGame) { DrawGuidedFrame(g); return; }
             if (page == 0)
             {
                 DrawWorld(g);
@@ -535,55 +541,12 @@ namespace Clio.Desktop
             catch (Exception error) { StopAutoplay("Autoplay paused: " + error.Message); }
         }
         internal static string Execute(Game target, string command)
-        {
-            if (command == "enable-guided-wildlife") return target.EnableGuidedWildlife();
-            if (command == "guided-gather")
-            {
-                if (!target.GuidedOpening) throw new InvalidDataException("Influence orders require a guided story.");
-                return target.GuidedGather();
-            }
-            if (command.StartsWith("guided-move:", StringComparison.Ordinal))
-            {
-                int destination;
-                if (!target.GuidedOpening || !Int32.TryParse(command.Substring(12), NumberStyles.None, CultureInfo.InvariantCulture, out destination))
-                    throw new InvalidDataException("Invalid guided move.");
-                return target.GuidedMove(destination);
-            }
-            if (command == "enable-tactical-battles") return target.EnableTacticalBattles();
-            if (command.StartsWith("battle-", StringComparison.Ordinal)) return target.ExecuteBattleCommand(command);
-            int bandId; string order;
-            if (TryBandCommand(command, out bandId, out order))
-            {
-                string verb = order.Split(':')[0];
-                if (verb != "forage" && verb != "salt" && verb != "wood" && verb != "camp" && verb != "split" && verb != "hunt" && verb != "tame" && verb != "wait" &&
-                    verb != "move" && verb != "slaughter" && verb != "attack-animal" && verb != "befriend-animal" && verb != "attack-band" &&
-                    verb != "gather-invite" && verb != "gather-aid" && verb != "gather-return") throw new InvalidDataException("Unknown band order.");
-                if (verb.StartsWith("gather-", StringComparison.Ordinal)) ValidateGatheringSyntax(order);
-                return target.IssueBandCommand(bandId, order);
-            }
-            if (command == "enable-tribes") return target.EnableTribes();
-            if (command == "enable-terrain") return target.EnableTerrainTravel();
-            if (command == "enable-personalities") return target.EnableBandPersonalities();
-            if (command == "enable-gatherings") return target.EnableGatherings();
-            if (command == "enable-wood") return target.EnableWood();
-            if (command == "enable-livestock") return target.EnableLivestock();
-            if (command.StartsWith("slaughter:", StringComparison.Ordinal)) return target.SlaughterHerd(Int32.Parse(command.Substring(10), CultureInfo.InvariantCulture));
-            if (command.StartsWith("attack-animal:", StringComparison.Ordinal)) return target.AttackAnimal(Int32.Parse(command.Substring(14), CultureInfo.InvariantCulture));
-            if (command.StartsWith("befriend-animal:", StringComparison.Ordinal)) return target.BefriendAnimal(Int32.Parse(command.Substring(16), CultureInfo.InvariantCulture));
-            if (command.StartsWith("attack-band:", StringComparison.Ordinal)) return target.AttackBand(Int32.Parse(command.Substring(12), CultureInfo.InvariantCulture));
-            if (command == "enable-encounters") return target.EnableUnitEncounters();
-            if (command == "enable-place-names") return target.EnableCulturalPlaceNames();
-            if (command == "enable-salt") return target.EnableSaltEconomy();
-            if (command == "salt") return target.GatherSalt();
-            if (command == "wood") return target.GatherWood();
-            if (command.StartsWith("move:", StringComparison.Ordinal)) return target.Move(Int32.Parse(command.Substring(5), CultureInfo.InvariantCulture));
-            switch (command) { case "forage": return target.Forage(); case "hunt": return target.Hunt(); case "tame": return target.Tame(); case "camp": return target.Camp(); case "split": return target.Split(); case "end": return target.EndTurn(); default: throw new InvalidDataException("Unknown story command."); }
-        }
+        { return StoryCommands.Execute(target, command); }
         private void OnDown(object sender, MouseEventArgs e)
         {
-            if (GuidedGame) { GuidedPointerDown(e); return; }
             if (BattleOverlayActive)
             { if (GameViewport.Contains(e.Location)) HandleBattlePointerDown(Virtual(e.Location), e.Button); return; }
+            if (GuidedGame) { GuidedPointerDown(e); return; }
             if (e.Button == MouseButtons.Right) { OnRightDown(e); return; }
             if (e.Button != MouseButtons.Left || !InputViewport.Contains(e.Location)) return;
             PointF p = Virtual(e.Location);
@@ -596,9 +559,9 @@ namespace Clio.Desktop
         }
         private void OnMove(object sender, MouseEventArgs e)
         {
-            if (GuidedGame) { GuidedPointerMove(e); return; }
             PointF p = Virtual(e.Location);
             if (BattleOverlayActive) { hoverPoint = p; UpdateBattleHover(p); return; }
+            if (GuidedGame) { GuidedPointerMove(e); return; }
             int oldHover = buttons.FindIndex(b => b.Bounds.Contains(hoverPoint)), newHover = buttons.FindIndex(b => b.Bounds.Contains(p));
             hoverPoint = p; Cursor = newHover >= 0 ? Cursors.Hand : page == 0 && map.Bounds.Contains(p) ? Cursors.SizeAll : Cursors.Default;
             if (oldHover != newHover) Invalidate();
@@ -616,8 +579,8 @@ namespace Clio.Desktop
         }
         private void OnUp(object sender, MouseEventArgs e)
         {
-            if (GuidedGame) { GuidedPointerUp(e); return; }
             if (BattleOverlayActive) { dragging = false; Capture = false; return; }
+            if (GuidedGame) { GuidedPointerUp(e); return; }
             if (e.Button != MouseButtons.Left) return;
             if (!dragging) return; dragging = false; Capture = false; map.IsNavigating = false;
             if (!moved && !BlockingSheet && InputViewport.Contains(e.Location))
@@ -638,6 +601,7 @@ namespace Clio.Desktop
         }
         private void OnWheel(object sender, MouseEventArgs e)
         {
+            if (BattleOverlayActive) return;
             if (GuidedGame) { GuidedWheel(e); return; }
             if (BlockingSheet || !InputViewport.Contains(e.Location)) return;
             if (AdviserToastVisible && AdviserToastBounds.Contains(Virtual(e.Location))) return;
@@ -648,8 +612,8 @@ namespace Clio.Desktop
         private void OnKey(object sender, KeyEventArgs e)
         {
             if (IsFullscreenShortcut(e.KeyData)) { ToggleFullscreen(); e.Handled = true; e.SuppressKeyPress = true; return; }
-            if (GuidedGame) { GuidedKey(e); return; }
             if (BattleOverlayActive) { HandleBattleKey(e); e.Handled = true; e.SuppressKeyPress = true; return; }
+            if (GuidedGame) { GuidedKey(e); return; }
             if (StoryModeBlocking)
             {
                 if (e.KeyCode == Keys.Escape || e.KeyCode == Keys.P) PauseStoryDecision();
@@ -692,58 +656,34 @@ namespace Clio.Desktop
         }
         private void SaveStory()
         {
+            // Guided autoplay stays on across a save; it only waits for the dialog.
+            bool resumeAutoplay = SuspendGuidedAutoplay();
             ClearMapTransient();
             StopAutoplay("Autoplay paused. You are in control.");
             using (SaveFileDialog dialog = new SaveFileDialog { Filter = "Clio story|*.clio", FileName = "First hearths.clio", InitialDirectory = StoryDirectory })
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (dialog.ShowDialog(this) != DialogResult.OK) { ResumeGuidedAutoplay(resumeAutoplay); return; }
                 try { WriteStory(dialog.FileName); status = "Story saved."; } catch (Exception ex) { status = "Could not save: " + ex.Message; }
                 if (GuidedGame) guidedResult = status;
             }
+            ResumeGuidedAutoplay(resumeAutoplay);
             Invalidate();
         }
         internal void WriteStory(string path)
-        {
-            if (commands.Count > MaximumCommands) throw new InvalidDataException("This prototype supports saving up to 20,000 commands per story.");
-            // The header records the founding settings; logged upgrade commands preserve the outcomes of earlier saves.
-            List<string> lines = StoryHeader.Write(starting, SerializeStoryModeSave());
-            lines.AddRange(commands); string contents = String.Join(Environment.NewLine, lines) + Environment.NewLine;
-            if (Encoding.UTF8.GetByteCount(contents) + 3 > 2000000) throw new InvalidDataException("Story exceeds this prototype's two-megabyte save limit.");
-            string temporary = Path.GetFullPath(path) + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllText(temporary, contents, Encoding.UTF8);
-                if (File.Exists(path)) ReplaceStoryFile(temporary, path); else File.Move(temporary, path);
-            }
-            finally { if (File.Exists(temporary)) File.Delete(temporary); }
-        }
-        private static void ReplaceStoryFile(string temporary, string path)
-        {
-            // Only retry Windows failures that leave both original filenames intact.
-            // Never delete a previous save to work around a failed atomic replacement.
-            int[] delays = { 35, 80, 160 };
-            for (int attempt = 0; ; attempt++)
-            {
-                try { File.Replace(temporary, path, null, true); return; }
-                catch (IOException error)
-                {
-                    int code = System.Runtime.InteropServices.Marshal.GetHRForException(error) & 65535;
-                    if (attempt >= delays.Length || (code != 32 && code != 33 && code != 1175) || !File.Exists(temporary) || !File.Exists(path)) throw;
-                    System.Threading.Thread.Sleep(delays[attempt]);
-                }
-            }
-        }
+        { StoryFile.Write(path, starting, SerializeStoryModeSave(), commands); }
         private void LoadStory()
         {
+            bool resumeAutoplay = SuspendGuidedAutoplay();
             ClearMapTransient();
             StopAutoplay("Autoplay paused. You are in control.");
             using (OpenFileDialog dialog = new OpenFileDialog { Filter = "Clio story|*.clio", InitialDirectory = StoryDirectory })
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (dialog.ShowDialog(this) != DialogResult.OK) { ResumeGuidedAutoplay(resumeAutoplay); return; }
                 try
                 {
+                    // A loaded story always begins under manual control.
                     ReadStory(dialog.FileName);
-                    if (GuidedGame) { ResetGuidedPresentation(); return; }
+                    if (GuidedGame) return;
                     // Name the remembered land only after replaying the old rules.
                     if (!game.CulturalPlaceNames && commands.Count < MaximumCommands) Command("enable-place-names");
                     // Preserve every previous outcome before introducing a reserve
@@ -757,29 +697,45 @@ namespace Clio.Desktop
                     if (!game.TerrainTravelEnabled && !game.IsOver && commands.Count < MaximumCommands) Command("enable-terrain");
                     if (!game.BandPersonalitiesEnabled && game.TribesEnabled && !game.IsOver && commands.Count < MaximumCommands) Command("enable-personalities");
                     if (!game.GatheringsEnabled && game.TribesEnabled && game.CulturalPlaceNames && !game.IsOver && commands.Count < MaximumCommands) Command("enable-gatherings");
-                    EnableWoodForStory(); EnableLivestockForStory(); EnableBattlesForStory();
+                    EnableWoodForStory(); EnableLivestockForStory(); EnableBattlesForStory(); EnableMovementPointsForStory();
                     status = "Story restored. " + Timeline.Label(game, game.Turn) + (semiautomatic ? ". Semiautomatic is paused; Continue story when ready." : ". Manual control.");
                 }
-                catch (Exception ex) { status = "Could not load story: " + ex.Message; if (GuidedGame) guidedResult = status; }
+                catch (Exception ex) { status = "Could not load story: " + ex.Message; if (GuidedGame) guidedResult = status; ResumeGuidedAutoplay(resumeAutoplay); }
             }
             Invalidate();
         }
         internal void ReadStory(string path)
         {
-            StopAutoplay(null);
-            if (new FileInfo(path).Length > 2000000) throw new InvalidDataException("Story file is too large for this prototype.");
-            string[] lines = File.ReadAllLines(path, Encoding.UTF8);
-            StoryHeader header = StoryHeader.Read(lines);
-            if (lines.Length - header.CommandStart > MaximumCommands) throw new InvalidDataException("Story exceeds prototype limits.");
+            StoryFile story = StoryFile.Read(path);
+            StoryHeader header = story.Header;
             StoryModeSaveState stagedMode = header.Decisions == null ? new StoryModeSaveState() : ParseStoryModeSave(header.Decisions);
             Game restored = new Game(header.Settings);
             StoryJournal restoredJournal = new StoryJournal(restored);
-            foreach (string command in lines.Skip(header.CommandStart)) { JournalSnapshot before = StoryJournal.Capture(restored); string result = Execute(restored, command); restoredJournal.Record(restored, before, command, result); }
+            GuidedReportArchive restoredReports = new GuidedReportArchive(restored);
+            foreach (string command in story.Commands)
+            {
+                JournalSnapshot before = StoryJournal.Capture(restored);
+                GuidedArchiveObservation reportBefore = GuidedReportArchive.Capture(restored);
+                string result = Execute(restored, command);
+                restoredJournal.Record(restored, before, command, result);
+                restoredReports.Record(restored, reportBefore, command, result);
+            }
             ValidateStoryModeSave(stagedMode, restored.Turn);
+            // A rejected file leaves the current game and autoplay intact.
+            // Successful loads enter manual control only after replay validates.
+            StopGuidedAutoplay(null);
+            StopAutoplay(null);
             game = restored; journal = restoredJournal; starting = header.Settings;
+            guidedKeepLegacyEcology = !restored.ForestDensityEnabled && !restored.FantasyPeoplesEnabled;
+            guidedKeepLegacyFantasyStories = !restored.FantasyRelationsEnabled;
+            guidedKeepLegacyJourneys = !restored.GuidedJourneysEnabled;
+            guidedKeepLegacyCommitments = !restored.FantasyCommitmentsEnabled;
+            guidedKeepLegacyAgriculture = !restored.GuidedAgricultureEnabled;
+            guidedKeepLegacyHarvest = !restored.GuidedHarvestLegacyEnabled;
+            guidedReportArchive = restoredReports;
             ResetStoryMode(); ApplyStoryModeSave(stagedMode);
             Band restoredLeader = game.TribeLeaderBand ?? game.Player;
-            commands.Clear(); commands.AddRange(lines.Skip(header.CommandStart)); selected = restoredLeader.CellId; map.Focus(game.World.Cells[selected]); map.Fog = true; chronicleOffset = 0; languagePage = 0;
+            commands.Clear(); commands.AddRange(story.Commands); selected = restoredLeader.CellId; map.Focus(game.World.Cells[selected]); map.Fog = true; chronicleOffset = 0; languagePage = 0;
             inspectorPage = 0; inspectedBandId = restoredLeader.Id; selectedAnimalId = -1; encounterChoice = false; page = 0; ClearNotices(true);
             culturePage = 0; ResetEconomyPage(); ResetUnitsPage(); ClearMapTransient(); ArmMapCommandBand(restoredLeader.Id);
             ClearReunionRoute(); ResetDiplomacy(); ResetGatheringUi(); ResetOpeningAnnouncement(); ResetEnding(); ReportEndingIfNeeded();
@@ -802,18 +758,26 @@ namespace Clio.Desktop
 
         private void NewStory()
         {
+            bool resumeAutoplay = SuspendGuidedAutoplay();
             ClearMapTransient();
             StopAutoplay("Autoplay paused. You are in control.");
             using (NewStoryForm dialog = CreateNewStoryDialog())
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (dialog.ShowDialog(this) != DialogResult.OK) { ResumeGuidedAutoplay(resumeAutoplay); return; }
                 starting = NewStorySettings(dialog.WorldSeed, dialog.SoundStyle, dialog.FoundingAncestry, dialog.FourBands, dialog.BandName, dialog.Culture, dialog.Pace);
                 starting.GuidedOpening = dialog.GuidedOpening;
                 game = new Game(starting);
+                ResetGuidedAutoplay();
+                guidedKeepLegacyEcology = false;
+                guidedKeepLegacyFantasyStories = false;
+                guidedKeepLegacyJourneys = false;
+                guidedKeepLegacyCommitments = false;
+                guidedKeepLegacyAgriculture = false;
+                guidedKeepLegacyHarvest = false;
                 journal = new StoryJournal(game); ClearNotices(false); inspectorPage = 0; inspectedBandId = 0; selectedAnimalId = -1; encounterChoice = false;
                 ClearReunionRoute(); ResetDiplomacy(); ResetGatheringUi(); ResetOpeningAnnouncement(); ResetEnding(); ResetStoryMode();
                 commands.Clear(); selected = game.Player.CellId; chronicleOffset = 0; languagePage = 0;
-                EnableWoodForStory(); if (!GuidedGame) { EnableLivestockForStory(); EnableBattlesForStory(); }
+                EnableWoodForStory(); if (!GuidedGame) { EnableLivestockForStory(); EnableBattlesForStory(); EnableMovementPointsForStory(); }
                 culturePage = 0; ResetEconomyPage(); ResetUnitsPage(); ClearMapTransient(); ArmMapCommandBand(game.Player.Id);
                 page = 0; map.Focus(game.World.Cells[selected]); map.Zoom = MapRenderer.RegionalZoom; map.Fog = true;
                 ResetAdvisers();

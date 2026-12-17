@@ -12,19 +12,27 @@ namespace Clio.Desktop
     {
         internal PointF[] MountainNeighbors = new PointF[0];
         internal Region RiverClearance;
+        internal bool ForestDensityEnabled;
+        internal double ForestDensity;
     }
 
-    // Original procedural illustration. These assets are visual and never touch simulation RNG/state.
+    // Illustrated atlas with procedural fallback. Visual placement never touches simulation RNG/state.
     internal sealed class TerrainArt : IDisposable
     {
-        private static readonly Color PenInk = Color.FromArgb(91, 76, 55);
-        private static readonly Color WaterInk = Color.FromArgb(90, 113, 116);
+        private static readonly Color PenInk = Color.FromArgb(71, 56, 37);
+        private static readonly Color WaterInk = Color.FromArgb(68, 90, 88);
         private readonly Bitmap[] trees = new Bitmap[24];
         private readonly Bitmap[] peaks = new Bitmap[8];
         private readonly Bitmap[] hills = new Bitmap[8];
         private readonly Bitmap[] textures = new Bitmap[10];
+        private readonly GeneratedTerrainArt generated = new GeneratedTerrainArt();
+        private readonly ImageAttributes generatedAttributes = new ImageAttributes();
         public TerrainArt()
         {
+            if (generated.UsesWhiteMatte)
+                // Include the neutral antialiased matte fringe, leaving the
+                // generated brown pen strokes over the game's existing paper.
+                generatedAttributes.SetColorKey(Color.FromArgb(225, 225, 225), Color.White);
             for (int i = 0; i < trees.Length; i++) trees[i] = MakeTree(i);
             for (int i = 0; i < peaks.Length; i++) peaks[i] = MakeMountain(i);
             for (int i = 0; i < hills.Length; i++) hills[i] = MakeHill(i);
@@ -48,7 +56,7 @@ namespace Clio.Desktop
                 // A quiet paper grain, seamless when the unknown land is tiled.
                 double sx = Math.Cos(x * Math.PI * 2 / 384), sy = Math.Sin(y * Math.PI * 2 / 384);
                 double n = Noise(3 + sx * 1.5, 3 + sy * 1.5, 19) * .60 + Noise(8 + sx * 5, 8 + sy * 5, 53) * .28 + Hash(x, y, 31) * .12;
-                image.SetPixel(x, y, Color.FromArgb((int)(n * 22), 157, 133, 93));
+                image.SetPixel(x, y, Color.FromArgb((int)(n * 26), 131, 102, 65));
             }
             return image;
         }
@@ -56,10 +64,10 @@ namespace Clio.Desktop
         {
             Bitmap image = new Bitmap(192, 192, PixelFormat.Format32bppPArgb); Random rng = new Random(kind * 7159 + 271);
             Terrain terrain = (Terrain)kind;
-            Color lightColor = Color.FromArgb(248, 240, 217);
-            Color darkColor = terrain == Terrain.Forest ? Color.FromArgb(118, 119, 83) : terrain == Terrain.Desert ? Color.FromArgb(177, 135, 76) :
-                terrain == Terrain.Wetland || terrain == Terrain.Coast || terrain == Terrain.Ocean ? Color.FromArgb(120, 143, 141) :
-                terrain == Terrain.Tundra || terrain == Terrain.Ice ? Color.FromArgb(139, 141, 135) : Color.FromArgb(159, 147, 106);
+            Color lightColor = Color.FromArgb(225, 205, 169);
+            Color darkColor = terrain == Terrain.Forest ? Color.FromArgb(94, 100, 67) : terrain == Terrain.Desert ? Color.FromArgb(147, 109, 58) :
+                terrain == Terrain.Wetland || terrain == Terrain.Coast || terrain == Terrain.Ocean ? Color.FromArgb(96, 117, 112) :
+                terrain == Terrain.Tundra || terrain == Terrain.Ice ? Color.FromArgb(115, 114, 96) : Color.FromArgb(131, 114, 77);
             using (Graphics g = Graphics.FromImage(image))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -182,7 +190,11 @@ namespace Clio.Desktop
             float r = p.Radius; if (r < 7 || !p.Cell.IsLand) return;
             Random random = new Random(unchecked(seed * 11 + p.Cell.Id * 499));
             Terrain type = p.Cell.Terrain;
-            if (type == Terrain.Forest)
+            if (type == Terrain.Forest && context != null && context.ForestDensityEnabled)
+            {
+                DrawWoodland(g, p, seed, season, navigating, context);
+            }
+            else if (type == Terrain.Forest)
             {
                 // Keep the established placement samples and clearings, drawing
                 // just a few pen symbols so the paper remains open between them.
@@ -202,7 +214,8 @@ namespace Clio.Desktop
                     if (season == "Autumn" && index >= 8) index += 8;
                     double xx = (at.X - clearing.X) / openX, yy = (at.Y - clearing.Y) / openY;
                     double proximity = stands.Min(s => Math.Pow((at.X - s.X) / r, 2) + Math.Pow((at.Y - s.Y) / r, 2));
-                    if (xx * xx + yy * yy < 1 || proximity > .40 && i % 3 != 0 || i % 6 > 1 || navigating && i % 4 != 0 || InRiverClearing(context, at, h)) continue;
+                    if (xx * xx + yy * yy < 1 || proximity > .40 && i % 3 != 0 ||
+                        (generated.IsAvailable ? i % 7 != 0 : i % 6 > 1) || navigating && i % 4 != 0 || InRiverClearing(context, at, h)) continue;
                     grove.Add(Tuple.Create(at, h, index));
                 }
                 DrawFoothills(g, p, context, seed);
@@ -210,11 +223,11 @@ namespace Clio.Desktop
             }
             else if (type == Terrain.Mountains || type == Terrain.Hills)
             {
-                int count = type == Terrain.Mountains ? 4 : 3;
+                int count = generated.IsAvailable ? 2 : type == Terrain.Mountains ? 4 : 3;
                 List<Tuple<PointF, float, int>> ridges = new List<Tuple<PointF, float, int>>();
                 bool snow = p.Cell.Temperature < .44 || p.Cell.Elevation > .76 || season == "Winter" && p.Cell.Temperature < .64;
                 PointF axis = MountainAxis(p, context, seed);
-                if (type == Terrain.Mountains)
+                if (type == Terrain.Mountains && !generated.IsAvailable)
                 {
                     // A single contour beneath the summits joins the range.
                     // Neighboring ridge strokes are drawn by the renderer.
@@ -236,16 +249,19 @@ namespace Clio.Desktop
                     if ((!navigating || i == 0) && (type != Terrain.Mountains || i < 3)) ridges.Add(Tuple.Create(at, h * .88f, variant));
                 }
                 foreach (var ridge in ridges.OrderBy(t => t.Item1.Y))
-                    if (type == Terrain.Mountains) g.DrawImage(peaks[ridge.Item3], ridge.Item1.X - ridge.Item2 * .67f, ridge.Item1.Y - ridge.Item2 * .81f, ridge.Item2 * 1.34f, ridge.Item2);
+                    if (generated.IsAvailable)
+                        DrawIllustration(g, type == Terrain.Mountains ? generated.Mountain(ridge.Item3) : generated.Hill(ridge.Item3),
+                            ridge.Item1, ridge.Item2, r * (type == Terrain.Mountains ? 1.45f : 1.15f));
+                    else if (type == Terrain.Mountains) g.DrawImage(peaks[ridge.Item3], ridge.Item1.X - ridge.Item2 * .67f, ridge.Item1.Y - ridge.Item2 * .81f, ridge.Item2 * 1.34f, ridge.Item2);
                     else g.DrawImage(hills[ridge.Item3], ridge.Item1.X - ridge.Item2 * .93f, ridge.Item1.Y - ridge.Item2 * .75f, ridge.Item2 * 1.86f, ridge.Item2);
                 if (type == Terrain.Hills && r > 20)
                 {
-                    for (int i = 0; i < (navigating ? 2 : 4); i++) { PointF at = Scatter(p, random, .84f); float h = Math.Min(53, r * .36f); if (!InRiverClearing(context, at, h)) DrawTree(g, at, h, random.Next(8)); }
+                    for (int i = 0; i < (generated.IsAvailable ? 1 : navigating ? 2 : 4); i++) { PointF at = Scatter(p, random, .84f); float h = Math.Min(53, r * .36f); if (!InRiverClearing(context, at, h)) DrawTree(g, at, h, random.Next(8)); }
                 }
             }
             else if ((type == Terrain.Grassland || type == Terrain.Wetland) && r > 20)
             {
-                int count = type == Terrain.Wetland ? 5 : 2;
+                int count = generated.IsAvailable ? (type == Terrain.Wetland ? 2 : 1) : type == Terrain.Wetland ? 5 : 2;
                 DrawFoothills(g, p, context, seed);
                 List<Tuple<PointF, float, int>> grove = new List<Tuple<PointF, float, int>>();
                 for (int i = 0; i < count; i++)
@@ -255,8 +271,51 @@ namespace Clio.Desktop
                     if ((!navigating || i % 2 == 0) && !InRiverClearing(context, at, h)) grove.Add(Tuple.Create(at, h, variant));
                 }
                 foreach (var tree in grove.OrderBy(t => t.Item1.Y)) DrawTree(g, tree.Item1, tree.Item2, tree.Item3);
+                if (generated.IsAvailable && type == Terrain.Wetland)
+                {
+                    PointF at = Scatter(p, random, .66f);
+                    float height = Math.Min(36, r * .26f);
+                    if (!InRiverClearing(context, at, height)) DrawIllustration(g, generated.Reed(p.Cell.Id), at, height, r * .40f);
+                }
             }
         }
+        private void DrawWoodland(Graphics g, ProjectedCell p, int seed, string season, bool navigating, TerrainReliefContext context)
+        {
+            float r = p.Radius;
+            double abundance = Math.Max(0, Math.Min(1, (context.ForestDensity - .15) / .80));
+            int count = r > 25 ? 4 + (int)Math.Round(31 * abundance) : r > 14 ? 3 + (int)Math.Round(19 * abundance) : 1 + (int)Math.Round(10 * abundance);
+            if (navigating) count = Math.Max(1, (int)Math.Ceiling(count * .72));
+            Random random = new Random(unchecked(seed * 11 + p.Cell.Id * 499));
+            List<Tuple<PointF, float, int>> grove = new List<Tuple<PointF, float, int>>();
+            // Tree-sized marks retain the atlas's open line work even in a
+            // dense stand. A stable set of sample positions survives redraws.
+            PointF clearing = Scatter(p, random, .46f);
+            float clearingRadius = r * (.25f - (float)abundance * .13f);
+            float separation = r * (.20f - (float)abundance * .04f);
+            double evergreenShare = p.Cell.Temperature < .38 ? .87 : p.Cell.Temperature < .64 ? .42 : .16;
+            for (int attempt = 0; attempt < count * 20 && grove.Count < count; attempt++)
+            {
+                PointF at = Scatter(p, random, .93f);
+                float h = Math.Min(63, r * (.25f + (float)random.NextDouble() * .16f));
+                if (attempt % 11 == 0) h *= 1.15f;
+                bool evergreen = random.NextDouble() < evergreenShare;
+                int variant = random.Next(8) + (evergreen ? 0 : season == "Autumn" ? 16 : 8);
+                float dx = at.X - clearing.X, dy = at.Y - clearing.Y;
+                if (dx * dx + dy * dy < clearingRadius * clearingRadius || InRiverClearing(context, at, h)) continue;
+                // Keep a small central space for counters, including the crown
+                // of trees rooted immediately below the cell's center.
+                RectangleF crown = new RectangleF(at.X - h * .31f, at.Y - h * .92f, h * .62f, h);
+                if (context.RiverClearance != null && context.RiverClearance.IsVisible(crown)) continue;
+                float unitRadius = Math.Min(13, r * .19f);
+                if (crown.IntersectsWith(new RectangleF(p.Center.X - unitRadius, p.Center.Y - unitRadius,
+                    unitRadius * 2, unitRadius * 2))) continue;
+                if (grove.Any(t => Math.Abs(t.Item1.X - at.X) < separation && Math.Abs(t.Item1.Y - at.Y) < separation * .75f)) continue;
+                grove.Add(Tuple.Create(at, h, variant));
+            }
+            DrawFoothills(g, p, context, seed);
+            foreach (var tree in grove.OrderBy(t => t.Item1.Y)) DrawTree(g, tree.Item1, tree.Item2, tree.Item3);
+        }
+
         private static bool InRiverClearing(TerrainReliefContext context, PointF at, float height)
         {
             return context != null && context.RiverClearance != null &&
@@ -277,11 +336,15 @@ namespace Clio.Desktop
         {
             if (context == null || p.Radius < 19) return;
             int index = 0;
-            foreach (PointF neighbor in context.MountainNeighbors.Take(3))
+            foreach (PointF neighbor in context.MountainNeighbors.Take(generated.IsAvailable ? 1 : 3))
             {
                 PointF at = new PointF(p.Center.X + (neighbor.X - p.Center.X) * .27f, p.Center.Y + (neighbor.Y - p.Center.Y) * .27f);
                 float height = p.Radius * (.43f + (float)Hash(p.Cell.Id, index, seed) * .14f);
-                if (!InRiverClearing(context, at, height)) g.DrawImage(hills[(p.Cell.Id + index * 3) % hills.Length], at.X - height, at.Y - height * .57f, height * 2, height);
+                if (!InRiverClearing(context, at, height))
+                {
+                    if (generated.IsAvailable) DrawIllustration(g, generated.Hill(p.Cell.Id + index), at, height, p.Radius * .95f);
+                    else g.DrawImage(hills[(p.Cell.Id + index * 3) % hills.Length], at.X - height, at.Y - height * .57f, height * 2, height);
+                }
                 index++;
             }
         }
@@ -312,7 +375,20 @@ namespace Clio.Desktop
                 }
         }
         private void DrawTree(Graphics g, PointF at, float height, int variant)
-        { g.DrawImage(trees[variant], at.X - height * .38f, at.Y - height * .90f, height * .76f, height); }
+        {
+            if (generated.IsAvailable) DrawIllustration(g, generated.Tree(variant), at, height, height * 1.16f);
+            else g.DrawImage(trees[variant], at.X - height * .38f, at.Y - height * .90f, height * .76f, height);
+        }
+        private void DrawIllustration(Graphics g, Bitmap sprite, PointF at, float height, float maxWidth)
+        {
+            float width = height * sprite.Width / sprite.Height;
+            if (width > maxWidth) { height *= maxWidth / width; width = maxWidth; }
+            // Native color-key compositing keeps the generated source intact.
+            // Crop bounds and sprite cache are resolved once, never per frame.
+            PointF[] destination = { new PointF(at.X - width * .5f, at.Y - height * .95f),
+                new PointF(at.X + width * .5f, at.Y - height * .95f), new PointF(at.X - width * .5f, at.Y + height * .05f) };
+            g.DrawImage(sprite, destination, new RectangleF(0, 0, sprite.Width, sprite.Height), GraphicsUnit.Pixel, generatedAttributes);
+        }
         private static PointF Scatter(ProjectedCell p, Random random, float extent)
         {
             int edge = random.Next(p.Polygon.Length); PointF a = p.Polygon[edge], b = p.Polygon[(edge + 1) % p.Polygon.Length];
@@ -480,6 +556,6 @@ namespace Clio.Desktop
             }
             return image;
         }
-        public void Dispose() { foreach (Bitmap b in trees) b.Dispose(); foreach (Bitmap b in peaks) b.Dispose(); foreach (Bitmap b in hills) b.Dispose(); foreach (Bitmap b in textures) b.Dispose(); }
+        public void Dispose() { foreach (Bitmap b in trees) b.Dispose(); foreach (Bitmap b in peaks) b.Dispose(); foreach (Bitmap b in hills) b.Dispose(); foreach (Bitmap b in textures) b.Dispose(); generated.Dispose(); generatedAttributes.Dispose(); }
     }
 }

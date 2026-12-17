@@ -23,7 +23,17 @@ namespace Clio.Desktop
             internal string Text, ClipKey;
         }
 
+        private sealed class Cancellation
+        {
+            internal Process Process;
+            internal SoundPlayer Player;
+            internal SpeechSynthesizer Speech;
+        }
+
         private readonly object gate = new object();
+        // Only background threads take this lock. Driver/startup operations
+        // must never hold the short state lock read by the map/UI thread.
+        private readonly object playbackGate = new object();
         private readonly AutoResetEvent wake = new AutoResetEvent(false);
         private readonly string preferencesPath;
         private readonly Thread worker;
@@ -55,7 +65,7 @@ namespace Clio.Desktop
                 catch (IOException) { problem = "The saved voice preference could not be read."; }
                 catch (UnauthorizedAccessException) { problem = "The saved voice preference could not be read."; }
             }
-            worker = new Thread(Work) { IsBackground = true, Name = "Clio First Adviser narration" };
+            worker = new Thread(Work) { IsBackground = true, Name = "Clio First Adviser narration", Priority = ThreadPriority.BelowNormal };
             worker.Start();
         }
 
@@ -64,13 +74,14 @@ namespace Clio.Desktop
 
         internal void SetMuted(bool value)
         {
+            Cancellation cancellation = null;
             lock (gate)
             {
                 if (disposed) return;
                 muted = value;
-                if (value) { generation++; pending = null; }
+                if (value) { generation++; pending = null; cancellation = CaptureCancellation(); }
             }
-            if (value) CancelActive();
+            QueueCancellation(cancellation);
             if (!String.IsNullOrEmpty(preferencesPath))
             {
                 try
@@ -88,22 +99,25 @@ namespace Clio.Desktop
         internal void Speak(string text, string clipKey = null)
         {
             if (String.IsNullOrWhiteSpace(text)) { Stop(); return; }
+            Cancellation cancellation;
             lock (gate)
             {
                 if (disposed || muted) return;
                 generation++; problem = "";
-                // Cancel the old owner before the worker can pick up this report.
-                // Otherwise a late cancellation could stop the replacement voice.
-                CancelActive();
+                // Capture the exact old owners atomically with superseding the
+                // request. A delayed cancellation cannot target the new voice.
+                cancellation = CaptureCancellation();
                 pending = new Request { Generation = generation, Text = text.Length > 8000 ? text.Substring(0, 8000) : text, ClipKey = clipKey };
             }
+            QueueCancellation(cancellation);
             Wake();
         }
 
         internal void Stop()
         {
-            lock (gate) { if (disposed) return; generation++; pending = null; }
-            CancelActive(); Wake();
+            Cancellation cancellation;
+            lock (gate) { if (disposed) return; generation++; pending = null; cancellation = CaptureCancellation(); }
+            QueueCancellation(cancellation); Wake();
         }
 
         private void Wake()
@@ -118,14 +132,31 @@ namespace Clio.Desktop
         private void SetProblem(Request request, string text)
         { lock (gate) { if (!disposed && generation == request.Generation) problem = text; } }
 
-        private void CancelActive()
+        // Call under gate; copying references performs no OS work.
+        private Cancellation CaptureCancellation()
+        { return new Cancellation { Process = activeProcess, Player = activePlayer, Speech = activeSpeech }; }
+
+        private void QueueCancellation(Cancellation owners)
         {
-            Process process; SoundPlayer player; SpeechSynthesizer speech;
-            lock (gate) { process = activeProcess; player = activePlayer; speech = activeSpeech; }
-            // Never wait for synthesis or audio completion on the UI thread.
-            try { if (player != null) player.Stop(); } catch (Exception) { }
-            try { if (speech != null) speech.SpeakAsyncCancelAll(); } catch (Exception) { }
-            try { if (process != null && !process.HasExited) process.Kill(); } catch (Exception) { }
+            if (owners == null || owners.Process == null && owners.Player == null && owners.Speech == null) return;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                // SoundPlayer.Stop can affect process-wide playback. Serialize
+                // it against starting a replacement and check ownership again.
+                lock (playbackGate)
+                {
+                    bool stopPlayer, stopSpeech, stopProcess;
+                    lock (gate)
+                    {
+                        stopPlayer = owners.Player != null && activePlayer == owners.Player;
+                        stopSpeech = owners.Speech != null && activeSpeech == owners.Speech;
+                        stopProcess = owners.Process != null && activeProcess == owners.Process;
+                    }
+                    try { if (stopPlayer) owners.Player.Stop(); } catch (Exception) { }
+                    try { if (stopSpeech) owners.Speech.SpeakAsyncCancelAll(); } catch (Exception) { }
+                    try { if (stopProcess && !owners.Process.HasExited) owners.Process.Kill(); } catch (Exception) { }
+                }
+            });
         }
 
         private void Work()
@@ -201,14 +232,18 @@ namespace Clio.Desktop
                         " --length_scale 1.14 --noise_scale 0.55 --noise_w 0.7 --sentence_silence 0.32 --quiet"
                 };
                 process = new Process { StartInfo = start };
+                start.EnvironmentVariables["OMP_NUM_THREADS"] = "1";
+                start.EnvironmentVariables["OPENBLAS_NUM_THREADS"] = "1";
                 // Drain both pipes; no console or unbounded error buffer is left behind.
                 process.OutputDataReceived += delegate { };
                 process.ErrorDataReceived += delegate { };
-                lock (gate)
-                {
-                    if (!Current(request)) return true;
-                    activeProcess = process; process.Start();
-                }
+                if (!Current(request)) return true;
+                process.Start();
+                try { process.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (Exception) { }
+                lock (gate) { if (Current(request)) activeProcess = process; }
+                // A mute/replacement during process startup is caught here;
+                // the stale child is cleaned up by this worker's finally block.
+                if (!Current(request)) return true;
                 process.BeginOutputReadLine(); process.BeginErrorReadLine();
                 using (StreamWriter input = new StreamWriter(process.StandardInput.BaseStream, new UTF8Encoding(false)))
                 { input.WriteLine(request.Text.Replace("\r", " ").Replace("\n", " ")); }
@@ -256,20 +291,22 @@ namespace Clio.Desktop
                 {
                     lock (gate) { if (!Current(request)) return; activePlayer = player; }
                     player.Load();
-                    lock (gate)
+                    lock (playbackGate)
                     {
                         if (!Current(request)) return;
-                        // Play returns immediately. Starting under this lock means
-                        // a concurrent mute can always cancel an already-started clip.
                         player.Play();
+                        if (!Current(request)) { player.Stop(); return; }
                     }
                     Stopwatch elapsed = Stopwatch.StartNew();
                     while (Current(request) && elapsed.Elapsed.TotalSeconds < seconds + .25) Thread.Sleep(60);
                 }
                 finally
                 {
-                    try { player.Stop(); } catch (Exception) { }
-                    lock (gate) { if (activePlayer == player) activePlayer = null; }
+                    lock (playbackGate)
+                    {
+                        try { player.Stop(); } catch (Exception) { }
+                        lock (gate) { if (activePlayer == player) activePlayer = null; }
+                    }
                 }
             }
         }
@@ -319,10 +356,12 @@ namespace Clio.Desktop
                     string language = speech.Voice.Culture.Name;
                     string ssml = "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"" + language +
                         "\"><prosody pitch=\"-12%\" rate=\"-5%\">" + SecurityElement.Escape(request.Text) + "</prosody></speak>";
-                    lock (gate)
+                    lock (playbackGate)
                     {
                         if (!Current(request)) return;
-                        activeSpeech = speech; speech.SpeakSsmlAsync(ssml);
+                        lock (gate) { if (!Current(request)) return; activeSpeech = speech; }
+                        speech.SpeakSsmlAsync(ssml);
+                        if (!Current(request)) { speech.SpeakAsyncCancelAll(); return; }
                     }
                     while (!finished.WaitOne(80) && Current(request)) { }
                     if (audioError != null && Current(request))
@@ -332,20 +371,24 @@ namespace Clio.Desktop
                 { SetProblem(request, "No working adviser voice is available. The written report remains available."); }
                 finally
                 {
-                    try { speech.SpeakAsyncCancelAll(); } catch (Exception) { }
-                    lock (gate) { if (activeSpeech == speech) activeSpeech = null; }
+                    lock (playbackGate)
+                    {
+                        try { speech.SpeakAsyncCancelAll(); } catch (Exception) { }
+                        lock (gate) { if (activeSpeech == speech) activeSpeech = null; }
+                    }
                 }
             }
         }
 
         public void Dispose()
         {
+            Cancellation cancellation;
             lock (gate)
             {
                 if (disposed) return;
-                disposed = true; generation++; pending = null;
+                disposed = true; generation++; pending = null; cancellation = CaptureCancellation();
             }
-            CancelActive(); Wake();
+            QueueCancellation(cancellation); Wake();
             // The background worker releases its current exact temp file, audio
             // objects and event. Closing the game never waits for model inference.
         }

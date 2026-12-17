@@ -100,6 +100,10 @@ namespace Clio.Desktop
 
         protected override void WndProc(ref Message message)
         {
+            // Release numbered-choice latches even when a handled shortcut
+            // suppresses the higher-level key events.
+            if (message.Msg == 0x0101 || message.Msg == 0x0105)
+                guidedChoiceKeysHeld.Remove((Keys)message.WParam.ToInt32() & Keys.KeyCode);
             base.WndProc(ref message);
             // A resolution/monitor change while playing keeps the borderless
             // window on a complete current screen, using Framework 4 coordinates.

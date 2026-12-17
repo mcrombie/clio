@@ -10,12 +10,23 @@ namespace Clio.Desktop
     internal sealed partial class MapRenderer
     {
         private readonly List<Tuple<RectangleF, int>> guidedArrivalTargets = new List<Tuple<RectangleF, int>>();
+        private readonly List<Tuple<RectangleF, string>> guidedJourneyTargets = new List<Tuple<RectangleF, string>>();
+        internal IEnumerable<Tuple<RectangleF, string>> GuidedJourneyTargets { get { return guidedJourneyTargets; } }
         private Game guidedPathGame;
         private int guidedPathFrom = -1, guidedPathTo = -1, guidedPathKnownCount = -1;
+        private bool guidedPathTwoRegions;
+        private string guidedPathJourneyId = "";
         private readonly List<int> guidedKnownPath = new List<int>();
 
         public void ClearGuidedTravelPreview()
-        { guidedArrivalTargets.Clear(); guidedPathGame = null; guidedKnownPath.Clear(); }
+        { guidedArrivalTargets.Clear(); guidedJourneyTargets.Clear(); guidedPathGame = null; guidedKnownPath.Clear(); }
+
+        public string PickGuidedJourney(PointF point)
+        {
+            for (int i = guidedJourneyTargets.Count - 1; i >= 0; i--)
+                if (guidedJourneyTargets[i].Item1.Contains(point)) return guidedJourneyTargets[i].Item2;
+            return "";
+        }
 
         public int PickGuidedArrival(PointF point)
         {
@@ -28,9 +39,20 @@ namespace Clio.Desktop
         // never samples resources, units, terrain colors or unexplored boundaries.
         public void FitGuidedTravel(Game game, GuidedRegionDestination[] destinations, RectangleF freeArea)
         {
+            FitGuidedArrivalCells(game, destinations.Select(d => d.CellId).ToArray(), freeArea);
+        }
+
+        public void FitGuidedJourneys(Game game, JourneyDestination[] destinations, RectangleF freeArea)
+        {
+            FitGuidedArrivalCells(game, destinations.Where(d => d.CellId >= 0 && d.CellId < game.World.Cells.Length)
+                .Select(d => d.CellId).ToArray(), freeArea);
+        }
+
+        private void FitGuidedArrivalCells(Game game, int[] destinations, RectangleF freeArea)
+        {
             if (destinations.Length == 0) return;
             Vec3[] locations = new[] { game.World.Cells[game.Player.CellId].Center }
-                .Concat(destinations.Select(d => game.World.Cells[d.CellId].Center)).ToArray();
+                .Concat(destinations.Select(id => game.World.Cells[id].Center)).ToArray();
             Vec3 sum = new Vec3(); foreach (Vec3 location in locations) sum += location;
             Vec3 center = sum.Normalized();
             Longitude = Math.Atan2(center.X, center.Z); Latitude = Math.Asin(center.Y);
@@ -62,6 +84,7 @@ namespace Clio.Desktop
         public void DrawGuidedTravelPreview(Graphics g, Game game, GuidedRegionDestination[] destinations, int previewCell)
         {
             guidedArrivalTargets.Clear();
+            guidedJourneyTargets.Clear();
             if (destinations.Length == 0) return;
             GraphicsState state = g.Save(); g.SetClip(Bounds);
             GuidedRegionDestination selectedRoute = destinations.FirstOrDefault(d => d.CellId == previewCell);
@@ -79,7 +102,8 @@ namespace Clio.Desktop
                 if (!RectangleF.Inflate(Bounds, -26, -28).Contains(point)) continue;
                 bool highlighted = destination.CellId == previewCell;
                 float r = highlighted ? 20 : 16;
-                Color ink = highlighted ? MapPaper.Russet : MapPaper.MutedInk;
+                string travelReason; bool canTravel = game.GuidedTravelAvailable(out travelReason);
+                Color ink = !canTravel ? MapPaper.DisabledInk : highlighted ? MapPaper.Russet : MapPaper.MutedInk;
                 PointF badge = new PointF(point.X, point.Y - r - 13);
                 using (Brush paper = new SolidBrush(highlighted ? MapPaper.Paper : MapPaper.Ground))
                 using (Pen outline = new Pen(ink, highlighted ? 1.8f : 1.05f))
@@ -98,7 +122,59 @@ namespace Clio.Desktop
                 {
                     RectangleF label = new RectangleF(point.X - 92, badge.Y - r - 36, 184, 26);
                     MapPaper.Surface(g, label, false);
-                    Typography.Line(g, "Arrive here", label, 16, ink, TypeRole.Annotation, false, StringAlignment.Center);
+                    Typography.Line(g, canTravel ? "Arrive here" : game.Influence < 1 ? "Need 1 influence" : "Wait for morning", label, 16, ink, TypeRole.Annotation, false, StringAlignment.Center);
+                }
+            }
+            g.Restore(state);
+        }
+
+        public void DrawGuidedJourneysPreview(Graphics g, Game game, JourneyDestination[] destinations, string previewId)
+        {
+            guidedJourneyTargets.Clear(); guidedArrivalTargets.Clear();
+            if (destinations.Length == 0) return;
+            GraphicsState state = g.Save(); g.SetClip(Bounds);
+            JourneyDestination active = destinations.FirstOrDefault(d => d.Id == previewId);
+            if (active != null && active.CellId >= 0 && active.CellId < game.World.Cells.Length)
+            {
+                DrawGuidedDestinationBoundary(g, game, active.RegionId);
+                DrawGuidedTravelPath(g, game, active.CellId, true, active.Id);
+            }
+            for (int i = 0; i < destinations.Length; i++)
+            {
+                JourneyDestination destination = destinations[i];
+                if (destination.CellId < 0 || destination.CellId >= game.World.Cells.Length) continue;
+                Vec3 location = game.World.Cells[destination.CellId].Center;
+                if (Vec3.Dot(location, forward) <= .03) continue;
+                PointF point = Project(location);
+                if (!RectangleF.Inflate(Bounds, -26, -28).Contains(point)) continue;
+                bool selected = destination.Id == previewId;
+                bool rumor = destination.Id.StartsWith("rumor-", StringComparison.Ordinal);
+                float r = selected ? 20 : 16;
+                Color ink = !destination.CanTravel ? MapPaper.DisabledInk : selected ? MapPaper.Russet : MapPaper.MutedInk;
+                // Distinct routes can share a border entrance. Offset only the
+                // badge; every stem still points at the true offered arrival.
+                int shared = destinations.Take(i).Count(d => d.CellId == destination.CellId);
+                PointF badge = new PointF(point.X + shared * 43, point.Y - r - 13);
+                using (Brush paper = new SolidBrush(selected ? MapPaper.Paper : MapPaper.Ground))
+                using (Pen outline = new Pen(ink, selected ? 1.8f : 1.05f))
+                {
+                    if (rumor) outline.DashPattern = new[] { 3f, 3f };
+                    PointF[] stem = { new PointF(badge.X - 7, badge.Y + r - 3), point, new PointF(badge.X + 7, badge.Y + r - 3) };
+                    g.FillPolygon(paper, stem); g.DrawLines(outline, stem);
+                    g.FillEllipse(paper, badge.X - r, badge.Y - r, r * 2, r * 2);
+                    g.DrawEllipse(outline, badge.X - r, badge.Y - r, r * 2, r * 2);
+                    g.DrawEllipse(outline, point.X - 4, point.Y - 3, 8, 6);
+                }
+                Typography.Line(g, (i + 1).ToString(), new RectangleF(badge.X - r, badge.Y - r, r * 2, r * 2),
+                    selected ? 22 : 18, ink, TypeRole.Number, false, StringAlignment.Center);
+                RectangleF hit = new RectangleF(badge.X - r - 6, badge.Y - r - 6, r * 2 + 12, r * 2 + 12);
+                guidedJourneyTargets.Add(Tuple.Create(hit, destination.Id));
+                if (selected)
+                {
+                    RectangleF label = new RectangleF(badge.X - 104, badge.Y - r - 35, 208, 25);
+                    MapPaper.Surface(g, label, false);
+                    Typography.Line(g, !destination.CanTravel ? "Route unavailable" : rumor ? "Next approach" :
+                        destination.Id.StartsWith("visit:", StringComparison.Ordinal) ? "Arrive nearby" : "Next leg", label, 16, ink, TypeRole.Annotation, false, StringAlignment.Center);
                 }
             }
             g.Restore(state);
@@ -134,12 +210,14 @@ namespace Clio.Desktop
             }
         }
 
-        private void CacheGuidedKnownPath(Game game, int destination)
+        private void CacheGuidedKnownPath(Game game, int destination, bool twoRegions)
         {
-            if (guidedPathGame == game && guidedPathFrom == game.Player.CellId && guidedPathTo == destination && guidedPathKnownCount == game.Explored.Count) return;
+            if (guidedPathGame == game && guidedPathFrom == game.Player.CellId && guidedPathTo == destination && guidedPathKnownCount == game.Explored.Count && guidedPathTwoRegions == twoRegions && guidedPathJourneyId.Length == 0) return;
             guidedPathGame = game; guidedPathFrom = game.Player.CellId; guidedPathTo = destination; guidedPathKnownCount = game.Explored.Count;
+            guidedPathTwoRegions = twoRegions; guidedPathJourneyId = "";
             guidedKnownPath.Clear();
             int region = game.World.Cells[guidedPathFrom].RegionId;
+            int destinationRegion = game.World.Cells[destination].RegionId;
             Dictionary<int, int> parent = new Dictionary<int, int>(); Queue<int> pending = new Queue<int>();
             parent[guidedPathFrom] = -1; pending.Enqueue(guidedPathFrom);
             int closest = guidedPathFrom;
@@ -153,7 +231,7 @@ namespace Clio.Desktop
                     // No hidden terrain is queried to plan the reliable part.
                     if (!game.Explored.Contains(neighbor) || parent.ContainsKey(neighbor)) continue;
                     Cell next = game.World.Cells[neighbor];
-                    if (!next.IsLand || next.Terrain == Terrain.Ice || next.RegionId != region && neighbor != destination) continue;
+                    if (!next.IsLand || next.Terrain == Terrain.Ice || next.RegionId != region && neighbor != destination && (!twoRegions || next.RegionId != destinationRegion)) continue;
                     parent[neighbor] = cell; pending.Enqueue(neighbor);
                     double near = Vec3.Dot(next.Center, game.World.Cells[destination].Center);
                     if (near > best) { closest = neighbor; best = near; }
@@ -164,8 +242,21 @@ namespace Clio.Desktop
         }
 
         private void DrawGuidedTravelPath(Graphics g, Game game, int destination)
+        { DrawGuidedTravelPath(g, game, destination, false); }
+
+        private void DrawGuidedTravelPath(Graphics g, Game game, int destination, bool twoRegions)
+        { DrawGuidedTravelPath(g, game, destination, twoRegions, ""); }
+
+        private void DrawGuidedTravelPath(Graphics g, Game game, int destination, bool twoRegions, string journeyId)
         {
-            CacheGuidedKnownPath(game, destination);
+            if (journeyId.Length == 0) CacheGuidedKnownPath(game, destination, twoRegions);
+            else if (guidedPathGame != game || guidedPathFrom != game.Player.CellId || guidedPathTo != destination ||
+                guidedPathKnownCount != game.Explored.Count || guidedPathJourneyId != journeyId)
+            {
+                guidedPathGame = game; guidedPathFrom = game.Player.CellId; guidedPathTo = destination;
+                guidedPathKnownCount = game.Explored.Count; guidedPathTwoRegions = true; guidedPathJourneyId = journeyId;
+                guidedKnownPath.Clear(); guidedKnownPath.AddRange(game.GuidedJourneyKnownRoute(journeyId));
+            }
             using (Pen casing = new Pen(Color.FromArgb(205, MapPaper.Paper), 5.2f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
             using (Pen known = new Pen(Color.FromArgb(230, MapPaper.Russet), 2) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
             using (Pen rumor = new Pen(Color.FromArgb(220, MapPaper.Russet), 2) { DashPattern = new[] { 3f, 4f }, StartCap = LineCap.Round, EndCap = LineCap.Round })
@@ -179,6 +270,41 @@ namespace Clio.Desktop
                 g.DrawEllipse(casing, start.X - 13, start.Y - 8, 26, 16);
                 g.DrawEllipse(known, start.X - 13, start.Y - 8, 26, 16);
             }
+        }
+
+        // The walk in progress: solid ink over remembered hexes, dashes toward
+        // the destination beyond them, and a small flag at the arrival hex.
+        public void DrawGuidedTravelPlan(Graphics g, Game game)
+        {
+            GuidedTravelPlan plan = game.GuidedTravelPlan;
+            if (plan == null || plan.DestinationCellId < 0 || plan.DestinationCellId >= game.World.Cells.Length) return;
+            GraphicsState state = g.Save(); g.SetClip(Bounds);
+            using (Pen casing = new Pen(Color.FromArgb(205, MapPaper.Paper), 5.2f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (Pen known = new Pen(Color.FromArgb(230, MapPaper.Russet), 2) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (Pen rumor = new Pen(Color.FromArgb(220, MapPaper.Russet), 2) { DashPattern = new[] { 3f, 4f }, StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                int previous = game.Player.CellId;
+                foreach (int cell in game.GuidedTravelPlanKnownRoute())
+                { DrawGuidedTravelArc(g, game.World.Cells[previous].Center, game.World.Cells[cell].Center, casing, known); previous = cell; }
+                if (previous != plan.DestinationCellId)
+                    DrawGuidedTravelArc(g, game.World.Cells[previous].Center, game.World.Cells[plan.DestinationCellId].Center, casing, rumor);
+                Vec3 position = game.World.Cells[plan.DestinationCellId].Center;
+                if (Vec3.Dot(position, forward) > .03)
+                {
+                    PointF point = Project(position);
+                    if (RectangleF.Inflate(Bounds, -20, -20).Contains(point))
+                    {
+                        using (Brush paper = new SolidBrush(MapPaper.Paper))
+                        {
+                            g.FillEllipse(paper, point.X - 5, point.Y - 4, 10, 8);
+                            g.DrawEllipse(known, point.X - 5, point.Y - 4, 10, 8);
+                            PointF[] flag = { new PointF(point.X, point.Y - 4), new PointF(point.X, point.Y - 24), new PointF(point.X + 13, point.Y - 19), new PointF(point.X, point.Y - 14) };
+                            g.FillPolygon(paper, flag); g.DrawLines(known, flag);
+                        }
+                    }
+                }
+            }
+            g.Restore(state);
         }
 
         private void DrawGuidedTravelArc(Graphics g, Vec3 from, Vec3 to, Pen casing, Pen ink)

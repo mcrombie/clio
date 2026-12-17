@@ -22,10 +22,16 @@ namespace Clio.Desktop
         {
             int bands = game.Bands.Count(b => b.Population > 0 && b.CellId == cell.Cell.Id);
             int animals = game.Beasts.Count(b => b.Count > 0 && b.CellId == cell.Cell.Id);
+            bool twoPolities = GuidedPresentation && game.GuidedCloseContactEnabled &&
+                game.Bands.Where(b => b.Population > 0 && b.CellId == cell.Cell.Id).Select(b => game.TribeOf(b.Id)).Distinct().Count() > 1;
+            // Both principal peoples already have individual counters.
+            if (twoPolities && bands == 2 && animals == 0) return;
             string label = (bands + animals).ToString() + " groups";
             float width = cell.Radius >= 70 ? 84 : 39, height = cell.Radius >= 70 ? 23 : 20;
             if (cell.Radius < 70) label = "+" + (bands + animals - 1);
             RectangleF badge = new RectangleF(cell.Center.X + Math.Min(36, cell.Radius * .37f), cell.Center.Y - 22, width, height);
+            if (twoPolities) badge = new RectangleF(cell.Center.X - width / 2, cell.Center.Y + 61, width, height);
+            if (!AdjustFantasyStackBadge(cell, bands + animals, ref badge, ref label)) return;
             using (GraphicsPath paper = new GraphicsPath())
             {
                 paper.AddPolygon(new[] {

@@ -219,6 +219,7 @@ namespace Clio.Simulation
             if (friendly && animal != null && !LivestockEconomy.CanDomesticate(game, animal)) return "Deer remain wild. They can be hunted, but cannot be befriended or domesticated.";
             if (!game.World.Cells[cell].IsLand) return "Land encounters cannot reach a group on water.";
             if (cell != acting.CellId && !game.World.Cells[acting.CellId].Neighbors.Contains(cell)) return "Approach a group in this place or adjacent known land.";
+            if (cell != acting.CellId && !game.CanBandMoveAgain(actorId)) return "This band has already travelled this turn. Approach that group next turn, or choose one on this hex.";
             if (game.TerrainTravelEnabled && TravelRules.EncounterCost(game, acting, cell) > game.ActionsFor(actorId))
                 return "The mountain route or river crossing and encounter need two actions.";
             if (band != null && game.IsPlayerTribe(band.Id) || animal != null && animal.Domestic && game.IsPlayerTribe(animal.OwnerId))
@@ -370,6 +371,7 @@ namespace Clio.Simulation
         private void RelocateBand(Band band, int destination, bool cost, EncounterKind kind, bool peaceful = true)
         {
             if (band.CellId == destination) return;
+            if (kind == EncounterKind.Move) RecordBandMove(band.Id);
             UnitFrame before = Frame(UnitKind.Band, band.Id); double food = Player.Food;
             double spent = cost ? Math.Min(band.Food, band.Population * (IsPlayerTribe(band.Id) && Known("routes") ? 0.08 : 0.15)) : 0;
             band.Food -= spent; band.CellId = destination;

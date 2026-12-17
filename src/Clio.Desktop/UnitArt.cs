@@ -10,12 +10,12 @@ namespace Clio.Desktop
     // pointed red corners = hostile. Shape remains useful without color.
     internal static class UnitArt
     {
-        internal static readonly Color MapPaper = Color.FromArgb(243, 233, 209);
-        internal static readonly Color MapInk = Color.FromArgb(65, 48, 35);
-        internal static readonly Color MapAccent = Color.FromArgb(139, 89, 44);
-        internal static readonly Color MapDanger = Color.FromArgb(158, 67, 50);
-        internal static readonly Color MapRoute = Color.FromArgb(67, 96, 112);
-        internal static readonly Color MapHealthy = Color.FromArgb(79, 102, 66);
+        internal static readonly Color MapPaper = global::Clio.Desktop.MapPaper.Paper;
+        internal static readonly Color MapInk = global::Clio.Desktop.MapPaper.Ink;
+        internal static readonly Color MapAccent = global::Clio.Desktop.MapPaper.Russet;
+        internal static readonly Color MapDanger = global::Clio.Desktop.MapPaper.Warning;
+        internal static readonly Color MapRoute = global::Clio.Desktop.MapPaper.Blue;
+        internal static readonly Color MapHealthy = global::Clio.Desktop.MapPaper.Green;
         internal static Color MapIdentity(int identity) { return Art.PaperMode ? IdentityArt.ColorFor(identity) : Art.Mix(IdentityArt.ColorFor(identity), MapInk, .43); }
         // Original miniature figures share the same standard and identity as the
         // atlas emblem. Coordinates fit the existing regional band pick box.
@@ -23,6 +23,9 @@ namespace Clio.Desktop
         { DrawBandParty(g, band, anchor, scale, selected, commanded, moving, band.Id); }
 
         internal static void DrawBandParty(Graphics g, Band band, PointF anchor, float scale, bool selected, bool commanded, bool moving, int identityId)
+        { DrawBandParty(g, band, anchor, scale, selected, commanded, moving, identityId, FantasyPeople.Human); }
+
+        internal static void DrawBandParty(Graphics g, Band band, PointF anchor, float scale, bool selected, bool commanded, bool moving, int identityId, FantasyPeople people)
         {
             if (scale <= 0 || band.Population <= 0) return;
             GraphicsState state = g.Save();
@@ -51,11 +54,11 @@ namespace Clio.Desktop
                 // A scout behind the standard and two companions in front give
                 // the party depth without making the symbol a population count.
                 if (band.Population >= 3)
-                    DrawTraveler(g, -15, -3, .83f, band.Ancestry, identity, 0, moving);
-                DrawPartyStandard(g, identityId, identity, commanded);
-                DrawTraveler(g, -5, 1, 1.02f, band.Ancestry, identity, 1, moving);
+                    DrawTraveler(g, -15, -3, .83f, band.Ancestry, identity, 0, moving, people);
+                DrawPartyStandard(g, identityId, identity, commanded, people);
+                DrawTraveler(g, -5, 1, 1.02f, band.Ancestry, identity, 1, moving, people);
                 if (band.Population >= 2)
-                    DrawTraveler(g, 23, 0, .88f, band.Ancestry, identity, 2, moving);
+                    DrawTraveler(g, 23, 0, .88f, band.Ancestry, identity, 2, moving, people);
                 if (commanded)
                 {
                     using (Brush fill = new SolidBrush(MapPaper)) g.FillPolygon(fill, PartyPoints(-17, -47, -12.7f, -42.7f, -17, -38.4f, -21.3f, -42.7f));
@@ -66,7 +69,7 @@ namespace Clio.Desktop
             finally { g.Restore(state); }
         }
 
-        private static void DrawPartyStandard(Graphics g, int id, Color identity, bool commanded)
+        private static void DrawPartyStandard(Graphics g, int id, Color identity, bool commanded, FantasyPeople people)
         {
             using (Pen wood = new Pen(MapInk, 1.3f)) g.DrawLine(wood, 0, -49, 0, 0);
             using (Pen edge = new Pen(Color.FromArgb(100, MapInk), .55f)) g.DrawLine(edge, 1.5f, -46, 1.1f, -1);
@@ -80,12 +83,12 @@ namespace Clio.Desktop
                 using (Pen fold = new Pen(Color.FromArgb(140, identity), .65f)) g.DrawBezier(fold, 4, -44, 12, -46, 24, -38, 30, -43);
                 using (Pen hem = new Pen(Color.FromArgb(140, identity), .65f)) g.DrawBezier(hem, 4, -27, 15, -29, 23, -23, 30, -26);
             }
-            IdentityArt.DrawEmblem(g, id, new RectangleF(8, -44, 18, 18), false);
+            DrawPeopleEmblem(g, people, id, new RectangleF(8, -44, 18, 18), false);
             using (Brush tip = new SolidBrush(commanded ? MapInk : identity))
                 g.FillPolygon(tip, PartyPoints(0, -54, 2.3f, -50, 0, -47, -2.3f, -50));
         }
 
-        private static void DrawTraveler(Graphics g, float x, float y, float scale, Ancestry ancestry, Color cloth, int pose, bool moving)
+        private static void DrawTraveler(Graphics g, float x, float y, float scale, Ancestry ancestry, Color cloth, int pose, bool moving, FantasyPeople people)
         {
             GraphicsState state = g.Save();
             try
@@ -134,8 +137,111 @@ namespace Clio.Desktop
                     if (pose == 2) g.DrawArc(hair, 1.5f, -22.8f, 2.4f, 5.3f, -80, 240);
                 }
                 using (Pen brow = new Pen(MapInk, .6f)) g.DrawLine(brow, -1.9f, -21.9f, -.4f, -22.2f);
+                DrawPeopleTravelerDetails(g, people, pose);
             }
             finally { g.Restore(state); }
+        }
+
+        internal static string PeopleLabel(FantasyPeople people)
+        {
+            return people == FantasyPeople.Dwarf ? "Dwarves" : people == FantasyPeople.Elf ? "Elves" :
+                people == FantasyPeople.Goblin ? "Goblins" : "Humans";
+        }
+
+        // The same small ink drawing identifies a people on its atlas counter
+        // and cloth standard. Human seals retain their original identity art.
+        internal static void DrawPeopleEmblem(Graphics g, FantasyPeople people, int identity, RectangleF box, bool filled)
+        {
+            if (people == FantasyPeople.Human) { IdentityArt.DrawEmblem(g, identity, box, filled); return; }
+            float size = Math.Min(box.Width, box.Height);
+            if (size <= 0) return;
+            GraphicsState state = g.Save();
+            try
+            {
+                g.TranslateTransform(box.X + (box.Width - size) / 2, box.Y + (box.Height - size) / 2);
+                g.ScaleTransform(size / 100, size / 100);
+                Color ink = MapIdentity(identity);
+                using (GraphicsPath seal = new GraphicsPath())
+                {
+                    if (people == FantasyPeople.Dwarf)
+                        seal.AddPolygon(PartyPoints(24, 6, 76, 6, 93, 24, 93, 72, 74, 92, 26, 92, 7, 72, 7, 24));
+                    else if (people == FantasyPeople.Elf)
+                    {
+                        seal.AddBezier(50, 4, 104, 30, 99, 73, 50, 96);
+                        seal.AddBezier(50, 96, 1, 73, -4, 30, 50, 4); seal.CloseFigure();
+                    }
+                    else seal.AddPolygon(PartyPoints(13, 9, 43, 14, 51, 4, 60, 15, 89, 8, 85, 59, 69, 79, 50, 95, 25, 73, 15, 57));
+                    using (Brush paper = new SolidBrush(filled ? Art.Mix(MapPaper, ink, .10) : MapPaper)) g.FillPath(paper, seal);
+                    using (Pen rim = new Pen(ink, 3.2f) { LineJoin = LineJoin.Round }) g.DrawPath(rim, seal);
+                }
+                using (Pen line = new Pen(ink, 4.3f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                using (Brush solid = new SolidBrush(ink))
+                {
+                    if (people == FantasyPeople.Dwarf)
+                    {
+                        g.DrawLines(line, PartyPoints(18, 60, 37, 28, 50, 47, 63, 23, 83, 60));
+                        g.DrawLine(line, 19, 66, 81, 66);
+                        g.FillPolygon(solid, PartyPoints(28, 48, 40, 38, 59, 59, 48, 69));
+                        g.DrawLine(line, 44, 54, 68, 81);
+                    }
+                    else if (people == FantasyPeople.Elf)
+                    {
+                        using (GraphicsPath leaf = new GraphicsPath())
+                        {
+                            leaf.AddBezier(28, 64, 18, 37, 37, 34, 48, 22);
+                            leaf.AddBezier(48, 22, 57, 43, 48, 60, 28, 64); leaf.CloseFigure();
+                            g.DrawPath(line, leaf);
+                        }
+                        g.DrawLine(line, 24, 74, 43, 37);
+                        g.DrawBezier(line, 57, 23, 87, 39, 85, 63, 57, 81);
+                        g.DrawLine(line, 57, 23, 57, 81);
+                        g.DrawLine(line, 49, 53, 80, 53);
+                    }
+                    else
+                    {
+                        g.FillPolygon(solid, PartyPoints(29, 69, 40, 43, 45, 50, 53, 29, 58, 37, 77, 19, 70, 48, 61, 45, 56, 65, 48, 59, 39, 76));
+                        g.DrawLine(line, 25, 62, 47, 81);
+                        g.DrawLine(line, 34, 73, 26, 84);
+                    }
+                }
+            }
+            finally { g.Restore(state); }
+        }
+
+        private static void DrawPeopleTravelerDetails(Graphics g, FantasyPeople people, int pose)
+        {
+            if (people == FantasyPeople.Human) return;
+            using (Pen detail = new Pen(MapInk, .9f) { LineJoin = LineJoin.Round })
+            {
+                if (people == FantasyPeople.Dwarf)
+                {
+                    using (Brush beard = new SolidBrush(MapPaper))
+                        g.FillPolygon(beard, PartyPoints(-3.2f, -20.5f, 3.2f, -20.5f, 2.3f, -15, 0, -12.8f, -2.8f, -16));
+                    g.DrawLines(detail, PartyPoints(-3.2f, -20.5f, -2.8f, -16, 0, -12.8f, 2.3f, -15, 3.2f, -20.5f));
+                    g.DrawLine(detail, -.8f, -19.3f, 0, -15);
+                    if (pose == 1)
+                    {
+                        using (Brush head = new SolidBrush(MapInk)) g.FillRectangle(head, 3.5f, -27.5f, 8, 4);
+                        g.DrawLine(detail, 7.5f, -26, 7.5f, -10);
+                    }
+                }
+                else
+                {
+                    g.DrawLines(detail, PartyPoints(-2.7f, -22.7f, -6, -24.2f, -3, -20.5f));
+                    g.DrawLines(detail, PartyPoints(2.7f, -22.7f, 6, -24.2f, 3, -20.5f));
+                    if (pose == 1 && people == FantasyPeople.Elf)
+                    {
+                        g.DrawBezier(detail, 6.8f, -27, 16, -19, 15, -11, 7.6f, -2);
+                        g.DrawLine(detail, 6.8f, -27, 7.6f, -2);
+                    }
+                    if (pose == 1 && people == FantasyPeople.Goblin)
+                    {
+                        using (Brush blade = new SolidBrush(MapInk))
+                            g.FillPolygon(blade, PartyPoints(6, -11, 7, -21, 8.5f, -18.5f, 9.5f, -28, 11, -22, 9, -10));
+                        g.DrawLine(detail, 4.8f, -10.3f, 10.6f, -9.5f);
+                    }
+                }
+            }
         }
 
         private static PointF[] PartyPoints(params float[] coordinates)
@@ -151,7 +257,7 @@ namespace Clio.Desktop
             Color ink = hostile ? MapDanger : animal.Domestic ? MapAccent : MapInk;
             float r = Math.Min(5, box.Height * .19f);
             using (GraphicsPath shape = CounterShape(box, r, hostile))
-            using (Brush fill = new SolidBrush(selected ? Color.FromArgb(253, 249, 240, 220) : Color.FromArgb(236, MapPaper)))
+            using (Brush fill = new SolidBrush(selected ? Color.FromArgb(253, 222, 197, 154) : Color.FromArgb(236, MapPaper)))
             {
                 g.FillPath(fill, shape);
                 if (selected)

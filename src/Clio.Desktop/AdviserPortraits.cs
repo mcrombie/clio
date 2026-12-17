@@ -44,10 +44,10 @@ namespace Clio.Desktop
             }
         }
 
-        internal static void Draw(Graphics g, RectangleF bounds, CounsellorId id, Color ink)
+        internal static void Draw(Graphics g, RectangleF bounds, CounsellorId id, Color ink, AdviserExpression expression = AdviserExpression.Serious)
         {
             if (bounds.Width <= 0 || bounds.Height <= 0) return;
-            Bitmap portrait = Portrait(id);
+            Bitmap portrait = AdviserExpressionArt.Portrait(CouncilPerspectives.Profile(id).PortraitKey, expression) ?? Portrait(id);
             float side = Math.Min(bounds.Width, bounds.Height);
             RectangleF paper = new RectangleF(bounds.X + (bounds.Width - side) / 2,
                 bounds.Y + (bounds.Height - side) / 2, side, side);

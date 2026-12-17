@@ -1,76 +1,97 @@
-# The First Adviser: experimental guided opening
+# The First Adviser: guided foraging opening
 
-New desktop stories start with a small, guided set of decisions. This is an experimental rules mode with a regional scale and a shared influence budget. The older Manual, Semiautomatic and Automatic rules remain the rules of existing stories; loading one does not convert it into this experiment.
+The current `journeys-48` opening adds [regional reports, local visits and optional promises](JOURNEYS_AND_PROMISES.md) to the [branching fantasy stories and six independent relationships](FANTASY_STORY_ARCS.md). Goblins can be negotiated with, dwarves and elves can become allies or enemies, and neighbors can trade or fight one another. The older woodland notes below describe the first roster prototype; their unconditional goblin hostility is superseded in new stories. V19 saves preserve that earlier behavior.
 
-## Opening the game
+New journeys appear under **Move → People & reports**. Turn-4 and turn-6 rumors point toward dwarven and elven country without tracking unseen bands. A visible band in the current or neighboring region can be approached with **Visit**. From turn 8, known peaceful peoples may offer a voluntary promise with a deadline; the adviser and Relations link to its terms. New V21 stories enable these rules explicitly. V20 stories retain their original movement and story behavior.
 
-Turn 1 is an evening introduction from the **First Adviser**, an old sage with practical advice. The only way to advance is **End turn**. Administrative decisions begin the following morning; the opening gives the player time to read before any orders are required. This first night does not consume supplies or change the population.
+## Woodland and neighboring peoples — woodland-46
 
-The `sage-37` opening begins at zoom **14**, twice the previous starting zoom of 7, centered on the tribe. The player can still pan and change scale after the first introduction. Aged paper and faint frontier rumors frame the known landscape; dense haze hides more distant terrain.
+New guided stories use exactly three other starting bands: dwarves, elves and goblins. This replaces the initial human neighbor described in the older foragers-38 design below. Dwarves favor reachable hills and mountain ridges; elves prefer dense woodland; goblins roam toward the player. Each moves between actual adjacent hexes. Seeing a counter does not start contact: units must be on the same or neighboring hexes. Peaceful peoples keep separate relationship memories, gifts, hospitality and aid. Goblins are hostile and do not offer peaceful exchanges.
 
-On turn 2, the adviser explains **influence**: the chief gains **1 influence per turn** beginning that morning. Unused influence carries forward. The experiment presents two uses for it:
+From turn 7, nearby goblins can start an incoming regional battle. The first battle opens deployment help; deploy, fight, retreat or auto-resolve with A. Space closes the result. The guided world waits during combat; autoplay resolves the battle with its playstyle's retreat rule unless you press P. Closing a result does not consume a second world turn. Reports retain the outcome. Surviving goblins withdraw and have a five-turn raid cooldown; the opening raiders are deliberately a small force.
 
-- **Gather** spends 1 influence to collect food, salt and wood together. The yields reflect the abundance of the current region; salt requires an actual coastal or spring source in that region. The player does not have to order separate salt or wood gathering.
-- **Move** spends 1 influence to take the whole tribe to the nearest land entrance of a neighboring region, revealing the area around it. Its resources and position provide a new setting for the next decisions. Moving does not impose an additional travel-food charge in this experiment.
+Forest density is deterministic and spatially correlated. The map uses roughly 4–35 varied tree symbols per woodland cell, with space retained around units and riverbanks. The same density scales wood gathering: the base local forest estimate for 50 people ranges from about 9 to 31 wood before other modifiers. Regional Gather averages local yields, then applies recovery and storage limits. Tooltips distinguish local abundance from the region's final forecast.
 
-From turn 2 onward, ending a turn advances population growth, food and salt consumption, wood fuel use, land recovery and, when the recorded wildlife upgrade is active, peaceful animal movement and growth. The First Adviser explains the current situation as these controls become relevant. This opening has one founding band and leaves autonomous combat, band splitting, camping, separate resource orders and the larger collection of band commands outside the experiment.
+New guided stories record `enable-forest-density` and `enable-fantasy-peoples`. V19 replay also records peaceful partner selection through `guided-select-neighbor:<band>`. Existing saves retain the previous ecology and human-neighbor behavior. The historical opening notes below remain useful background; the fantasy roster supersedes their single-neighbor schedule.
 
-## Controls appear gradually
+`foragers-38` develops the experimental default around land memory, temporary abundance and the first relationships between peoples. The player directs one main band through **Gather**, **Move** and occasional decisions. Later daughter bands act independently and receive broad guidance through influence. Existing Manual, Semiautomatic and Automatic stories retain their separate rules.
 
-Turn 1 offers only End turn as a gameplay decision, alongside a readily available Voice toggle. Turn 2 introduces Gather and Move through the First Adviser's morning lesson. The Supplies panel, First Adviser button and compact menu become available from turn 3, so the initial decisions arrive before the extra interface.
+The [first ten turns](FIRST_TEN_TURNS.md) document gives the event sequence, prototype tradeoffs, historical boundaries, game comparisons and technical costs. The [future development notes](FUTURE_DEVELOPMENT.md) retain the larger plans, including agriculture and political arrangements beyond the current tribe.
+
+## First ten turns
+
+| Turn | What becomes relevant |
+| --- | --- |
+| 1 | The First Adviser's evening introduction. **End turn** is the only gameplay decision; this first night consumes no supplies. Voice can already be muted. |
+| 2 | Gain one influence and learn Gather and Move. Unspent influence carries forward. Actual animal groups become visible on known land. |
+| 3 | Supplies, counsel and the compact menu become available. A report points to a neighboring region where an ecological opportunity is expected during turns 6–9. |
+| 4 | A report may point toward dwarven high grounds. Preview it on the map and follow it one regional leg at a time. |
+| 5 | A leadership decision asks why the households should follow: council consent, an ancestral obligation, or provision through generosity. Each offers a conditional additional influence point. |
+| 6–9 | The initial opportunity is active, and a report may point toward elven woodland. Actual roaming bands determine when meetings occur. Goblins can begin a raid from turn 7 when close enough. |
+| 8 onward | Peaceful peoples you have met can offer a voluntary supply, woodland or truce promise. Meet their band to agree the terms. |
+| 10 | Choose a **Stores Keeper**, **Pathfinder** or **Peace Speaker** as a second adviser. The First Adviser remains. |
+
+Surplus decisions can arise between these milestones when actual gathering creates enough spare food. A pending decision waits while the player inspects the map; it must be answered before further orders or turns. Click an option once to commit. There is no Confirm button.
+
+## Influence and supplies
+
+**Gather** costs one influence and collects food, wood and any available mineral salt from the current region. Local productivity, depletion, remembered land, learned habitat skills, active opportunities and relationships can affect the result. Salt requires an actual source in the region. There are no separate wood or salt orders and no Make camp order in guided play.
+
+**Move** costs one influence and moves the main band to the nearest reachable land entrance of a neighboring region. It reveals the surrounding land and creates a regional memory. Moving imposes no additional food charge in this experiment. The base income remains one influence per turn; leadership and connected daughter bands can raise it.
+
+Food supplies the prototype's dietary sodium automatically. Running out of collected salt no longer causes a separate salt-deficiency penalty in upgraded guided stories. Mineral salt is available for curing food and later exchange; the currently exposed neighbor gifts transfer food. This does not change the salt-consumption rules of older full-mode stories.
+
+An actual surplus can be kept fresh, smoked with wood, cured with salt, or partly shared with nearby known neighbors. Preservation reclassifies a portion of the existing food reserve; it does not create a second stockpile or duplicate food. Smoking and salting are alternative methods. Preserved food spoils more slowly, and processing has a displayed cost and loss. These are game quantities, not nutritional requirements or historical calendars.
+
+## Memory, names and changing opportunities
+
+Each visited region remembers visits, gathering turns, its original recorded name and a current local name. Initial names use the people's own geographic vocabulary or animals actually observed at arrival. Repeated use can turn a provisional label into a familiar meeting-place name and eventually a hearthland name. Names learned from another people keep their spelling and recorded origin; affectionate local meanings can develop without erasing provenance.
+
+Local familiarity adds up to 18% to gathering. Habitat experience travels with the people and adds up to 12% in similar country. The founding habitat begins with a small 2% imprint. Repeated work in the same turn cannot manufacture repeated learning. These represent shared group knowledge; individual teachers, deaths of skill carriers and specialist crafting are not simulated here.
+
+Opportunities include river fish, exposed shellfish, nuts, berries, warm-forest fruit, edible insect emergences, wetland roots and reports of real grazing herds. Climate and terrain select plausible cases. They last a few abstract turns and can recur, encouraging returns. A reported herd may move before arrival; its food opportunity also reflects the plant growth at its feeding grounds. Wildlife follows nearby opportunities through ordinary adjacent movement, without teleporting.
+
+Reports distinguish local rumor from a visited place. A rumor does not reveal hidden terrain, exact unseen animal populations or an entire foreign atlas. Aged paper, faint frontier markings and dense distant haze continue to frame the map.
+
+## Contact and the first tribe
+
+Another band has its own language, map, population and supplies. At first contact, offer food, exchange route knowledge, or ask it to keep its distance. Later exchanges require meeting distance and influence. Shared ground can support cooperative gathering; exclusion reduces relations and leaves a recorded grievance. A neighbor can repay past help only while nearby and with food to spare. These are limited early diplomatic interactions; conquest and a general treaty system are future work.
+
+From turn 12, an observed game herd can produce a hunting decision. A hunt spends influence, can fail, and removes real animals when successful. A large catch can produce the preservation decision. Hunting is contextual rather than another permanent opening toolbar button.
+
+From turn 14, a sufficiently numerous and supplied band can consider a daughter band. At most three living, connected daughter bands are offered in this prototype. They receive a share of people and supplies and forage independently. The player keeps direct control of the main band. Guiding a daughter to gather, explore or return costs one, two or three influence as distance and separation increase. Reuniting on the main band's hex restores contact. Long separation can produce a related independent people; it does not automatically declare war. A surviving connected daughter can succeed a lost main band.
+
+## Map controls and narration
+
+The map starts at zoom **14**, centered on the main band. Pan and scroll remain available after the introduction. **Move** opens a compact left drawer beside numbered map arrival pins. Hover a row or pin to preview the route: known segments use solid ink and unknown segments use dashes. Click or press its number to set out: the tribe walks one hex now and one more each turn until it arrives. Cancel restores the previous camera and zoom. Up/Down previews destinations and Enter travels along the preview.
 
 | Control | Available from | Action |
-|---|---|---|
-| Space | Turn 1 | End the turn |
-| Voice / V | Turn 1 | Mute or unmute narration; the choice is remembered |
-| F | Turn 2 | Gather food, wood and available salt for 1 influence |
-| M | Turn 2 | Open neighboring regions; click a destination to move for 1 influence |
+| --- | --- | --- |
+| Space | Turn 1 | End turn; a pending decision must be answered first |
+| Voice / V | Turn 1 | Mute or unmute narration; preference persists |
+| F | Turn 2 | Gather for one influence |
+| M | Turn 2 | Preview neighboring regional destinations |
 | Ctrl+S / Ctrl+O | Turn 2 | Save / load a story |
-| C | Turn 3 | Open or close the First Adviser's counsel |
-| Supplies and menu buttons | Turn 3 | Inspect resources or access save, load and other map options |
+| C | Turn 3 | Open counsel or return to a pending decision |
+| 1–9 / numpad | Numbered choices | Choose the matching destination or decision immediately |
+| P | Turn 1 | Turn autoplay on or off, including during a battle |
+| R | Turn 3 | Open the latest turn summary and report archive |
+| Escape / Inspect map | During a decision | Inspect the world with the decision still pending |
 
-## Choosing a destination on the map
+Animal counters remain compact. Click one, or a shared stack badge, for actual observations without spending influence. Details about resources, memory, authority, neighbors and households live in contextual sheets rather than additional permanent status bars.
 
-Move opens a compact drawer on the left, leaving the map visible. Its numbered destinations correspond to numbered arrival pins. Hovering either a row or a pin previews the tribe's path and destination before influence is spent. Known route segments use solid ink; uncharted segments use dashes. This indication does not reveal hidden terrain, resources or occupants.
+The First Adviser reports actual food and population changes, sightings, ecological reports and new decisions. Routine receipts remain concise. The selected second adviser gives useful but biased counsel and reacts to decisions; approval does not force a policy or spend influence.
 
-Click the destination row or its arrival pin to move immediately for one influence; there is no additional Confirm step. The tribe arrives at the region's actual entrance cell. Canceling closes the drawer and restores the camera position and zoom from before the preview.
+Routine reports now stack as compact cards on the right. Their highlight fades after three seconds over two seconds; dismissing a card keeps it in the archive. Click a card for the full receipt. Reports offers one summary per turn and All reports for individual actions. Autoplay plays the story in a chosen style until you turn it off. See [Autoplay and reports](GOVERNANCE_REPORTS.md).
 
-## Animal observations
+Voice is on by default and can be toggled from the first introduction. The First Adviser uses a synthetic Northern British male voice with measured delivery. Two opening recordings are embedded; live reports use local Piper when installed, with Windows speech as fallback. Closing counsel or issuing an order stops its narration. No real person's or fictional character's voice was cloned, and dialogue is not sent to a speech service. See [voice setup and licenses](../src/Clio.Desktop/Assets/Advisers/Voice/README.md).
 
-Animal groups appear from turn 2, using the same paper counters and compact stack badges as the larger game. Click an animal counter or group badge to read an observation card with the groups present and their actual populations. Inspection gives no orders and spends no influence.
+The optional `tools/prepare-adviser-voice.ps1` setup downloads approximately 97 MB into `build/narration/runtime`; a subsequent build copies the runtime into `build/foragers-38/voice`. Keep that folder beside the application for the same offline narration.
 
-With guided wildlife enabled, wild groups can move to neighboring land at turn end, with species-specific movement rates and a modest preference for forage. Timid grazers favor unoccupied ground. Population growth uses the existing animal rules. The first night remains quiet, and this peaceful loop does not start attacks against the tribe or advance independent peoples. Hunting, taming and combat are not yet introduced as guided orders.
+## Saved stories and scope
 
-Only animals on known land contribute to observations. An animal that wanders away can leave the visible map; wildlife is not kept near the tribe merely to supply an adviser update.
+The `CLIO-STORY-16` header records Guided versus Legacy opening. Original commands replay before explicit upgrades. `enable-guided-wildlife` enables roaming animals; `enable-guided-foragers` then initializes this land-memory, social and preservation experiment. New guided stories record the upgrades. Loading an older guided story replays its earlier economy before adding the new rules for future turns. Loading a full-mode story does not convert it into guided play, and loading never overwrites the source save.
 
-## Reports that follow the situation
+Choices and social guidance are recorded alongside ordinary orders: `guided-choice:<decision>:<option>`, `guided-neighbor:<action>` and `guided-direct:<band>:<order>`. Seeded state is reconstructed by replay. Applications predating these commands cannot read a story containing them even though the header remains V16.
 
-The First Adviser uses the actual command and turn results: food changes, upkeep and spoilage; salt and fuel used; population changes; and newly observed animal groups. Later reports no longer repeat the generic Gather-or-Move paragraph every turn. Routine results remain in the bottom summary, and opening First Adviser gives the latest available account.
-
-Automatic reports are reserved for lessons and meaningful developments such as newly observed wildlife, new or worsening shortages, recovery and population changes. A continuing concern can be repeated after four turns instead of interrupting every turn. Reports remain dismissible, and Explain more retains the basic influence and supply explanation.
-
-## First Adviser voice
-
-Voice defaults to on. A visible Voice control is available from turn 1, including over the introduction and travel panels; **V** toggles mute. The mute preference is stored between sessions. Closing counsel, switching away from it or issuing a new order stops the current speech.
-
-The adviser uses a synthetic Northern British male voice with a slower, measured delivery. `opening.wav` and `influence.wav` are embedded recordings. Live reports narrate the current report text through a local Piper engine when available. No real person's or fictional character's voice was cloned, and dialogue is not sent to a speech service.
-
-The optional setup script `tools/prepare-adviser-voice.ps1` downloads approximately 97 MB of engine and model files into `build/narration/runtime`. A subsequent build copies that directory into `build/sage-37/voice`. Without the runtime, the two embedded recordings remain available and live reports fall back to an installed Windows voice, whose sound depends on the machine. See the [voice asset README and licenses](../src/Clio.Desktop/Assets/Advisers/Voice/README.md) and [portrait provenance](../src/Clio.Desktop/Assets/Advisers/FIRST_ADVISER.md).
-
-New Story checks **Guided beginning** by default and uses one founding band. Uncheck it to start with the older Manual rules, whose Mode selector also offers Semiautomatic and Automatic. Loading an older save likewise keeps those earlier rules.
-
-## Saved stories
-
-The `CLIO-STORY-16` header records the founding `GameSettings.GuidedOpening` flag as `guided=GuidedOpening` or `guided=LegacyOpening`. The field is optional when reading version 16; its absence means the older rules. Version 15 named headers and versions 1–14 positional headers always restore their original mode. Saving an older story writes the new header with `LegacyOpening`; it does not change the story's rules.
-
-Influence and gathered resources are simulation state reconstructed by replay. The saved command record uses `end`, `guided-gather` and `guided-move:<cellId>`, with the same seeded world and founding settings. The move's cell ID identifies its destination in that world. No new presentation metadata is required for the opening; the adviser presentation can be restored from the mode and current turn.
-
-`sage-37` retains V16 and adds the recorded `enable-guided-wildlife` command. New guided stories record it; older guided stories first replay their existing commands with their original stationary-wildlife behavior, then record the upgrade for future turns. Enabling wildlife does not advance time or move any animal itself. Applications released before this command cannot read a story containing it, even though its header remains V16. Original save files are not overwritten by loading.
-
-The separate Semiautomatic decision-record schema is unchanged. Loading never upgrades an existing story into guided mode, and it does not start an autoplay timer.
-
-## Development scope
-
-This opening deliberately concentrates on learning the chief's smallest useful decisions. It is an experimental branch of the early game, rather than a claim that the larger economy, household organization or combat systems have been replaced everywhere. Historical flavor and additional advisers can follow once the influence loop is understandable.
-
-Tests, screenshot renders and automated playthroughs remain paused at the user's request. Build status is recorded in the release notes; this document does not claim runtime verification.
+This is an experimental nonagricultural arc. It does not impose a band–tribe–chiefdom–state ladder, introduce agriculture, or replace the full-mode combat and household systems. Numbers and timings remain prototype tuning. Compilation status is recorded in [Validation](VALIDATION.md); tests, screenshot renders and automated playthroughs remain paused at the user's request.

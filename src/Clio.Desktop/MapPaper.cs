@@ -7,18 +7,18 @@ namespace Clio.Desktop
     // A restrained manuscript palette shared by campaign controls and their notes.
     internal static class MapPaper
     {
-        internal static readonly Color Paper = Color.FromArgb(238, 224, 192);
-        internal static readonly Color Ground = Color.FromArgb(215, 191, 145);
-        internal static readonly Color Ink = Color.FromArgb(65, 48, 35);
-        internal static readonly Color MutedInk = Color.FromArgb(120, 99, 73);
-        internal static readonly Color Russet = Color.FromArgb(139, 89, 44);
-        internal static readonly Color Rule = Color.FromArgb(159, 134, 98);
-        internal static readonly Color DisabledInk = Color.FromArgb(163, 148, 120);
-        internal static readonly Color Warning = Color.FromArgb(158, 67, 50);
-        internal static readonly Color Blue = Color.FromArgb(67, 96, 112);
-        internal static readonly Color Green = Color.FromArgb(79, 102, 66);
-        internal static readonly Color HoverWash = Color.FromArgb(227, 209, 171);
-        internal static readonly Color SelectedWash = Color.FromArgb(221, 198, 153);
+        internal static readonly Color Paper = Color.FromArgb(211, 185, 139);
+        internal static readonly Color Ground = Color.FromArgb(174, 140, 94);
+        internal static readonly Color Ink = Color.FromArgb(48, 35, 25);
+        internal static readonly Color MutedInk = Color.FromArgb(89, 70, 49);
+        internal static readonly Color Russet = Color.FromArgb(111, 62, 28);
+        internal static readonly Color Rule = Color.FromArgb(131, 102, 67);
+        internal static readonly Color DisabledInk = Color.FromArgb(128, 107, 79);
+        internal static readonly Color Warning = Color.FromArgb(136, 49, 35);
+        internal static readonly Color Blue = Color.FromArgb(47, 74, 87);
+        internal static readonly Color Green = Color.FromArgb(55, 78, 45);
+        internal static readonly Color HoverWash = Color.FromArgb(204, 174, 126);
+        internal static readonly Color SelectedWash = Color.FromArgb(197, 165, 117);
         private static readonly Bitmap fibers = MakeFibers();
         private static readonly Bitmap patina = MakePatina();
         private static readonly Bitmap haze = MakeHaze();
@@ -32,13 +32,13 @@ namespace Clio.Desktop
                 for (int i = 0; i < 2100; i++)
                 {
                     int x = random.Next(192), y = random.Next(192);
-                    using (Brush speck = new SolidBrush(Color.FromArgb(random.Next(2, 10), 111, 84, 45)))
+                    using (Brush speck = new SolidBrush(Color.FromArgb(random.Next(4, 13), 95, 66, 33)))
                         g.FillEllipse(speck, x, y, random.Next(1, 3), 1);
                 }
                 for (int i = 0; i < 220; i++)
                 {
                     float x = random.Next(192), y = random.Next(192);
-                    using (Pen fiber = new Pen(Color.FromArgb(random.Next(3, 9), 123, 94, 55), .5f))
+                    using (Pen fiber = new Pen(Color.FromArgb(random.Next(4, 12), 105, 74, 39), .5f))
                         g.DrawLine(fiber, x, y, x + random.Next(2, 9), y + random.Next(-2, 3));
                 }
             }
@@ -59,7 +59,7 @@ namespace Clio.Desktop
                 {
                     float x = random.Next(-100, 1024), y = random.Next(-100, 1024);
                     float width = random.Next(70, 310), height = random.Next(35, 180);
-                    Blot(g, new RectangleF(x, y, width, height), Color.FromArgb(random.Next(7, 20), 126, 81, 33), i * .57);
+                    Blot(g, new RectangleF(x, y, width, height), Color.FromArgb(random.Next(10, 26), 108, 66, 27), i * .57);
                 }
                 for (int group = 0; group < 14; group++)
                 {
@@ -68,14 +68,14 @@ namespace Clio.Desktop
                     {
                         float x = cx + random.Next(-45, 46), y = cy + random.Next(-35, 36);
                         float r = (float)random.NextDouble() * 2.2f + .45f;
-                        using (Brush foxing = new SolidBrush(Color.FromArgb(random.Next(7, 27), 113, 69, 30)))
+                        using (Brush foxing = new SolidBrush(Color.FromArgb(random.Next(11, 33), 96, 54, 22)))
                             g.FillEllipse(foxing, x, y, r * 1.2f, r);
                     }
                 }
                 // A broken tide line, as though an old spill dried into the sheet.
                 for (int ring = 0; ring < 3; ring++)
                 {
-                    using (Pen rim = new Pen(Color.FromArgb(8 - ring * 2, 133, 87, 40), .75f + ring))
+                    using (Pen rim = new Pen(Color.FromArgb(12 - ring * 3, 112, 69, 30), .75f + ring))
                     {
                         g.DrawArc(rim, 681 + ring, 713 + ring, 190 - ring * 2, 124 - ring, 18, 79);
                         g.DrawArc(rim, 681 + ring, 713 + ring, 190 - ring * 2, 124 - ring, 142, 104);
@@ -91,14 +91,14 @@ namespace Clio.Desktop
             Random random = new Random(73681);
             using (Graphics g = Graphics.FromImage(image))
             {
-                g.Clear(Color.FromArgb(193, 183, 158));
+                g.Clear(Color.FromArgb(162, 151, 124));
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 // Broad overlapping washes conceal distant geography entirely;
                 // this is ink-clouded paper, not the shape of undiscovered land.
                 for (int i = 0; i < 95; i++)
                 {
                     float x = random.Next(-280, 1000), y = random.Next(-280, 1000);
-                    Color tint = i % 3 == 0 ? Color.FromArgb(56, 235, 222, 189) : Color.FromArgb(27, 118, 122, 113);
+                    Color tint = i % 3 == 0 ? Color.FromArgb(50, 206, 180, 131) : Color.FromArgb(34, 89, 91, 75);
                     Blot(g, new RectangleF(x, y, random.Next(210, 520), random.Next(120, 380)), tint, i * .37);
                 }
             }
@@ -148,9 +148,9 @@ namespace Clio.Desktop
         {
             if (bounds.Width < 300 || bounds.Height < 300) return;
             float x = bounds.Left + bounds.Width * .343f, y = bounds.Top + bounds.Height * .61f;
-            using (Pen shadow = new Pen(Color.FromArgb(12, 99, 70, 41), 3.8f))
-            using (Pen crease = new Pen(Color.FromArgb(20, 107, 82, 50), .7f))
-            using (Pen light = new Pen(Color.FromArgb(34, 252, 242, 211), 1.2f))
+            using (Pen shadow = new Pen(Color.FromArgb(17, 83, 54, 29), 3.8f))
+            using (Pen crease = new Pen(Color.FromArgb(27, 91, 64, 35), .7f))
+            using (Pen light = new Pen(Color.FromArgb(26, 228, 203, 161), 1.2f))
             {
                 PointF[] vertical = { new PointF(x - 2, bounds.Top), new PointF(x, y - 180), new PointF(x - 1, y + 25), new PointF(x + 2, bounds.Bottom) };
                 g.DrawLines(shadow, vertical); g.DrawLines(crease, vertical);
@@ -165,7 +165,7 @@ namespace Clio.Desktop
         {
             if (bounds.Width <= 0 || bounds.Height <= 0) return;
             Color paper = active ? SelectedWash : Paper;
-            using (LinearGradientBrush wash = new LinearGradientBrush(bounds, Art.Mix(paper, Color.White, .055), Art.Mix(paper, Ground, .14), 90)) g.FillRectangle(wash, bounds);
+            using (LinearGradientBrush wash = new LinearGradientBrush(bounds, Art.Mix(paper, Color.White, .025), Art.Mix(paper, Ground, .18), 90)) g.FillRectangle(wash, bounds);
             Texture(g, bounds);
             Frame(g, bounds, ornament);
         }

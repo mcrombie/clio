@@ -21,6 +21,7 @@ namespace Clio.Simulation
         public int SaltLosses, EndingSaltShortageTurns;
         public double StartingWood, WoodNeed, WoodConsumed, EndingWood, BaseUpkeep, FireFoodSaved;
         public bool FireProtection;
+        public double StorageFoodLoss, StorageSaltLoss, StorageWoodLoss;
     }
 
     /// <summary>Pure, shared accounting used by both historical simulation and its interface.</summary>
@@ -90,7 +91,7 @@ namespace Clio.Simulation
             double gathering = game.IsPlayerTribe(band.Id) && game.Known("gathering") ? 1.15 : 1;
             double food = Math.Max(0, Math.Round((12 + cell.Forage * 100) * game.SeasonFactor * Game.Adaptation(band.Ancestry, cell) *
                 (1 - game.Depletion[cellId] * 0.8) * gathering * Math.Min(2.5, band.Population / 50.0)));
-            return game.SaltEnabled ? Math.Round(food * SaltEconomy.GatheringMultiplier(band)) : food;
+            return game.SaltEnabled ? Math.Round(food * SaltEconomy.GatheringMultiplier(game, band)) : food;
         }
 
         public static double ForageYield(Game game, int cellId, Band band)
@@ -123,10 +124,24 @@ namespace Clio.Simulation
             if (game == null) throw new ArgumentNullException("game");
             if (band == null) throw new ArgumentNullException("band");
             if (game.GuidedOpening && game.Turn == 1)
-                return new EconomyForecast { BandId = band.Id, Turn = game.Turn, StartingFood = band.Food,
+            {
+                EconomyForecast opening = new EconomyForecast { BandId = band.Id, Turn = game.Turn, StartingFood = band.Food,
                     EndingFood = band.Food, FoodBeforeSpoilage = band.Food, EndingPopulation = band.Population,
                     StartingSalt = band.Salt, EndingSalt = band.Salt, EndingSaltShortageTurns = band.SaltShortageTurns,
                     StartingWood = band.Wood, EndingWood = band.Wood };
+                if (game.GuidedStorageEnabled)
+                {
+                    GuidedStorageLimit limit = game.GuidedStorageCapacity(band.Id);
+                    opening.StorageFoodLoss = Math.Max(0, band.Food - limit.Food);
+                    opening.StorageSaltLoss = Math.Max(0, band.Salt - limit.Salt);
+                    opening.StorageWoodLoss = Math.Max(0, band.Wood - limit.Wood);
+                    opening.EndingFood = Math.Min(band.Food, limit.Food);
+                    opening.EndingSalt = Math.Min(band.Salt, limit.Salt);
+                    opening.EndingWood = Math.Min(band.Wood, limit.Wood);
+                    opening.NetFood = opening.EndingFood - band.Food;
+                }
+                return opening;
+            }
             DomesticEconomy domestic = DomesticEffects(game, band);
             EconomyForecast result = new EconomyForecast { BandId = band.Id, Turn = game.Turn,
                 StartingFood = band.Food, CampFood = CampFood(game, band), CattleFood = domestic.CattleFood, MilkFood = domestic.MilkFood,
@@ -151,6 +166,11 @@ namespace Clio.Simulation
                 passive += domestic.CattleFood;
             }
             result.ActualAnimalCare = band.Food - food;
+            if (game.GuidedStorageEnabled)
+            {
+                double kept = game.GuidedStoredPassiveFood(band, food, passive);
+                result.StorageFoodLoss = Math.Max(0, passive - kept); passive = kept;
+            }
             food += passive;
             int safeTurns = band.SafeTurns;
             if (food < result.Upkeep)
@@ -178,7 +198,18 @@ namespace Clio.Simulation
             }
             result.FoodBeforeSpoilage = food;
             result.EndingFood = food * (game.IsPlayerTribe(band.Id) && game.Known("stores") ? 0.98 : 0.95);
+            if (game.GuidedForagerEconomy) result.EndingFood = game.GuidedFoodAfterSpoilage(band, food);
             result.Spoilage = food - result.EndingFood;
+            if (game.GuidedStorageEnabled)
+            {
+                GuidedStorageLimit capacity = game.GuidedStorageCapacityForPopulation(band, result.EndingPopulation);
+                result.StorageFoodLoss += Math.Max(0, result.EndingFood - capacity.Food);
+                result.StorageSaltLoss = Math.Max(0, result.EndingSalt - capacity.Salt);
+                result.StorageWoodLoss = Math.Max(0, result.EndingWood - capacity.Wood);
+                result.EndingFood = Math.Min(result.EndingFood, capacity.Food);
+                result.EndingSalt = Math.Min(result.EndingSalt, capacity.Salt);
+                result.EndingWood = Math.Min(result.EndingWood, capacity.Wood);
+            }
             result.NetFood = result.EndingFood - band.Food;
             return result;
         }

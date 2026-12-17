@@ -108,11 +108,11 @@ namespace Clio.Desktop
             {
                 // The course still passes through each true shared corner. Low
                 // tension softens angular joins without moving it into hex centers.
-                DrawRiverBank(g, path, width * 1.6f, Color.FromArgb(50, 174, 190, 156), .55f);
-                DrawRiverBank(g, path, width * .76f, Color.FromArgb(178, 235, 225, 199), .22f);
-                using (Pen banks = new Pen(Color.FromArgb(193, 72, 92, 87), width + 1.1f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawPath(banks, path);
-                using (Pen water = new Pen(Color.FromArgb(235, 157, 187, 191), width) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawPath(water, path);
-                using (Pen current = new Pen(Color.FromArgb(104, 227, 233, 219), Math.Max(.5f, width * .22f))) g.DrawPath(current, path);
+                DrawRiverBank(g, path, width * 1.6f, Color.FromArgb(50, 145, 157, 112), .55f);
+                DrawRiverBank(g, path, width * .76f, Color.FromArgb(178, 213, 191, 149), .22f);
+                using (Pen banks = new Pen(Color.FromArgb(193, 56, 73, 66), width + 1.1f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawPath(banks, path);
+                using (Pen water = new Pen(Color.FromArgb(235, 133, 157, 156), width) { StartCap = LineCap.Round, EndCap = LineCap.Round }) g.DrawPath(water, path);
+                using (Pen current = new Pen(Color.FromArgb(104, 202, 213, 185), Math.Max(.5f, width * .22f))) g.DrawPath(current, path);
                 if (width > 2.4f)
                     for (int i = 1; i < points.Length; i++)
                     {

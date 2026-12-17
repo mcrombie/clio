@@ -195,7 +195,9 @@ namespace Clio.Desktop
             bool chosen = councilVoice == profile.Id;
             if (Art.PaperMode) MapPaper.Surface(g, box, false, chosen);
             else Art.Panel(g, box, chosen ? Color.FromArgb(44, 52, 46) : Color.FromArgb(21, 31, 34), false);
-            AdviserPortraits.Draw(g, new RectangleF(box.X + 8, box.Y + 18, 64, 64), profile.Id, chosen ? Art.Gold : Art.Muted);
+            Advisory currentReport = councilMeet ? null : adviserReports.FirstOrDefault(a => a.Key == adviserKey);
+            AdviserPortraits.Draw(g, new RectangleF(box.X + 8, box.Y + 18, 64, 64), profile.Id, chosen ? Art.Gold : Art.Muted,
+                AdviserExpressionPolicy.ForCouncil(game, currentReport, profile.Id));
             Typography.Draw(g, profile.Name, new RectangleF(box.X + 83, box.Y + 8, 143, 48), 21, chosen ? Art.Gold : Art.Ink, TypeRole.Heading);
             Typography.Draw(g, profile.Title, new RectangleF(box.X + 84, box.Y + 60, 142, 34), 14, Art.Muted, TypeRole.Annotation);
             CounsellorId voice = profile.Id;

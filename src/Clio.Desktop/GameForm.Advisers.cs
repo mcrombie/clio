@@ -161,7 +161,8 @@ namespace Clio.Desktop
             buttons.RemoveAll(b => b.Bounds.IntersectsWith(box));
             Art.Panel(g, box, Color.FromArgb(26, 37, 39), false);
             Art.Line(g, ink, 2, box.X, box.Y + 10, box.X, box.Bottom - 10);
-            AdviserPortraits.Draw(g, new RectangleF(box.X + 12, box.Y + 13, 44, 44), voice, ink);
+            AdviserPortraits.Draw(g, new RectangleF(box.X + 12, box.Y + 13, 44, 44), voice, ink,
+                AdviserExpressionPolicy.ForCouncil(game, report, voice));
             Typography.Line(g, profile.Name, new RectangleF(box.X + 69, box.Y + 11, box.Width - 116, 27), 19, ink, TypeRole.Heading, true);
             string sentence = AdviserCueSentence(report);
             RectangleF summary = new RectangleF(box.X + 69, box.Y + 42, box.Width - 83, 51);

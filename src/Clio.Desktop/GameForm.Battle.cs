@@ -46,6 +46,9 @@ namespace Clio.Desktop
         private void IssueBattleOrder(string command)
         {
             if (!BattleOverlayActive) return;
+            // A manual battle order means the watcher is commanding this fight.
+            // Closing a finished result only dismisses it; autoplay carries on.
+            if (!guidedAutoplayExecuting && command != "battle-close") StopGuidedAutoplay("You command the battle. Autoplay is off.");
             battleLocalHint = ""; BattleCommand(command); battleLocalHint = status ?? ""; buttons.Clear(); Invalidate();
         }
 
@@ -96,7 +99,7 @@ namespace Clio.Desktop
             if (!BattleOverlayActive) return false;
             PrepareBattleView();
             if (e.Control && e.KeyCode == Keys.S) SaveStory();
-            else if (e.KeyCode == Keys.P) { StopAutoplay("You command the battle."); Invalidate(); }
+            else if (e.KeyCode == Keys.P) { StopAutoplay("You command the battle."); StopGuidedAutoplay("You command the battle. Autoplay is off."); Invalidate(); }
             else if (e.KeyCode == Keys.Escape) { battleHelpOpen = false; battleLocalHint = game.Battle.Phase == BattlePhase.Finished ? "Select Return to campaign to continue." : "Use Retreat to withdraw, or finish the battle before returning to the campaign."; Invalidate(); }
             else if (e.KeyCode == Keys.H || e.KeyCode == Keys.F1) { battleHelpOpen = !battleHelpOpen; Invalidate(); }
             else if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)

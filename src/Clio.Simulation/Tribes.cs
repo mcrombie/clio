@@ -111,7 +111,7 @@ namespace Clio.Simulation
         {
             if (GuidedOpening) return actorId == Player.Id && CanGuidedMoveToCell(target);
             Band actor = Bands.Find(b => b.Id == actorId);
-            return !BattleLocked && actor != null && CanControlBand(actorId) && ActionsFor(actorId) > 0 && !IsOver && target >= 0 && target < World.Cells.Length &&
+            return !BattleLocked && actor != null && CanControlBand(actorId) && ActionsFor(actorId) > 0 && CanBandMoveAgain(actorId) && !IsOver && target >= 0 && target < World.Cells.Length &&
                 World.Cells[target].IsLand && World.Cells[actor.CellId].Neighbors.Contains(target) &&
                 (Rules == SimulationRules.Classic || Explored.Contains(target) && !EncounterRules.HostileAt(this, target, actorId)) &&
                 (!TerrainTravelEnabled || Explored.Contains(target) && TravelRules.MoveCost(this, actor, actor.CellId, target) <= ActionsFor(actorId) &&

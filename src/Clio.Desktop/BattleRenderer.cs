@@ -23,7 +23,7 @@ namespace Clio.Desktop
         internal void Prepare(Game game, IEnumerable<int> ids, int center, RectangleF area)
         {
             int[] ordered = ids.OrderBy(i => i).ToArray();
-            string key = center + ":" + String.Join(",", ordered);
+            string key = center + ":" + String.Join(",", ordered) + ":" + game.ForestDensityEnabled;
             if (world == game.World && regionKey == key && bounds == area) return;
             world = game.World; regionKey = key; bounds = area; cells.Clear();
             if (ground != null) { ground.Dispose(); ground = null; }
@@ -101,7 +101,8 @@ namespace Clio.Desktop
                             clearance.Union(riverLines);
                         }
                         foreach (ProjectedCell cell in cells.Values.OrderBy(c => c.Center.Y))
-                            terrain.DrawRelief(g, cell, game.World.Seed, "Spring", true, new TerrainReliefContext { RiverClearance = clearance });
+                            terrain.DrawRelief(g, cell, game.World.Seed, "Spring", true, new TerrainReliefContext { RiverClearance = clearance,
+                                ForestDensityEnabled = game.ForestDensityEnabled, ForestDensity = ForestEcology.Density(game.World, cell.Cell) });
                     }
                 }
                 foreach (ProjectedCell cell in cells.Values)

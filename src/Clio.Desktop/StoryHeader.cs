@@ -8,15 +8,15 @@ using Clio.Simulation;
 namespace Clio.Desktop
 {
     /// <summary>
-    /// A saved story's header: the settings it was founded with and its decision record. CLIO-STORY-16
-    /// writes named key=value lines ended by a blank line. Version 15 introduced this format;
-    /// earlier versions stored the same values by
-    /// position, each version appending to the last, so one frozen key order reads all of them.
+    /// A saved story's founding settings and decision record. Since version 15,
+    /// named key=value lines end with a blank line; version 16 added the optional
+    /// guided flag. Earlier versions stored values by position, each appending
+    /// to the last, so one frozen key order reads all of them.
     /// </summary>
     internal sealed class StoryHeader
     {
-        internal const string CurrentVersion = "CLIO-STORY-16";
-        private const int CurrentVersionNumber = 16;
+        internal const string CurrentVersion = "CLIO-STORY-23";
+        private const int CurrentVersionNumber = 23;
         private const int FirstNamedVersion = 15;
         private const int MaximumNameLength = 40;
 

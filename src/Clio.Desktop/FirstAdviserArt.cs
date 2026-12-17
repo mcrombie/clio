@@ -43,7 +43,7 @@ namespace Clio.Desktop
             }
         }
 
-        internal static void Draw(Graphics g, RectangleF bounds)
+        internal static void Draw(Graphics g, RectangleF bounds, AdviserExpression expression = AdviserExpression.Serious)
         {
             if (bounds.Width <= 0 || bounds.Height <= 0) return;
             float side = Math.Min(bounds.Width, bounds.Height);
@@ -51,7 +51,7 @@ namespace Clio.Desktop
                 bounds.Y + (bounds.Height - side) / 2, side, side);
             float inset = Math.Max(1, side * .025f);
             RectangleF drawing = RectangleF.Inflate(paper, -inset, -inset);
-            Bitmap image = Portrait();
+            Bitmap image = AdviserExpressionArt.Portrait("first-adviser", expression) ?? Portrait();
             GraphicsState state = g.Save();
             try
             {

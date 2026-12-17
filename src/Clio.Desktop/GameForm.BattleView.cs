@@ -8,7 +8,7 @@ namespace Clio.Desktop
 {
     public sealed partial class GameForm
     {
-        private static readonly RectangleF BattleHelpBounds = new RectangleF(41, 132, 360, 345);
+        private static readonly RectangleF BattleHelpBounds = new RectangleF(41, 165, 360, 458);
 
         private void DrawBattle(Graphics g)
         {
@@ -43,16 +43,34 @@ namespace Clio.Desktop
                 Button(g, battleHelpOpen ? "Hide help" : "How to play [H]", 1080, 26, 165, 38, delegate { battleHelpOpen = !battleHelpOpen; Invalidate(); }, battleHelpOpen, false);
                 MapTip("Read deployment, terrain, combat and retreat rules. No action is spent.");
             }
-            if (autoplay)
+            if (autoplay || GuidedAutoplayRunning)
             {
-                Button(g, "Take control [P]", 1258, 26, 174, 38, delegate { StopAutoplay("You command the battle."); Invalidate(); }, true, false);
-                MapTip("Pause automatic play and command the battle yourself.");
+                Button(g, "Take control [P]", 1258, 26, 174, 38, delegate { StopAutoplay("You command the battle."); StopGuidedAutoplay("You command the battle. Autoplay is off."); Invalidate(); }, true, false);
+                MapTip(GuidedAutoplayRunning ? "Autoplay is fighting this battle. Turn it off and command the battle yourself." : "Pause automatic play and command the battle yourself.");
             }
             Button(g, "Save", 1445, 26, 105, 38, SaveStory, false, false);
             MapTip("Save the story with this exact battle state, including deployment and tactical orders [Ctrl+S].");
             Art.Line(g, Art.Border, 1, 24, 97, 1576, 97);
             DrawBattleSideLabel(g, battle.PlayerName, 39, 121, BattleFriendly, 0);
-            DrawBattleSideLabel(g, battle.EnemyName, 1188, 121, BattleEnemy, 1);
+            DrawBattleSideLabel(g, BattleEnemyLabel(), 1188, 121, BattleEnemy, 1);
+        }
+
+        private string BattleEnemyLabel()
+        {
+            BattleState battle = game.Battle;
+            if (!game.FantasyPeoplesEnabled) return battle.EnemyName;
+            FantasyPeople[] peoples = battle.Formations.Where(f => f.Side == 1 && f.SourceKind == UnitKind.Band)
+                .Select(f => game.Bands.FirstOrDefault(b => b.Id == f.SourceId)).Where(b => b != null)
+                .Select(b => game.PeopleOf(b)).Distinct().ToArray();
+            string[] labels = peoples.Select(p => p == FantasyPeople.Goblin ? "Goblins" : p == FantasyPeople.Dwarf ? "Dwarves" :
+                p == FantasyPeople.Elf ? "Elves" : "Humans").ToArray();
+            return labels.Length == 0 ? battle.EnemyName : String.Join(" / ", labels) + " \u00b7 " + battle.EnemyName;
+        }
+
+        private bool BattleHasGoblinRaiders()
+        {
+            return game.FantasyPeoplesEnabled && game.Battle.Formations.Any(f => f.Side == 1 && f.SourceKind == UnitKind.Band &&
+                game.Bands.Any(b => b.Id == f.SourceId && game.PeopleOf(b) == FantasyPeople.Goblin));
         }
 
         private void DrawBattleSideLabel(Graphics g, string name, float x, float y, Color ink, int side)
@@ -96,7 +114,7 @@ namespace Clio.Desktop
             if (formation.SourceKind == UnitKind.Band)
             {
                 Band band = game.Bands.FirstOrDefault(b => b.Id == formation.SourceId);
-                if (band != null) UnitArt.DrawBandParty(g, band, center, size, selected, false, false, game.TribeOf(band.Id));
+                if (band != null) UnitArt.DrawBandParty(g, band, center, size, selected, false, false, game.TribeOf(band.Id), game.PeopleOf(band));
             }
             else
             {
@@ -175,10 +193,12 @@ namespace Clio.Desktop
         private void DrawBattleHelp(Graphics g)
         {
             Art.Panel(g, BattleHelpBounds, Art.PanelColor, true);
-            Typography.Line(g, "Battle essentials", new RectangleF(59, 145, 270, 35), 28, Art.Ink, TypeRole.Heading, true);
-            Button(g, "×", 355, 146, 27, 27, delegate { battleHelpOpen = false; Invalidate(); }, false, false);
-            string text = "Deployment: select your formation and click an empty gold hex.\n\nEach formation gets 3 actions per round. Open land costs 1; forest, wetland and ice 2; mountains and river crossings 3.\n\nAdjacent attacks cost 1 action. Higher ground, forest, flanking and defending affect damage. Hover before striking.";
-            Typography.Draw(g, text, new RectangleF(59, 188, 324, 271), 17, Art.Ink, TypeRole.Body);
+            bool goblins = BattleHasGoblinRaiders();
+            Typography.Line(g, goblins ? "Goblin raiders" : "Battle essentials", new RectangleF(59, 178, 270, 35), 28, Art.Ink, TypeRole.Heading, true);
+            Button(g, "×", 355, 179, 27, 27, delegate { battleHelpOpen = false; Invalidate(); }, false, false);
+            string text = (goblins ? "Goblin raiders have reached your people. Defend here, retreat, or use Auto-resolve to resolve the fighting.\n\n" : "") +
+                "Deployment: select your formation and click an empty gold hex.\n\nEach formation gets 3 actions per round. Open land costs 1; forest, wetland and ice 2; mountains and river crossings 3.\n\nAdjacent attacks cost 1 action. Higher ground, forest, flanking and defending affect damage. Hover before striking.";
+            Typography.Draw(g, text, new RectangleF(59, 221, 324, 380), 17, Art.Ink, TypeRole.Body);
         }
 
         private void DrawBattleResult(Graphics g)

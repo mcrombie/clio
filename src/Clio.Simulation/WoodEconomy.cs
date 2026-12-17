@@ -36,7 +36,9 @@ namespace Clio.Simulation
             double amount;
             switch (cell.Terrain)
             {
-                case Terrain.Forest: amount = 18; break;
+                case Terrain.Forest:
+                    amount = 18 * (game.ForestDensityEnabled ? ForestEcology.WoodYieldScale(ForestEcology.Density(game.World, cell)) : 1);
+                    break;
                 case Terrain.Wetland: amount = 12; break;
                 case Terrain.Hills:
                 case Terrain.Grassland: amount = 6; break;

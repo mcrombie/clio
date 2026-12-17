@@ -187,6 +187,9 @@ namespace Clio.Simulation
         private string BeginRegionalBattle(UnitKind attackerKind, int attackerId, UnitKind defenderKind, int defenderId)
         {
             if (battle != null) return "Finish the current battle before another engagement.";
+            if (FantasyRelationsEnabled && attackerKind == UnitKind.Band && defenderKind == UnitKind.Band &&
+                FantasyPair(attackerId, defenderId) != null && !FantasyAtWar(attackerId, defenderId))
+                SetFantasyWar(attackerId, defenderId, "An attack broke the peace between these peoples.");
             UnitFrame attacker = Frame(attackerKind, attackerId), defender = Frame(defenderKind, defenderId);
             bool playerAttacks = BattlePlayerUnit(attackerKind, attackerId);
             BattleState next = new BattleState { Id = ++battleSequence, Turn = Turn, Round = 0, RoundLimit = 12,
@@ -249,7 +252,7 @@ namespace Clio.Simulation
                     Encounters.Wars.Add(EncounterState.Pair(attackerId, targetedAnimal.OwnerId));
             }
             next.Messages.Add("Deploy on highlighted ground. Each formation has 3 tactical action points per round; these parties remain part of their original world units.");
-            if (next.Participants.Count > 2) next.Messages.Add("Nearby bands of the same people have joined as support.");
+            if (next.Participants.Count > 2) next.Messages.Add(FantasyRelationsEnabled ? "Nearby allied bands have joined as support." : "Nearby bands of the same people have joined as support.");
             battle = next;
             return "A regional battle begins between " + next.PlayerName + " and " + next.EnemyName + ". Deploy your formations or choose automatic resolution.";
         }
@@ -300,6 +303,21 @@ namespace Clio.Simulation
                 if (state.Participants.Any(p => p.Before.Kind == UnitKind.Band && p.Before.Id == support.Id)) continue;
                 if (side == 0 && !IsPlayerTribe(support.Id)) continue;
                 AddBattleParticipant(state, Frame(UnitKind.Band, support.Id), side);
+            }
+            if (FantasyRelationsEnabled && side == 0 && IsPlayerTribe(owner))
+            {
+                int enemy = state.AttackerSide == side ? state.DefenderId : state.AttackerId;
+                UnitKind enemyKind = state.AttackerSide == side ? state.DefenderKind : state.AttackerKind;
+                foreach (int id in GuidedFantasyBandIds.OrderBy(id => id))
+                {
+                    Band ally = Bands[id]; FantasyRelationState promise = FantasyPair(owner, id);
+                    if (enemyKind != UnitKind.Band || promise == null || !promise.Alliance || promise.War || !GuidedHasMetPeople(id) ||
+                        ally.Population <= 0 || !FantasyAtWar(id, enemy) || !cells.Contains(ally.CellId) ||
+                        !(ally.CellId == primary.Cell || World.Cells[primary.Cell].Neighbors.Contains(ally.CellId)) ||
+                        state.Participants.Any(p => p.Before.Kind == UnitKind.Band && p.Before.Id == id)) continue;
+                    if (state.Participants.Count(p => p.Side == side) >= Math.Min(3, zoneSize)) break;
+                    AddBattleParticipant(state, Frame(UnitKind.Band, id), side);
+                }
             }
         }
 
@@ -461,6 +479,13 @@ namespace Clio.Simulation
         {
             if (!battle.Pieces.Any(p => p.Side == 0 && p.Alive)) FinishBattle(1, false);
             else if (!battle.Pieces.Any(p => p.Side == 1 && p.Alive)) FinishBattle(0, false);
+            else if (FantasyRelationsEnabled && guidedFirstRaidTurn == battle.Turn && battle.AttackerKind == UnitKind.Band &&
+                battle.AttackerId == GuidedGoblinBandId)
+            {
+                BattleFormation[] raiders = battle.Pieces.Where(p => p.SourceKind == UnitKind.Band && p.SourceId == GuidedGoblinBandId).ToArray();
+                if (raiders.Sum(p => p.Count) <= Math.Max(2, (int)Math.Ceiling(raiders.Sum(p => p.StartingCount) * .3)))
+                { battle.Messages.Add("The battered raiders break off the attack. Survivors may yet bargain, regroup, or return as enemies."); FinishBattle(0, false); }
+            }
         }
 
         private void FinishBattle(int winner, bool retreat)
@@ -537,11 +562,17 @@ namespace Clio.Simulation
             }
             ReleaseOwnerlessCompanions(); ReconcileTribe(false);
             if (GatheringsEnabled) ReconcileGatherings(false);
+            FinishFantasyRelationshipBattle(state);
         }
         public string BattleClose()
         {
             if (battle == null || battle.Phase != BattlePhase.Finished) return "Resolve the battle before returning to the world.";
             string summary = battle.Result.Summary; battle = null;
+            if (FantasyPeoplesEnabled)
+            {
+                foreach (Band band in Bands) NormalizeGuidedStorage(band);
+                PromoteGuidedSurvivor(); UpdateGuidedSocialContact();
+            }
             return battleTurnPending ? ResumeTacticalTurn() : summary;
         }
     }

@@ -376,7 +376,7 @@ namespace Clio.Simulation
             List<int> path = new List<int>();
             if (GatheringRoute(band, destination, known, path) < 0 || path.Count == 0) return false;
             int next = path[0], move = TravelRules.MoveCost(this, band, band.CellId, next);
-            if (move > remaining || band.Food - band.Population * .15 < GatheringFoodNeed(band) * 1.5) return false;
+            if (move > remaining || !CanBandMoveAgain(band.Id) || band.Food - band.Population * .15 < GatheringFoodNeed(band) * 1.5) return false;
             MoveSaltBand(band, next); spent = move; return true;
         }
         internal AutoplayDecision GatheringAutoplay(Band band)
@@ -393,7 +393,7 @@ namespace Clio.Simulation
             List<int> path = new List<int>(); int cost = GatheringRoute(band, state.CellId, GatheringKnown(band), path);
             if (state.Status == GatheringStatus.ReturnPlanned && Turn < state.ReturnDueTurn - Math.Max(1, cost) - 2) return null;
             string command, reason;
-            if (path.Count > 0 && cost >= 0 && TravelRules.MoveCost(this, band, band.CellId, path[0]) <= ActionsFor(band.Id))
+            if (path.Count > 0 && cost >= 0 && CanBandMoveAgain(band.Id) && TravelRules.MoveCost(this, band, band.CellId, path[0]) <= ActionsFor(band.Id))
             { command = "move:" + path[0]; reason = "Honor the accepted gathering at its remembered place."; }
             else if (cost == 0)
             { command = band.Food < GatheringFoodNeed(band) * 5 ? "forage" : "wait"; reason = "Keep the host at the agreed meeting place while its guest travels."; }

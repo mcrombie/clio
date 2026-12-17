@@ -194,7 +194,9 @@ namespace Clio.Desktop
             Typography.Label(g, "Semiautomatic / Turn " + game.Turn, new RectangleF(186, 126, 1188, 24), 12, Art.Gold, 1);
             Typography.Line(g, story.Title, new RectangleF(183, 164, 1192, 59), 40, Art.Ink, TypeRole.Display, true);
             Button(g, "\u00d7", 1388, 126, 34, 32, PauseStoryDecision, false, false);
-            AdviserPortraits.Draw(g, new RectangleF(189, 242, 186, 186), story.Voice, Art.Gold);
+            AdviserPortraits.Draw(g, new RectangleF(189, 242, 186, 186), story.Voice, Art.Gold,
+                AdviserExpressionPolicy.ForSecondAdviser(game, story.Voice == CounsellorId.Stores ? "stores" :
+                    story.Voice == CounsellorId.Memory ? "paths" : story.Voice == CounsellorId.Bonds ? "peace" : "watch", 0));
             CounsellorProfile profile = CouncilPerspectives.Profile(story.Voice);
             Typography.Line(g, profile.Name, new RectangleF(191, 430, 184, 32), 21, Art.Gold, TypeRole.Heading, true, StringAlignment.Center);
             Typography.Line(g, profile.Title, new RectangleF(178, 466, 210, 25), 16, Art.Muted, TypeRole.Annotation, true, StringAlignment.Center);

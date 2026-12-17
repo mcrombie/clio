@@ -1,4 +1,247 @@
-# Validation record — 2026-09-09
+# Validation record
+
+## December 17, 2026 — code review and persistence refactor
+
+The review concentrated on save/replay, command dispatch, guided autoplay and movement integration, and build/test reliability in the existing working checkout. The checkout already contained substantial uncommitted gameplay work. No simulation source or gameplay rule changed in this review. Candidate binaries are in `build/review-refactor-20261217`; the stable launcher still selects `autoplay-51`.
+
+### Findings and changes
+
+| Priority | Finding | Result |
+| --- | --- | --- |
+| P2 | `ReadStory` stopped autoplay before opening, parsing or replaying a save. A rejected load left the original story in place but prevented the load dialog from resuming its autoplay. | Timer shutdown now follows successful replay and metadata validation. Regression checks cover invalid headers and metadata, failed replay after a valid command, size/count limits, missing files, and a pending decision preview. The regression failed against the untouched baseline and passed after the fix. |
+| P2 | Combining focused build switches used an `elseif` chain, silently skipping some requested suites. | Every selected focused suite now runs; `-Test` still runs the complete suite once. A combined journey/agriculture/harvest run exercised all three. |
+| P2 | Five previously documented desktop harnesses fail on the baseline. Some assume old save headers; others fail while preparing or interacting with their gameplay fixtures. | Reproduced before editing production code. These remain open, as detailed below; this review does not claim an entirely green desktop suite. |
+| P3 | File handling and the full recorded-command parser lived in the main window class, making persistence checks depend on Forms. File limits were repeated at read and write sites. | [`StoryFile`](../src/Clio.Desktop/StoryFile.cs) owns bounded reading and atomic replacement; [`StoryCommands`](../src/Clio.Desktop/StoryCommands.cs) owns dispatch, with [`GatheringCommands`](../src/Clio.Desktop/GatheringCommands.cs) supplying syntax validation. The existing window entry points delegate to these classes, preserving the command vocabulary and replay behavior. |
+| P3 | Isolated builds required editing the script's output path, and rendering assumed the ignored artifacts directory already existed. | `build.ps1 -Build <folder-name>` selects a sibling output directory, and `-Render` creates its artifact directory. `-NoPublish` keeps the launcher unchanged. |
+
+The redundant guided presentation reset after a successful load was removed. File size checking and reading now use the same open handle. The architecture guide now describes the actual V23 writer and guided autoplay behavior.
+
+### Verification
+
+The complete **unchanged simulation source passed 485,166 assertions across 29 suites** in the baseline build (290.90 seconds). The candidate compiled without warnings and passed the requested focused simulation suites: journeys/promises **205**, agriculture **47**, harvest legacy **57**. Because simulation source was unchanged, the full core suite was not repeated after the desktop refactor.
+
+Candidate desktop and persistence checks:
+
+| Suite | Checks |
+| --- | ---: |
+| Story file handling, replacement, limits, V1–V23 headers and command replay | 48 |
+| Autoplay policy | 523 |
+| Autoplay UI, including rejected-load isolation | 194 |
+| Journey autoplay | 45 |
+| Fantasy diplomacy | 61 |
+| Guided journeys | 51 |
+| Guided journey replay | 73 |
+| Guided journey path | 10 |
+| Agriculture replay | 184 |
+| Fantasy story replay | 490 |
+| Harvest legacy UI | 104 |
+| Farming UI | 64 |
+| **Total** | **1,847** |
+
+The native smoke run also passed: six pages and event renders, map picking, exact-pixel fog/privacy checks, save replay, save replacement and invalid-load isolation. These were offscreen checks; no live foreground game or Unity build was exercised. New file tests verify preservation of an existing save when validation or replacement fails, including a locked destination. Interrupted writes and disk-full behavior remain untested.
+
+The baseline files, source hashes, logs, isolated saves and offscreen renders are under `artifacts/refactor-review-20261217/`. Reproduce the main checks with:
+
+```powershell
+.\build.ps1 -Build review-local -Test -NoPublish
+.\tools\test-story-persistence.ps1 -Build review-local
+.\tools\test-guided-autoplay.ps1 -Build review-local
+```
+
+Run the other desktop scripts with the same explicit `-Build review-local`; their historical defaults do not necessarily test the current source.
+
+### Remaining baseline failures
+
+These are the first failures observed in the five runners already listed in the September 16 record. Their later assertions are therefore not verified by this review.
+
+| Runner | First failing assertion |
+| --- | --- |
+| `tools/test-guided-desktop.ps1` | `Save uses V18.` (`GuidedDesktopChecks.cs`, current writer is V23) |
+| `tools/test-fantasy-opening.ps1` | `WriteStory emits the V19 header.` (`FantasyOpeningDesktopChecks.cs`) |
+| `tools/test-fantasy-commitment-ui.ps1` | `Accept dispatches the exact multi-colon command and spends one influence.` |
+| `tools/test-guided-agriculture-intro-ui.ps1` | `The harvest report offers a route or growing-ground link.` |
+| `tools/test-counsel-desktop.ps1` | `Fixture reaches a later ecological report.` (`GuidedPointerChecks.cs`; preceding adviser-expression checks pass) |
+
+The header assertions need to distinguish the current writer from deliberately constructed legacy fixtures. The other three failures need fixture and interaction investigation before making a broader desktop-release claim. The separate passing replay suites above cover actual recorded commands and compatibility boundaries, but do not replace those missing checks.
+
+## September 16, 2026 — autoplay-51
+
+Auto governance is replaced by an **Autoplay** toggle with five playstyles, and every band now enters one hex per movement point each turn. The launcher selects `build/autoplay-51`.
+
+The full simulation suite passes **485,166 assertions** in all 29 suites. The new movement-points suite passes 654 of them. It covers the band rules, independent peoples, redirecting and repeating a walk, adjacent arrival, same-turn refusal, a displaced band replanning, two movement points, a multi-turn report journey and exact replay. It also runs the older band autoplay for 40 turns on three seeds and confirms every order makes progress and no band enters two hexes in a turn. Map-dependent fixtures print which ones found a suitable place; all did in this run.
+
+Desktop checks on the final build:
+
+| Suite | Checks |
+| --- | --- |
+| Autoplay policy, five styles through turn 16 | 523 |
+| Autoplay UI: toggle, style list, preview, waiting, first evening, hex travel, save/load | 173 |
+| Journey autoplay | 45 |
+| Fantasy diplomacy | 61 |
+| Guided journeys | 51 |
+| Guided journey replay | 73 |
+| Guided journey path | 10 |
+| Agriculture replay | 184 |
+| Fantasy story replay | 490 |
+| Harvest legacy UI | 104 |
+| Farming UI | 64 |
+
+Five recorded 30-turn campaigns, one per style, ran on the default seed with no interaction beyond one scripted promise acceptance. All survived to turn 31 with no stalled or ineffective orders. Each won its one battle and met one to three peoples. Four completed a promise; Defensive accepted none. All ended with 34–44 influence unspent, a tuning question recorded in [Future development](FUTURE_DEVELOPMENT.md). Results are in `artifacts/autoplay-campaign-audit/summary.md`.
+
+Tests changed with the feature: five governor harnesses and three tools were replaced by `tools/test-guided-autoplay.ps1`, `tools/test-journey-autoplay.ps1` and `tools/audit-autoplay-campaigns.ps1`. Existing fixtures that assumed instant regional travel now walk the route, and four stale save-header assertions now read the current header.
+
+Known gaps. Five desktop harnesses (agriculture intro UI, fantasy commitment UI, fantasy opening, guided desktop, counsel desktop) still fail; the same failures occur on the untouched learning-50 build and were not investigated here. Closing a finished battle's result no longer turns autoplay off; that last change was compiled and the autoplay suites rerun, but no focused battle test covers it. Stories saved by autoplay-51 record `enable-movement-points` and cannot be opened by learning-50. No live foreground window was driven.
+
+## September 14, 2026 — learning-50
+
+The V23 harvest-learning release compiles with **57 focused core assertions passing**. Coverage includes an actually observed positive harvest, explicit optional opening/postponement, one-time resolution, pure fixed-price quotes, stale or unavailable choices, exact local/carried costs, habitat-specific future seed savings and collection windows, a site-local capacity upgrade, real gift conservation and skill exchange, and peace/proximity guards on reciprocal aid. The final cost-display checks distinguish the next sowing forecast from food already paid for an existing crop. The optional discussion's reused three-turn cooldown was removed after minor choices kept renewing it; an existing mandatory decision still prevents opening.
+
+The focused UI harness passes **104 checks** with **eight reviewed offscreen renders**, including the natural harvest entry, three direct-choice cards, ideology/tooltips, free postponement and reopening, exact open-quote save/load, receipts and a controlled nearby-sharing case. The sharing fixture explicitly supplies a peaceful adjacent recipient with food capacity and unequal plant knowledge; it verifies a real 45-food transfer and one-influence payment through the card. It is not a claim that this contact occurred naturally in the campaign comparisons. [UI harness](../tools/test-guided-harvest-legacy-ui.ps1), [sharing render](../artifacts/guided-harvest-legacy-ui/08-nearby-sharing.png).
+
+Two real recorded mixed-plot paths supplied the first available checkpoints at turns **16** and **20** after the cooldown correction. Deferral, teaching and storage produced **six actual short continuations**, each using the same policy for sixteen ordinary commands and resolving any already pending outcome. All survived, conserved measured crop food and reloaded to the same measured state and command record. Teaching nearly repaid its meal over two later sowings in the returned context. Extra storage prevented no overflow in this short window; its wood cost caused an additional fuel-driven Gather there. Sharing was naturally unavailable: the resident's known goblin band was dead, and the returned path's goblins were remote and at war. No contact or resource fixture was inserted into these campaigns. [Comparison and attribution limits](HARVEST_LEARNING_EXPERIMENTS.md).
+
+A separate **unchanged V22 compatibility pair** loaded one actual final cultivation save in separate harvest-49 and learning-50 processes without inserting an opt-in or changing its header. Turn 41, population 91, influence, every band's resources/positions/population, crop-site timing/resources/capacity/costs, and the recorded commands matched exactly using round-trip numeric snapshots. Harvest learning remained disabled. This complements, rather than conflates with, the new V23 founding comparisons. [Exact compatibility record](../artifacts/harvest-legacy-audit/legacy-compatibility.txt).
+
+Reproduce with `build.ps1 -HarvestLegacyTest -NoPublish`, `tools/test-guided-harvest-legacy-ui.ps1`, and `tools/audit-harvest-legacy.ps1` (`-LegacyOnly` for just the old-save pair). This iteration did **not** rerun a broad simulation or legacy suite. The two contexts do not establish long-run balance, storage's lifetime value or naturally available sharing in other campaigns. Files and muted preferences are isolated under `artifacts/`; no live player save was overwritten. Earlier dated sections below retain their original release evidence and scope.
+
+## September 14, 2026 — harvest-49
+
+The optional cultivation module compiles with the desktop. Focused simulation checks pass **47 assertions** for delayed local harvests, attendance, bounded stores, absence, automatic household withdrawals, exact food/wood accounting, standing planting, local seed funding, pure forecasts and woodland promises. A dedicated replay harness passes **180 checks** through legitimate turn-30 play, including six identical continuation turns after loading. V21 and agriculture-free V22 stories retain the old economy.
+
+The Farming sheet passes **64 focused UI checks** with ten offscreen renders. An additional **90 checks** cover the real four-choice opening at normal and minimum window sizes, ideology preview, number-4 deferral, the governor's ten-second override, a first harvest queued behind a simultaneous hunt, the actual map marker, direct map and ledger links, and the final full-pack/expiring-crop governor boundaries. Review exposed clipped four-card text; larger compact cards, shorter costs and full tooltips corrected it. A suspected turn-18/turn-16 replay mismatch was a misread small screenshot; exact saved/restored snapshots and the independent command count agreed on turn 16.
+
+The comparative audit used 16 initial real 40-turn campaigns plus 11 focused reruns after evidence-driven governor fixes. All **27 recorded campaigns** survived, conserved measured crop transfers and reloaded to the same measured state. The comparisons exposed paid gathering before free collection, repeated returns without collection, and departure before standing resow. Those were corrected without increasing crop yields. The last full-pack return guard is covered by a focused policy fixture rather than claiming another campaign sweep. These are two-seed comparisons, not proof of universal long-run balance. [Results and limits](AGRICULTURE_EXPERIMENTS.md).
+
+Reproduce with `build.ps1 -AgricultureTest -NoPublish`, `tools/test-guided-agriculture-ui.ps1`, `tools/test-guided-agriculture-intro-ui.ps1`, `tools/test-guided-agriculture-replay.ps1`, and `tools/audit-agriculture-campaigns.ps1`. Screenshots, command logs, synthetic fixtures, saves and muted voice preferences remain under `artifacts/`. No live save or running game was changed. The stable desktop launcher selects the tested `harvest-49` build; subsequent experiments use `-NoPublish` until ready.
+
+## September 14, 2026 — journeys-48
+
+The simulation and desktop compile with V21 journey and promise opt-ins. The two focused simulation suites pass 205 assertions (128 journeys, 77 promises), covering all four seeds' real contact routes, partial and completed obligations, exact resource use, protected woodland, deadlines, and older-story isolation. `build.ps1 -JourneyTest` runs only these two suites; no broad legacy suite was rerun for this iteration.
+
+The final promise checks also cover full dwarven stores at the deadline: partial delivery or arrival with the entire unpaid balance permits a cancellation without reward or penalty. Existing transfers remain delivered. An absent untouched promise, empty-handed arrival, or a recipient with room still incurs the ordinary failure penalty.
+
+`tools/test-guided-journeys.ps1` passes 51 interface checks with five reviewed renders. `tools/test-guided-journey-path.ps1` passes 10 targeted graph checks for the known-detour/unknown-shortcut case and a visit across a regional border. Previews now share the actual movement path, expose only its known prefix and distinguish a known arrival from a fully known route.
+
+`tools/test-guided-journey-replay.ps1` passes 67 checks using 36 ordinary recorded commands through turn 12: nearby promise acceptance, partial delivery, completion, exact state/report archive replay, V20 opt-out preservation and zero-influence delivery/cancellation. The replay campaign does not force resources or NPC positions. Separate UI admission fixtures are explicitly controlled.
+
+`tools/test-fantasy-commitment-ui.ps1` passes 71 checks with ten reviewed renders, covering offers, progress, meal accounting, adviser links that do not spend influence, the protected-woodland Gather warning, full dwarven stores, and a ledger that stays open after delivery. `tools/test-journey-governors.ps1` passes 45 focused policy checks for food reserves, promise priorities, route intervals and legacy behavior.
+
+Three 30-turn recorded campaign audits survived without stalled orders or unfinished battles. The first audit exposed a goblin salt-capacity trap. After the provision-use fix, the two affected runs were repeated: Pathfinder completed a goblin promise and met all three peoples; Envoy completed a dwarven supply promise. The original Steward run retained its valid cancellation when the partner died. These are bounded default-seed play audits, not comprehensive long-run balance or a rendering benchmark. Results are in `artifacts/governor-campaign-audit/summary.md` and `artifacts/governor-campaign-audit-tribute-fix/summary.md`.
+
+All screenshots, synthetic saves and muted voice preferences are isolated under `artifacts/`. The latest completed desktop build is selected through the existing stable launcher. No live player save was overwritten and no OS input automation was used.
+
+## September 14, 2026 — kindreds-47
+
+Simulation and desktop compile. Focused relationship checks pass 44 assertions covering all six pairs, real proposal costs, temporary and lasting peace, alliances and broken pacts, actual adjacent NPC trade/combat/elimination, hidden-news filtering, bounded histories, legacy-rule isolation and real allied tactical support with population conservation. Focused story checks pass 809 assertions covering all 27 chapters and 81 choices, exact costs/ideology previews, meaningful war/peace effects, dead/unmet guards, opening priorities, cooldowns, knowledge benefits, affordability and duplicate-choice protection.
+
+`tools/test-fantasy-diplomacy.ps1` passes 61 offscreen checks and produces eight reviewed images: met-only relationship sheets, all proposal pages, disabled actions, an actual goblin truce, contextual details, and the dwarf knowledge chapter with ideology and a ten-second governor preview. The previewed multi-colon command is the command recorded at expiry. Injected relationship fixtures are explicitly isolated and do not claim replay coverage.
+
+`tools/test-fantasy-story-replay.ps1` passes 446 checks using actual recorded play through turn 36 (46 surviving people). The Envoy encountered goblin parley, demands, internal division, friendship and fall. Exact V20 roundtrips cover pending chapters, combat and ongoing state; a derived V19 opening retains the old rules without injecting the new feature. Saves, preferences and images stay under `artifacts/fantasy-story-replay` and `artifacts/fantasy-diplomacy-review`. No broad legacy suite or OS input automation was run. These checks establish the implemented branches and deterministic opening, not comprehensive long-run balance.
+
+## September 14, 2026 — woodland-46
+
+Simulation and desktop compile. Focused new-mechanic checks passed: 266 forest assertions and 146 fantasy-peoples assertions. Coverage includes shared density/yield behavior, legacy yield preservation, three distinct starting bands, preferred habitats, adjacent NPC movement, contact distance, real goblin battle entry and beginner survival across seeds 713, 714, 715 and 73421.
+
+The offscreen desktop integration harness passed 75 checks: three visible species cards, guided/battle input priority, blocked world orders during combat, A auto-resolution, Space returning to the same world turn, and exact V19 replay at deployment, battle result and after combat. A derived V18 opening retains the original human roster and ecology. Seven actual renders cover opening, dense forest, the three species cards, first deployment/help and result. The default-seed raid arrived on turn 8; automatic defense lost three people. This is a focused opening check, not a long-run balance or OS input-automation claim.
+
+Reproduce with `tools/test-fantasy-opening.ps1 -Build woodland-46`; screenshots and isolated save/preferences fixtures are in `artifacts/fantasy-opening-review`. The woodland density comparison is `artifacts/forest-checks/forest-density.png`. Visual inspection prompted a quiet paper wash behind the bottom status text so trees do not obscure the current order result. No broad legacy suite was rerun.
+
+## September 14, 2026 — sketch-45
+
+Replaced the detailed terrain atlas with a newly generated, sparse sepia outline set. All sixteen embedded sprites load successfully with clear source gutters. Simulation and desktop compile; the stable launcher selects `build/sketch-45`. Two offscreen views (guided opening and close mountain/river relief) were inspected for the simpler line style and correct compositing. No broad gameplay suite was rerun. This changes artwork and source guides only, with no simulation or save-format change.
+
+Evidence: `artifacts/sketch-terrain-review/map.png` and `relief.png`; reproduce with `artifacts/sketch-terrain-review/render.ps1 -Build sketch-45`. The original detailed atlas is retained. Sources and the final built-in generation prompt: `src/Clio.Desktop/Assets/Terrain/ATLAS_V2.md`.
+
+## September 14, 2026 — atlas-44
+
+New terrain art was generated with the built-in image tool using Michael's original mountain, fir and grove sketches as style references. The selected sixteen-sprite sheet is embedded in the desktop build; its source and prompts are recorded in `src/Clio.Desktop/Assets/Terrain/README.md`. The simulation and desktop compile, and the stable launcher selects `build/atlas-44`.
+
+The actual embedded atlas loads all sixteen cached sprites with no error. A focused offscreen harness renders the turn-three opening and a close mountain/river scene at 1920×1080, without opening a window, playing narration or changing a player save. Initial review prompted a wider native white color key to reduce matte fringes and a stronger paper halo behind region names. The two views were rendered again after those presentation changes. No broad gameplay suite was rerun; simulation rules and save format are unchanged.
+
+Evidence and reproduction: `artifacts/terrain-atlas-review/map.png`, `relief.png`, and `render.ps1`.
+
+## September 14, 2026 — reports-43
+
+The desktop compiles and the launcher selects `build/reports-43`. Single-clicking a report expands one summary within the stack; double-clicking opens the original report even after card reflow or before repaint. A governor now displays its exact planned option with a monotonic ten-second countdown, allowing manual override. Known cultural region names appear directly on the map.
+
+Nine focused report interaction checks passed, including reflow double-click targeting, expand/collapse, action-bar bounds and no simulation commands while reading. Thirty-two focused governor checks passed for immediate planning, deadline boundaries, unchanged deadlines during rendering, exact displayed choices on expiry, invalid-plan replacement and pointer/keyboard override. A separate region-label check confirmed known names, unchanged simulation/place knowledge, and no labels with empty exploration even when fog is disabled. Report, countdown and region-label renders were inspected. No broad suite was rerun.
+
+Evidence: `artifacts/report-expansion-review`, `artifacts/governor-countdown-review`; countdown checks are reproducible with `tools/test-governor-countdown.ps1 -Build reports-43`. Report checks use `tests/desktop/GuidedReportStackChecks.cs`. These were offscreen native-handler checks, not live foreground mouse automation or long-run balance tests.
+
+## September 14, 2026 — governance-42
+
+The simulation and desktop compile successfully; the stable launcher selects `build/governance-42`. This update adds numbered guided choices, three governors, compact report cards, a replayable report archive, and darker parchment colors. No broad simulation suite was repeated.
+
+| Focused check | Passed | Scope |
+| --- | ---: | --- |
+| Number shortcuts | 35 | Number row/numpad, absolute numbering across route pages, preview arrows/Enter, disabled/hidden choices, key release and held-key protection |
+| Governor policy | 368 | Three profiles through turn 16, enabled choices, influence and storage constraints, bounded orders and movement, policy purity |
+| Governor UI | 23 | Direct selection, held selection key, pause/takeover, recorded autonomous command, background/save/load handling, normal and minimum chooser layouts |
+| Report archive | 18 | Detached summaries and receipts, pagination, exact save-replay reconstruction, stack and unchanged simulation |
+
+Focused checks caught and corrected two input edge cases (held Enter with changed modifiers, held governor-selection key) and an opening archive baseline mismatch during replay of upgrade commands. The final minor changes replace report fallback glyphs with book icons and correct singular wording. Campaign stack, Reports and governor screens were rendered offscreen and visually inspected with the darker palette.
+
+Evidence: `build/key-review`, `artifacts/governance-review`, and `artifacts/governance-42-report-review`. Reusable governor and archive harnesses are under `tests/desktop`. These checks do not establish long-run governor balance or live foreground input behavior. Existing player sessions were not stopped; reopening Clio selects the new build.
+
+## September 14, 2026 — reports-40 presentation update
+
+Simulation and desktop compiled successfully. The desktop launcher now selects `build/reports-40`. This iteration changes presentation only: routine turn reports hold for six seconds and fade over 0.8 seconds, hover pauses them, and deliberately opened explanations remain available. Important reports and decisions do not auto-dismiss. The fade reuses a small overlay bitmap only during its animation and does not advance game state or start audio.
+
+Map tooltips wait 420 ms after pointer movement, cache their description, and disappear for panning, orders, camera changes or covering UI. They distinguish observed units and terrain from unknown land and explain the current guided rules. No broad simulation suite was rerun for these design changes; the prior results below retain their stated scope.
+
+Ten focused hover checks passed against the built application, covering delayed reveal, drag suppression, UI priority, contextual unit descriptions, unchanged simulation state and hidden-information protection. A long tooltip was rendered offscreen and inspected without clipping. Evidence: `build/tooltip-review/tooltip-long.png`.
+
+## September 14, 2026 — counsel-39 targeted verification
+
+This release adds expression-aware advisers, report-to-map pointers, visible ideology projections, population/knowledge storage limits, close band encounters and headline-only event narration. [Scope and rules](COUNSEL_INTERFACE.md). Earlier `foragers-38` results below remain historical evidence and are not claimed as a rerun of this release.
+
+An isolated compilation of the current simulation and `GuidedIdeologyChecks` passed **872 assertions**. These checks cover every existing decision option at neutral and both axis-limit edges, exact preview/result agreement, immutable snapshots, unavailable/stale choices, and repeated preview calls that preserve supplies, world state and both random streams. Evidence: [ideology-only output](../artifacts/ideology-check/output.log). This isolated executable did not update the stable build or operate a player game.
+
+| Current release check | Status |
+| --- | --- |
+| Integrated simulation and desktop compilation | Passed; `build/current-build.txt` selects `counsel-39` |
+| Guided simulation, storage and contact suites | 4,133 assertions passed: landscape 590, society 2,475, ideology 872, storage 72, close contact 124 |
+| Existing guided desktop interaction and replay | 107 assertions passed: direct choices, minimum viewport, V18 save/replay, deterministic continuation, V16 migration and invalid-load isolation |
+| Expression selection and embedded artwork | 62 policy assertions plus 168 art/audio assertions passed; all 45 embedded frames are distinct and cached; actual welcome and influence panels use the correct expressions |
+| Map pointers and distinct foreign counters | 13 pointer and 6 contact assertions passed, including unchanged world state and fog protection |
+| Headline narration and asynchronous cancellation | 9 concurrency assertions passed while a simulated audio-operation lock remained blocked; routine silence and headline/mute routing covered by the art/audio fixture |
+| Decision and adviser layout inspection | Passed: opening, influence, leadership, minimum viewport, adviser choices and detail pages; final pointer/storage/contact screenshots inspected |
+
+The five generated expression atlases were visually inspected before integration. Offscreen checks also compare the actual first two adviser panels against their expected portrait cells. The new audio checks generate no speech: they verify routing, mute, stale-request rejection and responsive cancellation, not voice quality or a measured gameplay frame-rate improvement. Prolonged interactive play and long-run balance are not established by these fixtures. The full legacy suite has not been rerun for this iteration.
+
+Reproduce with `build.ps1 -GuidedTest`, `tools/test-guided-desktop.ps1`, and `tools/test-counsel-desktop.ps1`. The release compiled again after the final narration and UI changes; the targeted counsel desktop tests passed against that executable. No player game was closed, restarted or overwritten.
+
+The layout review identified and corrected missing salt/wood symbols, redundant hover tooltips covering decision text, and a stack-count badge overlapping the visiting band's figure. Decision effects remain printed on their cards while hovering previews the axes. Colocated peoples retain distinct selectable counters; a redundant count is omitted when both groups are already shown. These presentation corrections were compiled after the targeted test run.
+
+The four affected screenshots were rendered again and inspected at 1600×960 and 1050×700: resource glyphs, separate unit figures/banners and hovered decision effects are unobscured, and controls remain inside the viewport. The unchanged pointer screenshots show both an offscreen directional arrow and the framed route beside the adviser. Evidence: [layout images](../artifacts/counsel-layout-review/); fixture: `tests/desktop/CounselLayoutReview.cs`.
+
+## September 14, 2026 — foragers-38 tested and corrected
+
+The user resumed verification after the initial compile-only delivery. The existing simulation suite passed **478,805 assertions in 298.18 seconds**. Focused tests on the corrected guided simulation passed **3,065 assertions in 3.03 seconds**: 590 landscape/economy checks and 2,475 society checks. The legacy suite ran once; the subsequent fixes are confined to the new guided rules and presentation.
+
+The final desktop passed **111 focused assertions**, including real pointer dispatch on a decision card at a 1050×700 client size, immediate choices, pending-event blocking, non-mutating drawing, V17 saves and deterministic continuation, V16 guided migration and invalid-load isolation. A separate visual regression pass confirmed known-land pixel privacy, Atlas controls, rendering/RNG invariance and daughter-band identity. Offscreen event and detail renders were inspected, including the four-option surplus event and minimum-size leadership screen. These fixtures did not open, replace or modify a player game or preference file.
+
+Confirmed issues corrected:
+
+- Direct hunting could bypass a pending decision. Hunting now waits for that decision, while selecting a legitimate hunt event still works.
+- Renewed hospitality did not cancel an earlier exclusion order. Welcoming neighbors back now removes the active local restriction while retaining grievance history.
+- The older modal heading was partly visible behind new decision sheets. Those sheets now use their own heading alone.
+
+Eight ordinary 45-turn guided campaigns all survived, produced leadership/adviser decisions on turns 5/10, and brought the neighbor to the initial opportunity during turns 6–9. Six first contacts occurred during that window; two occurred through natural adjacency on turn 5. Twelve daughter bands became independent across the campaigns. Campaign checks took about 0.82–2.13 seconds across local runs, including world construction but excluding desktop rendering. Six separate ecology calendars through turn 90 generated 120 subsequent opportunities spanning 16 types; these scheduler fixtures do not demonstrate 90-turn survival balance.
+
+Local map observations at 1600×960: the existing visual fixture took about 946 ms for its first regional draw, 83 ms for a warmed terrain redraw, and 12 ms for a cached draw. Guided screen renders including PNG output generally took a few hundred milliseconds. These are individual observations, not frame-rate guarantees. Live voice/audio quality and prolonged interactive play were not evaluated in this pass.
+
+Reproduce the focused checks with `build.ps1 -GuidedTest` and `tools/test-guided-desktop.ps1`; add `-LegacyVisual` to the latter for the existing fog/rendering regressions. `build.ps1 -Test` runs the full core suite, including the new guided checks. The focused switch avoids rerunning the five-minute legacy suite for every guided tweak.
+
+Local evidence: [legacy core](../artifacts/forager-release-review/baseline-core.log), [guided core](../artifacts/forager-release-review/guided-core.log), [visual checks](../artifacts/forager-release-review/desktop.log), [final guided desktop](../artifacts/forager-release-review/guided-desktop-final.log). The stable launcher continues to use `build/foragers-38`.
+
+## Initial compile-only delivery — foragers-38
+
+The simulation and desktop application **compiled successfully** using `build.ps1` without `-Test` or `-Render`. The successful build published `build/foragers-38` through `build/current-build.txt` for the stable launcher. No user game process was replaced.
+
+This build contains land memory and evolving names, ecological opportunities, inherited habitat skills, an initial neighbor, leadership and adviser decisions, preservation, revised guided salt accounting, autonomous daughters and succession. [First ten turns](FIRST_TEN_TURNS.md) records scope and structural costs.
+
+At that initial delivery, tests, screenshot renders, automated playthroughs and performance benchmarks were **paused at the user's request**. The resumed checks above supersede that limitation for the areas they cover. Earlier records below are historical evidence for their named builds.
 
 ## Verified deliverable
 

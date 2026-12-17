@@ -43,6 +43,8 @@ namespace Clio.Simulation
         public string Place(int cellId, int bandId)
         {
             if (cellId < 0 || cellId >= World.Cells.Length) return "Uncharted place";
+            string evolved = GuidedEvolvedPlaceName(cellId, bandId);
+            if (evolved != null) return evolved;
             if (CulturalPlaceNames)
             {
                 PlaceKnowledge place = KnownPlace(bandId, cellId);

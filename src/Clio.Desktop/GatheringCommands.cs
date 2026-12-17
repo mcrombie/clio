@@ -4,9 +4,9 @@ using System.IO;
 
 namespace Clio.Desktop
 {
-    public sealed partial class GameForm
+    internal static class GatheringCommands
     {
-        private static void ValidateGatheringSyntax(string order)
+        internal static void Validate(string order)
         {
             string[] parts = order.Split(':'); int id, site; double food, salt;
             bool valid = parts.Length == 3 && parts[0] == "gather-invite" &&

@@ -109,7 +109,7 @@ namespace Clio.Desktop
         {
             BuildGeometry(game);
             GraphicsState state = g.Save(); g.SetClip(Bounds);
-            string key = Longitude.ToString("R") + "/" + Latitude.ToString("R") + "/" + Zoom.ToString("R") + "/" + Fog + "/" + Grid + "/" + Layer + "/" + game.Turn + "/" + game.Actions + "/" + game.Explored.Count + "/" + game.Bands.Count + "/" + IsNavigating + "/" + CommandedBandId + "/" + game.TribesEnabled + "/" + game.TerrainTravelEnabled + "/" + GuidedPresentation + "/" + IntroPresentation;
+            string key = Longitude.ToString("R") + "/" + Latitude.ToString("R") + "/" + Zoom.ToString("R") + "/" + Fog + "/" + Grid + "/" + Layer + "/" + game.Turn + "/" + game.Actions + "/" + game.Explored.Count + "/" + game.Bands.Count + "/" + IsNavigating + "/" + CommandedBandId + "/" + game.TribesEnabled + "/" + game.TerrainTravelEnabled + "/" + GuidedPresentation + "/" + IntroPresentation + "/" + game.ForestDensityEnabled;
             if (cachedTerrain == null || lastTerrainKey != key)
             {
                 if (cachedTerrain == null) cachedTerrain = new Bitmap((int)Bounds.Width, (int)Bounds.Height, PixelFormat.Format32bppPArgb);
@@ -129,12 +129,14 @@ namespace Clio.Desktop
                 interestTargets.Clear(); saltTargets.Clear(); foodInterestCells.Clear();
                 frontierInterestCells.Clear(); saltMarkerCells.Clear(); drawnReunionCells.Clear();
             }
+            DrawGuidedOpportunities(g, game);
             if (!IntroPresentation) { DrawLife(g, game, selected); DrawLabels(g, game); }
             else
             {
                 animalTargets.Clear(); bandTargets.Clear(); unitStackTargets.Clear(); unitLabelBounds.Clear();
                 animationEndsAt = 0;
             }
+            DrawAgriculture(g, game);
             if (!GuidedPresentation && !IntroPresentation) DrawCompass(g);
             g.Restore(state);
         }
@@ -152,8 +154,8 @@ namespace Clio.Desktop
                         using (PathGradientBrush wash = new PathGradientBrush(sheet))
                         {
                             wash.CenterPoint = new PointF(Bounds.X + Bounds.Width * .49f, Bounds.Y + Bounds.Height * .43f);
-                            wash.CenterColor = Color.FromArgb(236, 220, 185);
-                            wash.SurroundColors = new[] { Color.FromArgb(201, 174, 123) };
+                            wash.CenterColor = MapPaper.Paper;
+                            wash.SurroundColors = new[] { MapPaper.Ground };
                             wash.FocusScales = new PointF(.22f, .25f);
                             bg.FillPath(wash, sheet);
                         }
@@ -246,18 +248,18 @@ namespace Clio.Desktop
         {
             Color color = TerrainColor(cell.Terrain);
             double warm = .5 + .5 * Math.Sin(cell.Center.X * 13 + cell.Center.Z * 7 + game.Seed * .001);
-            color = Art.Mix(color, Color.FromArgb(239, 226, 194), warm * .13);
+            color = Art.Mix(color, MapPaper.Paper, warm * .13);
             if (cell.IsLand)
             {
-                if (game.Season == "Autumn") color = Art.Mix(color, Color.FromArgb(209, 182, 135), cell.Terrain == Terrain.Forest ? .17 : .08);
-                if (game.Season == "Winter" && cell.Temperature < .52) color = Art.Mix(color, Color.FromArgb(239, 235, 220), .22 + (.52 - cell.Temperature) * .6);
+                if (game.Season == "Autumn") color = Art.Mix(color, Color.FromArgb(184, 145, 94), cell.Terrain == Terrain.Forest ? .17 : .08);
+                if (game.Season == "Winter" && cell.Temperature < .52) color = Art.Mix(color, Color.FromArgb(215, 205, 175), .22 + (.52 - cell.Temperature) * .6);
                 // Relief is conveyed by the draughtsman's lines and hatching,
                 // with a light watercolor wash instead of simulated sunlight.
             }
             else if (Layer == 0 && cell.Terrain == Terrain.Ocean)
-                color = Art.Mix(color, Color.FromArgb(151, 178, 181), Math.Min(.26, Math.Max(0, -cell.Elevation) * .4));
+                color = Art.Mix(color, Color.FromArgb(127, 152, 149), Math.Min(.26, Math.Max(0, -cell.Elevation) * .4));
             Band orderBand = game.Bands.FirstOrDefault(b => b.Id == CommandedBandId && game.CanControlBand(b.Id)) ?? game.TribeLeaderBand ?? game.Player;
-            if (Layer == 1 && cell.IsLand) color = Art.Mix(Color.FromArgb(223, 190, 158), Color.FromArgb(182, 199, 156), Math.Min(1, game.ForageYield(cell.Id, orderBand) / 125));
+            if (Layer == 1 && cell.IsLand) color = Art.Mix(Color.FromArgb(193, 150, 112), Color.FromArgb(153, 166, 110), Math.Min(1, game.ForageYield(cell.Id, orderBand) / 125));
             if (Layer == 2 && cell.IsLand) color = Art.Mix(color, RegionColor(cell.RegionId), game.TerrainTravelEnabled ? .32 : .68);
             if ((Layer == 3 || Layer == 4) && cell.IsLand)
             {
@@ -268,7 +270,7 @@ namespace Clio.Desktop
                 color = distance < range ? Art.Mix(color, ink, .16 + .28 * (1 - distance / range)) : Art.Mix(color, MapPaper.Paper, .35);
             }
             double depth = Math.Max(0, Vec3.Dot(cell.Center, forward));
-            return Art.Mix(color, Color.FromArgb(230, 216, 188), Math.Pow(1 - depth, 2) * .46);
+            return Art.Mix(color, MapPaper.Paper, Math.Pow(1 - depth, 2) * .46);
         }
         private void DrawShorelines(Graphics g, Game game)
         {
@@ -282,7 +284,7 @@ namespace Clio.Desktop
                     PointF pa = Project(a), pb = Project(b); float dx = pb.X - pa.X, dy = pb.Y - pa.Y, len = (float)Math.Sqrt(dx * dx + dy * dy); if (len < 2) continue;
                     float bend = Math.Min(6, len * .09f) * (float)Math.Sin(p.Cell.Id * 5.3 + i);
                     PointF[] coast = { pa, new PointF(pa.X + dx * .33f - dy / len * bend, pa.Y + dy * .33f + dx / len * bend), new PointF(pa.X + dx * .66f + dy / len * bend * .6f, pa.Y + dy * .66f - dx / len * bend * .6f), pb };
-                    using (Pen beach = new Pen(Color.FromArgb(141, 234, 225, 200), Math.Min(7, len * .12f)) { LineJoin = LineJoin.Round }) g.DrawCurve(beach, coast, .45f);
+                    using (Pen beach = new Pen(Color.FromArgb(141, 216, 199, 160), Math.Min(7, len * .12f)) { LineJoin = LineJoin.Round }) g.DrawCurve(beach, coast, .45f);
                     using (Pen ink = new Pen(Color.FromArgb(176, 82, 86, 69), .85f) { LineJoin = LineJoin.Round }) g.DrawCurve(ink, coast, .45f);
                     // Fine parallel soundings sit on the observed water side.
                     ProjectedCell sea;
@@ -334,9 +336,9 @@ namespace Clio.Desktop
                 // remains completely opaque, with no undiscovered geography.
                 float near = Math.Max(0, 1 - distance[y * w + x] * scale / (3f * 190));
                 float paper = near * near * .64f;
-                pixels[to] = (byte)(backdropPixels[from] * (1 - paper) + 185 * paper);
-                pixels[to + 1] = (byte)(backdropPixels[from + 1] * (1 - paper) + 220 * paper);
-                pixels[to + 2] = (byte)(backdropPixels[from + 2] * (1 - paper) + 236 * paper);
+                pixels[to] = (byte)(backdropPixels[from] * (1 - paper) + MapPaper.Paper.B * paper);
+                pixels[to + 1] = (byte)(backdropPixels[from + 1] * (1 - paper) + MapPaper.Paper.G * paper);
+                pixels[to + 2] = (byte)(backdropPixels[from + 2] * (1 - paper) + MapPaper.Paper.R * paper);
                 float known = values[y * w + x];
                 float opacity = 1 - Math.Max(0, Math.Min(1, (known - 38) / 217));
                 pixels[to + 3] = (byte)(255 * opacity);
@@ -390,6 +392,7 @@ namespace Clio.Desktop
         }
         private void DrawLabels(Graphics g, Game game)
         {
+            if (GuidedPresentation) { DrawKnownRegionNames(g, game); return; }
             if (Layer == 2) { DrawRegionLabels(g, game); return; }
             if (Layer == 4 || !PlaceLabels) return;
             List<RectangleF> occupied = new List<RectangleF>();
@@ -427,16 +430,16 @@ namespace Clio.Desktop
         {
             switch (terrain)
             {
-                case Terrain.Ocean: return Color.FromArgb(186, 204, 203);
-                case Terrain.Coast: return Color.FromArgb(205, 217, 205);
-                case Terrain.Grassland: return Color.FromArgb(225, 223, 188);
-                case Terrain.Forest: return Color.FromArgb(207, 214, 180);
-                case Terrain.Hills: return Color.FromArgb(224, 213, 182);
-                case Terrain.Mountains: return Color.FromArgb(230, 222, 202);
-                case Terrain.Desert: return Color.FromArgb(233, 216, 178);
-                case Terrain.Tundra: return Color.FromArgb(218, 223, 207);
-                case Terrain.Ice: return Color.FromArgb(243, 240, 224);
-                default: return Color.FromArgb(207, 219, 190);
+                case Terrain.Ocean: return Color.FromArgb(145, 170, 164);
+                case Terrain.Coast: return Color.FromArgb(164, 180, 159);
+                case Terrain.Grassland: return Color.FromArgb(198, 181, 135);
+                case Terrain.Forest: return Color.FromArgb(174, 171, 132);
+                case Terrain.Hills: return Color.FromArgb(197, 169, 126);
+                case Terrain.Mountains: return Color.FromArgb(202, 183, 153);
+                case Terrain.Desert: return Color.FromArgb(211, 175, 122);
+                case Terrain.Tundra: return Color.FromArgb(185, 180, 154);
+                case Terrain.Ice: return Color.FromArgb(222, 213, 184);
+                default: return Color.FromArgb(174, 174, 135);
             }
         }
         public static Color RegionColor(int region)

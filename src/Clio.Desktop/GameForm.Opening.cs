@@ -87,7 +87,7 @@ namespace Clio.Desktop
             for (int i = 0; i < CouncilPerspectives.All.Count; i++)
             {
                 CounsellorProfile voice = CouncilPerspectives.All[i]; float x = 263 + i * 274;
-                AdviserPortraits.Draw(g, new RectangleF(x, 629, 70, 70), voice.Id, Art.Gold);
+                AdviserPortraits.Draw(g, new RectangleF(x, 629, 70, 70), voice.Id, Art.Gold, AdviserExpression.Welcoming);
                 Typography.Line(g, voice.Name, new RectangleF(x + 82, 630, 177, 32), 21, Art.Ink, TypeRole.Heading, true);
                 Typography.Draw(g, voice.Title, new RectangleF(x + 82, 665, 177, 37), 15, Art.Muted, TypeRole.Annotation);
             }
