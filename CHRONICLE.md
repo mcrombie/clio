@@ -7,6 +7,8 @@ One entry records each real-world calendar day in America/New_York. December 17,
 The First God created a lifeless ocean world with three small islands. The geography is fixed. No organisms or active natural processes exist.
 
 Status: In progress.
-Turns: 0 → 0 (0 manual, 0 automatic).
-Summary: No turns recorded so far. The land and ocean are unchanged.
-Turn: 0.
+Turns: 0 → 1 (1 manual, 0 automatic).
+Summary: 1 turn recorded so far. The land and ocean are unchanged. The First God planted one forest tile. 0 natural expansions recorded.
+Turn: 1.
+
+Event: creator intervention; turn 1; cell (3, 3). The First Planting: the First God planted the First Forest. Life entered the world for the first time.
