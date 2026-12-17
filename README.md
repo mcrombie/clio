@@ -10,7 +10,7 @@ The approved launch recorded **Turn 1, with one forest tile**, on December 17, 2
 
 Chronicle days follow **America/New_York**: December 18 is Day 1, regardless of how many turns ran on December 17. One entry collects each day's recorded turns, including days with zero turns.
 
-The literary Day Zero is a prologue with no fixed fictional duration. Its real-world date does not establish how long creation lasted within Clio. Paid narration uses **GPT-6.3 Astra at maximum reasoning**; an explicit Day Zero API preview leaves the technical day open and the simulation untouched. See [the Chronicler guide](docs/CHRONICLER.md) for the preview and spending limits.
+The literary Day Zero is a manually authored prologue with no fixed fictional duration. Its working draft gives creation its own space before a short planting passage. The creator's *Cradle of the Empire* prologue is an ongoing influence on the Chronicler's material description, historical scale and pacing. Day Zero is excluded from API narration; later eligible days retain **GPT-6.3 Astra at maximum reasoning**. See [the Chronicler guide](docs/CHRONICLER.md) for the manual draft, preview and spending limits.
 
 This replaces the old desktop game. The public name remains **Clio**. `main` is the canonical published timeline; develop changes on `clio-v2` and review them before merging. The First Planting, live publication and one automatic turn per New York day were explicitly approved for this launch.
 

@@ -1,6 +1,6 @@
 /*
  * Plain language:
- * Tell the public page which literary days were lost or await review, without
+ * Tell the public page which days await the author, were lost or await review, without
  * exposing unaccepted drafts or making a failed narrator block the world view.
  *
  * Technical role:
@@ -16,7 +16,12 @@ export async function publicNarrationStatus(directory: string): Promise<{ confli
     const data = await readNarrationFiles(directory);
     const days: NarrationDayStatus[] = [];
     for (const packet of data.packets) {
-      if (!packet.complete || data.accepted.some(entry => entry.day_id === packet.day_id)) continue;
+      if (data.accepted.some(entry => entry.day_id === packet.day_id)) continue;
+      if (data.manualDays.has(packet.day_id)) {
+        days.push({ day_id: packet.day_id, status: 'manual' });
+        continue;
+      }
+      if (!packet.complete) continue;
       const attempts = data.state.attempts.filter(attempt => !attempt.preview_source && attempt.packet.day_id === packet.day_id);
       if (attempts.some(attempt => attempt.draft !== null)) days.push({ day_id: packet.day_id, status: 'review' });
       // A committed reservation without a saved outcome also covers interrupted

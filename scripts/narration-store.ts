@@ -10,6 +10,7 @@
  * Zero-cost failed attempts record unavailable narration without spending a slot.
  * Open Day Zero previews share that budget but bind to an ancestral Git snapshot;
  * they can never become accepted history or suppress the completed day's draft.
+ * A separate editorial policy keeps manually authored days out of generation.
  */
 import { closeSync, existsSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -27,6 +28,7 @@ import type { NarratorConfig } from './openai-narrator.ts';
 export const SKILL_PATH = 'skills/clio-chronicler/SKILL.md';
 export const STATE_PATH = 'data/narration-state.json';
 export const LITERARY_PATH = 'LITERARY_CHRONICLE.md';
+export const EDITORIAL_PATH = 'data/narration-editorial.json';
 
 export interface Attempt {
   id: string;
@@ -86,6 +88,13 @@ function assertStateContinues(before: NarrationState, after: NarrationState): vo
 export async function readNarrationFiles(directory: string, options: Options = {}) {
   const pair = readWorldFiles(directory);
   const packets = await factPackets(pair.world, pair.chronicle);
+  const editorialText = readFileSync(join(directory, EDITORIAL_PATH), 'utf8');
+  const editorial: unknown = JSON.parse(editorialText);
+  if (!editorial || typeof editorial !== 'object' || Object.keys(editorial).sort().join(',') !== 'manual_days,version' ||
+      !('version' in editorial) || editorial.version !== 1 || !('manual_days' in editorial) || !Array.isArray(editorial.manual_days) ||
+      editorial.manual_days.some(id => typeof id !== 'string' || !packets.some(packet => packet.day_id === id)) ||
+      new Set(editorial.manual_days).size !== editorial.manual_days.length) throw new Error('Invalid narration editorial policy.');
+  const manualDays = new Set<string>(editorial.manual_days);
   const literary = readFileSync(join(directory, LITERARY_PATH), 'utf8');
   const accepted = await validatedLiterary(literary, packets);
   const skill = normalized(readFileSync(join(directory, SKILL_PATH), 'utf8'));
@@ -129,6 +138,7 @@ export async function readNarrationFiles(directory: string, options: Options = {
   }
   if (options.canonical) {
     checkCommittedHistory(directory, pair.world, pair.chronicle);
+    if (normalized(committed(directory, EDITORIAL_PATH) ?? '') !== normalized(editorialText)) throw new Error('Commit the editorial policy before narrating.');
     // A closed technical day must already be secured in Git before narration.
     for (const [path, content] of [['data/world.json', pair.worldText], ['CHRONICLE.md', pair.chronicle]]) {
       if (normalized(committed(directory, path) ?? '') !== normalized(content)) throw new Error('Commit the technical world and Chronicle before narrating.');
@@ -147,7 +157,7 @@ export async function readNarrationFiles(directory: string, options: Options = {
       if (parentState) assertStateContinues(JSON.parse(parentState) as NarrationState, old);
     }
   }
-  return { ...pair, packets, literary, accepted, skill, skillHash, state, stateText };
+  return { ...pair, packets, literary, accepted, skill, skillHash, state, stateText, manualDays };
 }
 
 async function locked<T>(directory: string, action: () => Promise<T>): Promise<T> {
@@ -185,7 +195,7 @@ function saveUnavailable(directory: string, data: Awaited<ReturnType<typeof read
 export async function recordNarrationFailure(directory: string, runScope: string, now = new Date(), options: Options = {}) {
   return locked(directory, async () => {
     const data = await readNarrationFiles(directory, options);
-    const packet = data.packets.find(value => value.complete &&
+    const packet = data.packets.find(value => value.complete && !data.manualDays.has(value.day_id) &&
       !data.accepted.some(entry => entry.day_id === value.day_id) &&
       !data.state.attempts.some(attempt => !attempt.preview_source && attempt.packet.day_id === value.day_id && attempt.draft !== null));
     if (!packet) return false;
@@ -206,8 +216,10 @@ export async function prepareNarration(directory: string, config: NarratorConfig
       throw new Error('A paid preview requires still-open, eventful Day Zero on its actual calendar date.');
     }
     const missing = data.packets.filter(packet => (preview ? packet.day === 0 && !packet.complete : packet.complete) && !data.accepted.some(entry => entry.day_id === packet.day_id));
+    const automatic = missing.filter(packet => !data.manualDays.has(packet.day_id));
+    if (automatic.length !== missing.length) warnings.push('Manually authored days are awaiting the author; no API request or failure marker will be created for them.');
     // Quiet backfill is bounded too. It neither needs a key nor spends tokens.
-    for (const packet of missing.filter(value => value.events.length === 0).slice(0, 5)) {
+    for (const packet of automatic.filter(value => value.events.length === 0).slice(0, 5)) {
       const result = quietNarration(packet);
       literary = appendEntry(literary, {
         ...result, start_turn: packet.start_turn, end_turn: packet.end_turn, source_hash: packet.source_hash,
@@ -218,7 +230,7 @@ export async function prepareNarration(directory: string, config: NarratorConfig
       quietCount++;
     }
     if (literary !== data.literary) atomicText(directory, LITERARY_PATH, literary);
-    const packet = missing.find(value => value.events.length > 0 &&
+    const packet = automatic.find(value => value.events.length > 0 &&
       !data.state.attempts.some(attempt => Boolean(attempt.preview_source) === preview && attempt.packet.day_id === value.day_id && attempt.draft !== null));
     if (!packet) return { reservation: null, quietCount, warnings };
     if (!config.enabled) {
@@ -275,6 +287,7 @@ export async function generateReserved(directory: string, id: string, runScope: 
     const data = await readNarrationFiles(directory, options);
     const attempt = data.state.attempts.find(value => value.id === id);
     if (!attempt || attempt.run_scope !== runScope || attempt.status !== 'reserved') throw new Error('No unused reservation belongs to this run attempt.');
+    if (data.manualDays.has(attempt.packet.day_id)) return { draft: false, warning: 'This day is manually authored. No API request was made; the existing reservation remains preserved.' };
     if (data.accepted.some(entry => entry.day_id === attempt.packet.day_id)) return { draft: false, warning: 'This day already has accepted prose.' };
     if (options.canonical && normalized(committed(directory, STATE_PATH) ?? '') !== normalized(data.stateText)) {
       throw new Error('Commit and push the spending reservation before sending an API request.');

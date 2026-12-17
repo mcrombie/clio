@@ -18,7 +18,7 @@ import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import type { TestContext } from 'node:test';
 import { advanceFiles, readWorldFiles } from '../scripts/advance.ts';
-import { acceptDraft, generateReserved, LITERARY_PATH, prepareNarration, readNarrationFiles, recordNarrationFailure, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
+import { acceptDraft, EDITORIAL_PATH, generateReserved, LITERARY_PATH, prepareNarration, readNarrationFiles, recordNarrationFailure, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
 import { publicNarrationStatus } from '../scripts/narration-status.ts';
 import { dryRun, previewDayZero } from '../scripts/narrate.ts';
 import { MAX_OUTPUT_TOKENS, NarratorDraftError, narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
@@ -41,6 +41,7 @@ function fixture(t: TestContext, closed = true): string {
   writeFileSync(join(directory, 'CHRONICLE.md'), `# The Chronicle of Clio\n\n## Day Zero — December 17, 2026\n\nThe First God created a lifeless ocean world with three small islands.\n\nStatus: In progress.\nTurns: 0 → 1 (1 manual, 0 automatic).\nSummary: The First God planted one forest tile.\nTurn: 1.\n\nEvent: creator intervention; turn 1; cell (3, 3). The First Planting: the First God planted the First Forest. Life entered the world for the first time.\n`);
   writeFileSync(join(directory, LITERARY_PATH), LITERARY_HEADER);
   writeFileSync(join(directory, STATE_PATH), '{"version":1,"attempts":[]}\n');
+  writeFileSync(join(directory, EDITORIAL_PATH), '{"version":1,"manual_days":[]}\n');
   copyFileSync(new URL(`../${SKILL_PATH}`, import.meta.url), join(directory, SKILL_PATH));
   if (closed) advanceFiles(directory, { mode: 'chronicle' }, nextMorning);
   t.after(() => {
@@ -101,6 +102,70 @@ test('open Day Zero stays pending and makes no reservation even with credentials
   const data = await readNarrationFiles(directory);
   assert.match(renderChroniclePairs(data.world, data.chronicle, []), /Awaiting the Chronicler/);
   assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('a manually authored closed day reserves nothing, avoids a loss notice, and leaves the daily turn usable', async t => {
+  const directory = fixture(t);
+  const before = technicalBytes(directory);
+  const day = '2026-12-17@America/New_York';
+  writeFileSync(join(directory, EDITORIAL_PATH), JSON.stringify({ version: 1, manual_days: [day] }));
+  const prepared = await prepareNarration(directory, config, 'manual/1', nextMorning);
+  assert.equal(prepared.reservation, null);
+  assert.equal(prepared.quietCount, 0);
+  assert.match(prepared.warnings[0], /Manually authored/);
+  assert.equal(await recordNarrationFailure(directory, 'manual/1', nextMorning), false);
+  const data = await readNarrationFiles(directory);
+  assert.equal(data.state.attempts.length, 0);
+  assert.equal(data.literary, LITERARY_HEADER);
+  const status = await publicNarrationStatus(directory);
+  assert.deepEqual(status, { conflict: false, days: [{ day_id: day, status: 'manual' }] });
+  const html = renderChroniclePairs(data.world, data.chronicle, [], undefined, status.days);
+  assert.match(html, /Awaiting the author/);
+  assert.ok(!html.includes('The Chronicle for this day was lost.'));
+  assert.deepEqual(technicalBytes(directory), before);
+  assert.equal(advanceFiles(directory, { mode: 'automatic' }, nextMorning), 1);
+  assert.equal(readWorldFiles(directory).world.turn, 2);
+});
+
+test('manual authorship blocks an explicit open-day API preview and any previously reserved request', async t => {
+  const directory = fixture(t, false);
+  git(directory, 'init'); commit(directory);
+  const today = new Date('2026-12-17T22:00:00Z');
+  const prepared = await prepareNarration(directory, config, 'preview/1', today, { previewDayZero: true });
+  commit(directory);
+  const day = '2026-12-17@America/New_York';
+  writeFileSync(join(directory, EDITORIAL_PATH), JSON.stringify({ version: 1, manual_days: [day] }));
+  commit(directory);
+  const ledger = readFileSync(join(directory, STATE_PATH), 'utf8');
+  const result = await generateReserved(directory, prepared.reservation!, 'preview/1', config, async () => { assert.fail('A manually authored day must not call the API.'); }, { canonical: true });
+  assert.equal(result.draft, false);
+  assert.match(result.warning, /manually authored/);
+  const repeated = await prepareNarration(directory, config, 'preview/2', today, { previewDayZero: true });
+  assert.equal(repeated.reservation, null);
+  assert.equal(readFileSync(join(directory, STATE_PATH), 'utf8'), ledger);
+  const data = await readNarrationFiles(directory);
+  const status = await publicNarrationStatus(directory);
+  assert.match(renderChroniclePairs(data.world, data.chronicle, [], undefined, status.days), /Awaiting the author/);
+  assert.equal(data.packets[0].complete, false);
+});
+
+test('manual authorship applies only to named days and other eventful days remain eligible', async t => {
+  const directory = fixture(t);
+  writeFileSync(join(directory, EDITORIAL_PATH), JSON.stringify({ version: 1, manual_days: ['2026-12-18@America/New_York'] }));
+  const prepared = await prepareNarration(directory, config, 'automatic/1', nextMorning);
+  assert.ok(prepared.reservation);
+  const attempt = (await readNarrationFiles(directory)).state.attempts[0];
+  assert.equal(attempt.packet.day_id, '2026-12-17@America/New_York');
+});
+
+test('invalid editorial policies stop narration rather than silently permitting a paid request', async t => {
+  const directory = fixture(t);
+  for (const policy of [null, { version: 1, manual_days: ['unknown'] }, { version: 1, manual_days: ['2026-12-17@America/New_York', '2026-12-17@America/New_York'] }]) {
+    writeFileSync(join(directory, EDITORIAL_PATH), JSON.stringify(policy));
+    await assert.rejects(prepareNarration(directory, config, 'manual/1', nextMorning), /editorial policy/);
+    assert.equal(JSON.parse(readFileSync(join(directory, STATE_PATH), 'utf8')).attempts.length, 0);
+    assert.deepEqual(await publicNarrationStatus(directory), { conflict: true, days: [] });
+  }
 });
 
 test('quiet zero-turn days are accepted once without credentials and backfill by stable ID', async t => {
@@ -437,7 +502,7 @@ test('dry-run and Day Zero HTML preview use fixtures without API calls or canoni
   assert.equal(preview.packets[0].complete, false);
   const output = await previewDayZero(directory);
   assert.match(readFileSync(output, 'utf8'), /Noncanonical preview/);
-  assert.match(readFileSync(output, 'utf8'), /The First Planting/);
+  assert.match(readFileSync(output, 'utf8'), /The Making of a World/);
   assert.deepEqual(technicalBytes(directory), before);
   assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), LITERARY_HEADER);
 });

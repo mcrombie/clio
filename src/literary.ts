@@ -41,7 +41,7 @@ export interface Narration {
 
 export interface NarrationDayStatus {
   day_id: string;
-  status: 'lost' | 'review';
+  status: 'lost' | 'review' | 'manual';
 }
 
 export interface LiteraryEntry extends Narration {
