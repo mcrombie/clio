@@ -1,11 +1,12 @@
 /*
  * Plain language:
  * Advance the shared world from a local command or GitHub Actions, then save
- * its counters and a factual Chronicle entry. A check-only command reads both.
+ * its counters and the day's factual Chronicle entry. Refreshing the Chronicle
+ * alone records real calendar days without adding simulation turns.
  *
  * Technical role:
- * This Node CLI accepts a turn count, --scheduled or --check and calls the pure
- * simulation functions. Validate the JSON, island count and Chronicle turn;
+ * This Node CLI accepts a turn count, --scheduled, --chronicle or --check.
+ * Validate the JSON, island count and daily Chronicle bookkeeping;
  * use a local writer lock and temporary files when replacing the saved pair.
  * The two replacements are not one filesystem transaction. The workflow handles
  * Git commits and deployment; this module exports file operations for tests.
@@ -16,8 +17,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { advanceWorld, pendingScheduledTurns } from '../src/simulation.ts';
 import { validateWorld } from '../src/world.ts';
 import { countIslands } from '../src/worldcraft.ts';
+import { readChronicle, updateChronicle } from '../src/chronicle.ts';
 
-type Advancement = { mode: 'manual'; turns: number } | { mode: 'automatic' };
+type Advancement = { mode: 'manual'; turns: number } | { mode: 'automatic' } | { mode: 'chronicle' };
 
 export function readWorldFiles(directory: string) {
   const worldText = readFileSync(join(directory, 'data/world.json'), 'utf8');
@@ -25,10 +27,7 @@ export function readWorldFiles(directory: string) {
   const world: unknown = JSON.parse(worldText);
   validateWorld(world);
   if (countIslands(world) !== 3) throw new Error('Day Zero must contain exactly three islands.');
-  const recordedTurns = [...chronicle.matchAll(/^Turn: (\d+)\.\r?$/gm)];
-  if (Number(recordedTurns.at(-1)?.[1] ?? -1) !== world.turn) {
-    throw new Error('World and Chronicle disagree. Restore both from the same successful Git commit before advancing.');
-  }
+  readChronicle(world, chronicle);
   return { world, worldText, chronicle };
 }
 
@@ -49,32 +48,38 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
   let chronicleTempOwned = false;
   try {
     const { world, worldText, chronicle } = readWorldFiles(directory);
-    const turns = request.mode === 'automatic' ? pendingScheduledTurns(world, now) : request.turns;
+    const turns = request.mode === 'automatic' ? pendingScheduledTurns(world, now)
+      : request.mode === 'manual' ? request.turns : 0;
     const next = advanceWorld(world, turns);
-    if (turns === 0) return 0; // A duplicate scheduled check writes nothing.
-    const timestamp = now.toISOString();
-    if (timestamp < world.createdAt || (world.lastAdvancedAt !== null && timestamp < world.lastAdvancedAt)) {
-      throw new Error('Advancement time cannot precede creation or the last successful advancement.');
+    const nextChronicle = updateChronicle(world, chronicle, now,
+      request.mode === 'chronicle' ? undefined : { mode: request.mode, turns });
+    if (turns === 0 && nextChronicle === chronicle) return 0;
+    if (turns > 0) {
+      const timestamp = now.toISOString();
+      if (timestamp < world.createdAt || (world.lastAdvancedAt !== null && timestamp < world.lastAdvancedAt)) {
+        throw new Error('Advancement time cannot precede creation or the last successful advancement.');
+      }
+      next.lastAdvancedAt = timestamp;
+      if (request.mode === 'automatic') next.scheduledTurns += turns;
     }
-    next.lastAdvancedAt = timestamp;
-    if (request.mode === 'automatic') next.scheduledTurns += turns;
     validateWorld(next);
+    readChronicle(next, nextChronicle);
 
-    const label = request.mode === 'automatic' ? 'Automatic advancement' : 'Manual advancement';
-    const entry = `\n## ${timestamp} — ${label}\n\n` +
-      `${turns.toLocaleString('en-US')} ${turns === 1 ? 'turn passed' : 'turns passed'} (${world.turn.toLocaleString('en-US')} → ${next.turn.toLocaleString('en-US')}). The land and ocean are unchanged.\n\n` +
-      `Turn: ${next.turn}.\n`;
     // Prepare both files before replacing either. A normal write error rolls
     // back; a killed process is detected by the lock/Chronicle check next time.
-    writeFileSync(worldTemp, JSON.stringify(next, null, 2) + '\n', { flag: 'wx' });
-    worldTempOwned = true;
-    writeFileSync(chronicleTemp, chronicle.trimEnd() + '\n' + entry, { flag: 'wx' });
+    if (turns > 0) {
+      writeFileSync(worldTemp, JSON.stringify(next, null, 2) + '\n', { flag: 'wx' });
+      worldTempOwned = true;
+    }
+    writeFileSync(chronicleTemp, nextChronicle, { flag: 'wx' });
     chronicleTempOwned = true;
     let worldReplaced = false;
     try {
-      renameSync(worldTemp, worldPath);
-      worldTempOwned = false;
-      worldReplaced = true;
+      if (turns > 0) {
+        renameSync(worldTemp, worldPath);
+        worldTempOwned = false;
+        worldReplaced = true;
+      }
       renameSync(chronicleTemp, chroniclePath);
       chronicleTempOwned = false;
     } catch (error) {
@@ -102,11 +107,12 @@ function main(): void {
     return;
   }
   let request: Advancement;
-  if (args.length === 1 && args[0] === '--scheduled') request = { mode: 'automatic' };
+  if (args.length === 1 && args[0] === '--chronicle') request = { mode: 'chronicle' };
+  else if (args.length === 1 && args[0] === '--scheduled') request = { mode: 'automatic' };
   else if (args.length === 1 && /^[1-9]\d*$/.test(args[0])) request = { mode: 'manual', turns: Number(args[0]) };
-  else throw new Error('Usage: npm run advance -- <positive turns> | --scheduled | --check');
+  else throw new Error('Usage: npm run advance -- <positive turns> | --chronicle | --scheduled | --check');
   const turns = advanceFiles(directory, request);
-  console.log(turns === 0 ? 'No scheduled turns are due; saved files are unchanged.' : `Clio advanced ${turns} turns (${request.mode}). World and Chronicle saved.`);
+  console.log(turns === 0 ? 'Daily Chronicle refreshed; no simulation turns were added.' : `Clio advanced ${turns} turns (${request.mode}). World and daily Chronicle saved.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

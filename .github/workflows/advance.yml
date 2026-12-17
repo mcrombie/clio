@@ -1,10 +1,10 @@
 # Plain language:
 #   Check proposed changes and, once the reboot is approved on main, save and
-#   publish the world after automatic or manually requested advancement.
+#   publish a daily Chronicle, with optional manually requested turns.
 #
 # Technical role:
 #   Test/build development pushes and pull requests. The main-only publishing
-#   job handles six-hour schedule checks and manual inputs through the Node CLI,
+#   job refreshes calendar-day entries hourly and handles manual turn inputs,
 #   commits world.json and CHRONICLE.md together, then deploys Pages explicitly.
 #   Per-branch concurrency serializes these jobs; clio-v2 cannot publish.
 #   Repository write permissions and Pages settings are documented in README.md.
@@ -16,14 +16,15 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    # UTC, away from the busy start of the hour. Catch-up handles missed runs.
-    - cron: '17 */6 * * *'
+    # UTC checks; the Chronicle itself follows the world's America/New_York dates.
+    # A check adds no turns. Missing calendar entries are filled after delays.
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       turns:
-        description: 'Number of manual turns to advance (positive integer)'
+        description: 'Manual turns to add (0 refreshes the daily Chronicle only)'
         required: true
-        default: '1'
+        default: '0'
         type: string
 
 permissions:
@@ -76,16 +77,15 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm test
-      - name: Advance only for a scheduled or manual request
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      - name: Refresh daily history; add turns only when explicitly requested
         env:
           EVENT_NAME: ${{ github.event_name }}
           MANUAL_TURNS: ${{ inputs.turns }}
         run: |
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            npm run advance -- --scheduled
-          else
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$MANUAL_TURNS" != "0" ]; then
             npm run advance -- "$MANUAL_TURNS"
+          else
+            npm run chronicle
           fi
       - name: Validate and build the updated world
         run: npm run build
@@ -94,19 +94,19 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           if git diff --quiet -- data/world.json CHRONICLE.md; then
-            echo "No new turns; the existing world will still be published."
+            echo "The daily Chronicle is current; the existing world will still be published."
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -- data/world.json CHRONICLE.md
-            git commit -m "Advance Clio ($EVENT_NAME)"
+            git commit -m "Update Clio's daily Chronicle ($EVENT_NAME)"
             if ! git push origin HEAD:refs/heads/main; then
-              echo "::error::Could not publish world history. Check for a newer main commit or missing write permission. Do not force-push; review the remote state before retrying a manual batch."
+              echo "::error::Could not save daily history. Check for a newer main commit or missing write permission. Do not force-push; review the remote state before retrying a manual turn batch."
               exit 1
             fi
           fi
       # GITHUB_TOKEN pushes do not start another push workflow. Deploy here,
-      # even when no turns were due, so a later run can retry a failed publish.
+      # even when no record changed, so a later run can retry a failed publish.
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
@@ -116,4 +116,4 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
       - name: Explain a failed run
         if: failure()
-        run: echo "::error::Clio did not complete this run. Inspect the failed step and the latest world/Chronicle commit. If state was saved but deployment failed, the next scheduled check retries publication without duplicating scheduled turns."
+        run: echo "::error::Clio did not complete this run. Inspect the failed step and the latest world/Chronicle commit. If history was saved but deployment failed, the next scheduled check retries publication without adding turns or duplicating daily entries."

@@ -1,12 +1,12 @@
 /*
  * Plain language:
- * Show visitors the published world: its squares, turn count, islands, last
- * advancement and recent history. Viewing the page does not advance Clio.
+ * Show the current calendar day alongside the published world's squares, turn
+ * count, islands and history. Viewing the page does not advance Clio.
  *
  * Technical role:
  * Vite bundles world.json and the raw Chronicle into this browser entry point.
- * Validate the world, call countIslands, and fill index.html's named elements
- * using DOM nodes and textContent. Render the five latest Chronicle entries.
+ * Validate the saved pair, calculate the local day, and count islands. Fill
+ * index.html's named elements with DOM nodes and textContent; show five entries.
  * A new deployment and page refresh are needed to display a newer saved state.
  */
 import '../style.css';
@@ -14,6 +14,7 @@ import worldData from '../data/world.json';
 import chronicle from '../CHRONICLE.md?raw';
 import { validateWorld } from './world.ts';
 import { countIslands } from './worldcraft.ts';
+import { calendarDay, readChronicle } from './chronicle.ts';
 
 function element(id: string): HTMLElement {
   const node = document.getElementById(id);
@@ -24,6 +25,10 @@ function element(id: string): HTMLElement {
 try {
   const savedWorld: unknown = worldData;
   validateWorld(savedWorld);
+  readChronicle(savedWorld, chronicle);
+  const today = calendarDay(savedWorld, new Date());
+  element('day').textContent = `Day ${today === 0 ? 'Zero' : today}`;
+  element('calendar-label').textContent = `Real-world day (${savedWorld.calendar.timeZone})`;
   const islands = countIslands(savedWorld);
   element('turn').textContent = savedWorld.turn.toLocaleString();
   element('islands').textContent = String(islands);

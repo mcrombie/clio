@@ -10,7 +10,8 @@
     "test": "node --test tests/*.test.ts",
     "build": "npm run check && vite build",
     "preview": "vite preview",
-    "advance": "node scripts/advance.ts"
+    "advance": "node scripts/advance.ts",
+    "chronicle": "node scripts/advance.ts --chronicle"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -5,7 +5,7 @@
  *
  * Technical role:
  * Define Cell and World, and narrow unknown JSON to World with validateWorld.
- * Check the format version, binary rectangular grid, counters and timestamps.
+ * Check the format version, grid, counters, timestamps and calendar settings.
  * Island counting and matching the Chronicle to the saved turn happen elsewhere.
  */
 
@@ -18,6 +18,7 @@ export interface World {
   turn: number;
   scheduledTurns: number;
   lastAdvancedAt: string | null;
+  calendar: { dayZero: string; timeZone: string };
   grid: Cell[][];
 }
 
@@ -35,6 +36,17 @@ export function validateWorld(value: unknown): asserts value is World {
   const world = value as Record<string, unknown>;
   if (world.version !== 1) throw new Error('Unsupported world version.');
   if (!isTimestamp(world.createdAt)) throw new Error('createdAt must be a UTC ISO timestamp.');
+  const calendar = world.calendar as Record<string, unknown> | undefined;
+  if (!calendar || typeof calendar !== 'object' || typeof calendar.dayZero !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(calendar.dayZero) ||
+      !isTimestamp(`${calendar.dayZero}T00:00:00.000Z`)) {
+    throw new Error('calendar.dayZero must be a valid YYYY-MM-DD date.');
+  }
+  if (typeof calendar.timeZone !== 'string' || calendar.timeZone.length === 0) {
+    throw new Error('calendar.timeZone must be an IANA time zone.');
+  }
+  try { new Intl.DateTimeFormat('en-US', { timeZone: calendar.timeZone }); }
+  catch { throw new Error('calendar.timeZone must be an IANA time zone.'); }
   for (const field of ['turn', 'scheduledTurns'] as const) {
     if (!Number.isSafeInteger(world[field]) || (world[field] as number) < 0) {
       throw new Error(`${field} must be a nonnegative safe integer.`);

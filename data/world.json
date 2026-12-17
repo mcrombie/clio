@@ -4,6 +4,7 @@
   "turn": 0,
   "scheduledTurns": 0,
   "lastAdvancedAt": null,
+  "calendar": { "dayZero": "2026-12-17", "timeZone": "America/New_York" },
   "grid": [
     [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
     [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],

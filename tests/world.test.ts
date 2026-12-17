@@ -77,7 +77,7 @@ test('schedule uses elapsed real UTC days, not checks or total simulation turns'
   assert.throws(() => pendingScheduledTurns(initial, new Date('invalid')), /timestamp/);
 });
 
-test('saved state rejects malformed geography, counters and timestamps', () => {
+test('saved state rejects malformed geography, counters, timestamps and calendars', () => {
   const invalid: unknown[] = [
     null, {}, { ...initial, version: 2 }, { ...initial, grid: [] },
     { ...initial, grid: [[0, 1], [1]] }, { ...initial, grid: [[2]] },
@@ -86,6 +86,9 @@ test('saved state rejects malformed geography, counters and timestamps', () => {
     { ...initial, scheduledTurns: 1 }, { ...initial, scheduledTurns: -1 },
     { ...initial, createdAt: 'not a date' }, { ...initial, lastAdvancedAt: '2026-12-18' },
     { ...initial, lastAdvancedAt: '2026-12-16T00:00:00.000Z' },
+    { ...initial, calendar: null }, { ...initial, calendar: {} },
+    { ...initial, calendar: { dayZero: '2026-02-30', timeZone: 'America/New_York' } },
+    { ...initial, calendar: { dayZero: '2026-12-17', timeZone: 'not/a/timezone' } },
   ];
   for (const world of invalid) assert.throws(() => validateWorld(world));
 });
