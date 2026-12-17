@@ -4,13 +4,13 @@
 
 Clio is a persistent world simulation and a personal computer science learning project. Its creator establishes the initial conditions and laws, then lets time pass. Complexity should grow alongside the creator's understanding of the code.
 
-On Day Zero, December 17, 2026, the **First God** created a lifeless ocean world with three small islands. At Turn 1, the First God will plant the **First Forest**. Later turns can expand it onto neighboring land. Geography remains fixed; there is no weather, death, animal life, economy, civilization or autonomous agent.
+On Day Zero, December 17, 2026, the **First God** created a lifeless ocean world with three small islands. At Turn 1, the First God planted the **First Forest**. Later turns can expand it onto neighboring land. Geography remains fixed; there is no weather, death, animal life, economy, civilization or autonomous agent.
 
-The saved canonical world remains at **Turn 0, with no forest**. This phase implements and tests the process; it does not authorize the First Planting. The creator's title is a correction to founding lore, not an additional simulated event.
+The approved launch recorded **Turn 1, with one forest tile**, on December 17, 2026. The first automatic turn is due on December 18. The creator's title is a correction to founding lore, not an additional simulated event.
 
 Chronicle days follow **America/New_York**: December 18 is Day 1, regardless of how many turns ran on December 17. One entry collects each day's recorded turns, including days with zero turns.
 
-This replaces the old desktop game. The public name remains **Clio**. The reboot is on `clio-v2`, awaiting review; it has not been merged into `main` or activated as an autonomous public world.
+This replaces the old desktop game. The public name remains **Clio**. `main` is the canonical published timeline; develop changes on `clio-v2` and review them before merging. The First Planting, live publication and one automatic turn per New York day were explicitly approved for this launch.
 
 ## The Iron Man principle
 
@@ -144,9 +144,9 @@ This reads the canonical pair, copies the world, replaces only the copy's seed/s
 
 ## Review and approve Turn 1
 
-First review `clio-v2`, run tests/builds, and try isolated experiments. Do not run the following advancement until **explicit approval for the canonical First Planting**. Merging, production publication and automatic advancement require their own approval; none happens merely by reviewing an experiment.
+The First Planting has been approved and recorded. The following documents that one-time procedure; do not repeat it or reset the world to replay it. For future changes, review `clio-v2`, run tests/builds and try isolated experiments before intentional canonical advancement.
 
-After that approval, use a clean, current checkout of the selected canonical branch (`clio-v2` until a merge is separately approved):
+The approved planting used a clean development checkout before launch. Future canonical operations must use a clean, current `main` checkout to include the latest scheduled history:
 
 ```sh
 git pull --ff-only
@@ -162,7 +162,7 @@ git push origin clio-v2
 
 Verify turn `1`, forest `[[3,3]]`, unchanged RNG state, and exactly one creator-intervention event in the day's Chronicle. No spread occurs on that turn. If anything fails, inspect the files and latest remote commit before retrying; preserve any saved result. Repeating `--expect-turn 0` after success is rejected. Later intentional batches must supply the actual current turn, for example `npm run advance -- 1000 --expect-turn 1` after a committed Turn 1. Commit each successful world/Chronicle pair before starting another canonical batch.
 
-After a separately approved merge and publication setup, **Actions → Clio → Run workflow** on `main` accepts `turns: 1`, `expected_turn: 0` for the same first run, or `turns: 0` for history-only maintenance. A stale expected turn rejects a retried manual request instead of duplicating it. Dispatch on `clio-v2` only tests/builds and cannot advance or publish the world.
+**Actions → Clio → Run workflow** on `main` accepts an intentional turn count and the actual `expected_turn`, or `turns: 0` for history-only maintenance. The old `turns: 1`, `expected_turn: 0` planting request is now stale and will be rejected. Dispatch on `clio-v2` only tests/builds and cannot advance or publish the world.
 
 ## Daily Chronicle refreshes
 
@@ -176,9 +176,9 @@ The primary GitHub check is scheduled for **12:07 a.m. America/New_York**, with 
 
 ## Automatic daily advancement
 
-`npm run advance -- --scheduled` uses the same forest process, but currently owes **zero turns** because `automationStartedAt` is null. Both a committed activation anchor and explicit workflow opt-in are needed for unattended turns. Development time since December 17 does not accumulate a backlog.
+`npm run advance -- --scheduled` uses the same forest process. The committed activation anchor is on December 17, 2026 and **`CLIO_AUTOMATIC_TURNS=enabled`** authorizes scheduled execution. Development time before activation does not accumulate a backlog. No automatic turn is owed on the activation date itself.
 
-After separate approval, on a clean current canonical checkout, run `npm run advance -- --activate-schedule --expect-turn 1` if the current committed turn is 1 (otherwise supply its actual number). This records the current UTC time without adding turns, changing founding dates or reseeding. Check and commit/push the pair before enabling the GitHub repository variable **`CLIO_AUTOMATIC_TURNS=enabled`**. Do not backdate the anchor. It cannot be reset with this command.
+The approved one-time setup used `npm run advance -- --activate-schedule --expect-turn 1`, committed its current UTC timestamp, and enabled the GitHub repository variable. It added no turns, changed no founding date and did not reseed. Do not backdate or reset the anchor; the command rejects reactivation.
 
 ```text
 expected scheduled turns = max(0, New York calendar date(now) - New York calendar date(automationStartedAt))
@@ -193,17 +193,18 @@ To check tomorrow morning, refresh the live page and look for **Day 1, Turn 2**,
 
 ## Publish after review
 
-For a static preview on Cromblog, copy the production `dist/` contents into its
-`public/clio/` directory and publish Cromblog. The page is then available at
-`https://www.mcrombie.com/clio/index.html`. This publishes only the saved snapshot;
-it does not run the CLI, advance any turns, or activate Clio's scheduled workflow.
-Later saved-world changes need another build and publication to appear there.
+Clio's main-branch workflow publishes `dist/` to GitHub Pages. Cromblog proxies
+`/clio/:path*` to that publication, keeping the live address
+`https://www.mcrombie.com/clio/index.html`. Its entry HTML is not cached by
+Cromblog; hashed assets keep their normal cache policy. Do not copy a static
+snapshot into Cromblog's `public/clio/`, where it would shadow the live route.
+Each successful Clio deployment appears there without another Cromblog build.
 The displayed calendar-day number uses the visitor's current clock with New York
 calendar rules; it does not imply that a newer Chronicle snapshot was published.
 
-The scheduled and deployment mechanism is **prepared, not active on `clio-v2`**. GitHub runs scheduled workflows only from the default branch. Do not change production settings, the default branch or merge until approved. This First Forest implementation has not been published to Cromblog; its existing preview remains the earlier Day Zero snapshot.
+Publication and the daily schedule are approved on `main`. `clio-v2` remains unable to advance or publish through Actions. GitHub runs scheduled workflows only from the default branch. The first actual midnight rollover still needs observation on December 18; fixture tests do not prove a future scheduled run occurred.
 
-After approving the merge into `main`:
+Deployment configuration and checks:
 
 1. In **Settings → Pages**, choose **GitHub Actions** as the build/deployment source.
 2. Ensure Actions is enabled and the repository permits the official actions used in the workflow. The publishing job requests `contents: write`, `pages: write` and `id-token: write`. No personal access token is needed.
@@ -211,7 +212,7 @@ After approving the merge into `main`:
 4. Allow `main` in the `github-pages` environment's deployment rules. Required environment approvals would pause each automatic run, so configure these deliberately if unattended operation is wanted.
 5. Inspect the **Clio** workflow run after the merge. A push refreshes the Chronicle and publishes without advancing turns. Check the deployment URL shown by the workflow; the expected default URL is `https://mcrombie.github.io/clio/`.
 6. Dispatch with `turns: 0` and confirm successful publication with unchanged world counters. Observe an actual scheduled run, and a date rollover, before considering daily autonomous operation verified.
-7. To show these automatic publications on Cromblog, connect its Clio page to the verified Pages URL (for example, a full-page embed). Its current static copy does not update from Clio's workflow. This connection is still pending activation; no cross-repository publishing credentials are configured.
+7. Cromblog's external rewrite must point to `https://mcrombie.github.io/clio/`. Check its HTML and asset responses after publication. No cross-repository publishing credentials are needed.
 
 The website embeds the authoritative JSON and Markdown during each build. Every visitor sees that published snapshot, not a browser-local simulation. A successful run commits any history/state changes **before** publishing its build. Deployment runs explicitly in the same workflow because a `GITHUB_TOKEN` push does not start another push workflow. Even when history is current, the scheduled job rebuilds and republishes, allowing recovery from a previous deployment failure. Enabling publication alone does not enable automatic turns.
 
@@ -235,6 +236,6 @@ The reboot branch descends from the existing GitHub `main` history; it is not an
 - [Annotated tag `legacy-csharp-before-day-zero-2026-12-17`](https://github.com/mcrombie/clio/tree/legacy-csharp-before-day-zero-2026-12-17) preserves GitHub's C# release at `732bff55b85dd7f4ce94d9484f01f54ea1e340c3`.
 - [Branch `legacy/csharp-working-2026-12-17`](https://github.com/mcrombie/clio/tree/legacy/csharp-working-2026-12-17) preserves the newer local C# working game, including the December review, at `7ead29fb159a527a52045cad587efa6451d41d58`, with its original commit ancestry.
 
-The original local C# checkout is now `C:\Users\Michael\Programs\csharp\clio-legacy`; its uncommitted work and ignored builds/review artifacts are preserved. The reboot worktree is `C:\Users\Michael\Programs\typescript\clio`. Nothing was force-pushed or merged into `main`.
+The original local C# checkout is now `C:\Users\Michael\Programs\csharp\clio-legacy`; its uncommitted work and ignored builds/review artifacts are preserved. The reboot worktree is `C:\Users\Michael\Programs\typescript\clio`. The approved launch fast-forwards `main` along the preserved history; it does not force-push or erase the legacy references.
 
 This phase ends with the First Forest. Death, species, climate, ecosystems and other processes remain separate future discussions. The First God may create laws and intervene, but once history happens, it belongs to the world.

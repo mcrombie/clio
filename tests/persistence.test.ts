@@ -346,6 +346,7 @@ test('launch day plants Turn 1; the next New York midnight adds exactly Turn 2 d
   assert.equal(readChronicle(tomorrow.world, tomorrow.chronicle).events.filter(event => event.kind === 'planting').length, 1);
   const days = readChronicle(tomorrow.world, tomorrow.chronicle).days;
   assert.deepEqual(days.map(day => [day.start, day.end, day.manual, day.automatic]), [[0, 1, 1, 0], [1, 2, 0, 1]]);
+  assert.match(days[1].text, days[1].events.length === 0 ? /No forest expansion was recorded/ : /1 natural expansions recorded/);
   const recorded = bytes(directory);
   for (const time of ['2026-12-18T05:17:00Z', '2026-12-18T15:00:00Z', '2026-12-19T04:59:59Z']) {
     assert.equal(advanceFiles(directory, { mode: 'automatic' }, new Date(time)), 0);

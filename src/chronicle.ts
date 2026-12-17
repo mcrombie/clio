@@ -135,7 +135,7 @@ export function updateChronicle(
       ? (complete ? 'No turns were recorded.' : 'No turns recorded so far.')
       : `${count.toLocaleString('en-US')} ${count === 1 ? 'turn' : 'turns'} ${complete ? 'passed' : 'recorded so far'}.`;
     const growth = entry.events.filter(event => event.kind === 'growth').length;
-    const life = entry.events.length === 0 ? ''
+    const life = entry.events.length === 0 ? (entry.end > 0 ? ' No forest expansion was recorded.' : '')
       : ` ${entry.events.some(event => event.kind === 'planting') ? 'The First God planted one forest tile. ' : ''}${growth} natural expansions recorded.`;
     // Keep authored story paragraphs and event lines intact.
     return '## ' + entry.text.trimEnd()
