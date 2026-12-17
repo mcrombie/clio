@@ -1,7 +1,7 @@
 /*
  * Plain language:
  * Show the current calendar day alongside the published world's squares, turn
- * count, islands and history. Viewing the page does not advance Clio.
+ * count, islands, forest and history. Viewing the page does not advance Clio.
  *
  * Technical role:
  * Vite bundles world.json and the raw Chronicle into this browser entry point.
@@ -32,17 +32,22 @@ try {
   const islands = countIslands(savedWorld);
   element('turn').textContent = savedWorld.turn.toLocaleString();
   element('islands').textContent = String(islands);
+  element('forest').textContent = String(savedWorld.forest.length);
+  element('world-description').textContent = savedWorld.forest.length === 0
+    ? 'A lifeless ocean. Three small islands. Time to come.'
+    : 'Three small islands. The First Forest has entered the world.';
   element('last-advanced').textContent = savedWorld.lastAdvancedAt === null
     ? 'Not yet advanced'
     : savedWorld.lastAdvancedAt.replace('T', ' ').replace('Z', ' UTC');
 
   const grid = element('world-grid');
   grid.style.gridTemplateColumns = `repeat(${savedWorld.grid[0].length}, 1fr)`;
-  grid.setAttribute('aria-label', `An ocean world with ${islands} islands. Blue squares are water; green squares are land.`);
-  for (const row of savedWorld.grid) {
-    for (const cell of row) {
+  const forest = new Set(savedWorld.forest.map(at => at.join(',')));
+  grid.setAttribute('aria-label', `An ocean world with ${islands} islands and ${forest.size} forest tiles. Blue is water, tan is bare land, green is forest.`);
+  for (const [rowIndex, row] of savedWorld.grid.entries()) {
+    for (const [column, cell] of row.entries()) {
       const square = document.createElement('span');
-      square.className = cell === 0 ? 'water' : 'land';
+      square.className = cell === 0 ? 'water' : forest.has(`${rowIndex},${column}`) ? 'forest' : 'land';
       square.setAttribute('aria-hidden', 'true');
       grid.append(square);
     }

@@ -18,7 +18,8 @@ import { countIslands } from '../src/worldcraft.ts';
 
 const saved: unknown = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
 validateWorld(saved);
-const initial: World = { ...saved, turn: 0, scheduledTurns: 0, lastAdvancedAt: null };
+const initial: World = { ...saved, turn: 0, scheduledTurns: 0, lastAdvancedAt: null,
+  forest: [], rng: { seed: saved.rng.seed, state: saved.rng.seed }, automationStartedAt: null };
 
 const cases: [string, Cell[][], number][] = [
   ['three separate islands', [[1, 0, 1], [1, 0, 0], [0, 0, 1]], 3],
@@ -49,10 +50,11 @@ test('the authoritative geography is a 24 × 14 ocean with exactly three islands
 });
 
 for (const turns of [1, 1000]) {
-  test(`advancing ${turns} turns changes only the counter and preserves the input`, () => {
+  test(`advancing ${turns} turns preserves geography and the input`, () => {
     const before = structuredClone(initial);
-    const next = advanceWorld(initial, turns);
-    assert.deepEqual(next, { ...before, turn: turns });
+    const { world: next } = advanceWorld(initial, turns);
+    assert.equal(next.turn, turns);
+    assert.deepEqual(next.grid, before.grid);
     assert.deepEqual(initial, before);
     assert.equal(countIslands(next), 3);
   });
@@ -63,23 +65,24 @@ test('turn counts reject fractions, negatives, nonfinite values and overflow', (
     assert.throws(() => advanceWorld(initial, turns), /safe integer/);
   }
   assert.throws(() => advanceWorld({ ...initial, turn: Number.MAX_SAFE_INTEGER }, 1), /overflow/);
-  assert.deepEqual(advanceWorld(initial, 0), initial);
+  assert.deepEqual(advanceWorld(initial, 0), { world: initial, events: [] });
 });
 
-test('schedule uses elapsed real UTC days, not checks or total simulation turns', () => {
-  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-17T06:00:00Z')), 0);
-  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-17T23:59:59Z')), 0);
-  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-18T00:00:00Z')), 1);
-  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-20T06:00:00Z')), 3);
-  assert.equal(pendingScheduledTurns({ ...initial, turn: 1002, scheduledTurns: 2 }, new Date('2026-12-20T06:00:00Z')), 1);
-  assert.equal(pendingScheduledTurns({ ...initial, turn: 3, scheduledTurns: 3 }, new Date('2026-12-20T12:00:00Z')), 0);
-  assert.equal(pendingScheduledTurns(initial, new Date('2026-12-16T00:00:00Z')), 0);
+test('schedule counts from explicit activation, never from development or manual turns', () => {
+  const activated = { ...initial, automationStartedAt: '2027-01-01T12:00:00.000Z' };
+  assert.equal(pendingScheduledTurns(initial, new Date('2030-01-01T00:00:00Z')), 0);
+  assert.equal(pendingScheduledTurns(activated, new Date('2027-01-02T11:59:59Z')), 0);
+  assert.equal(pendingScheduledTurns(activated, new Date('2027-01-02T12:00:00Z')), 1);
+  assert.equal(pendingScheduledTurns(activated, new Date('2027-01-04T12:00:00Z')), 3);
+  assert.equal(pendingScheduledTurns({ ...activated, turn: 1002, scheduledTurns: 2 }, new Date('2027-01-04T12:00:00Z')), 1);
+  assert.equal(pendingScheduledTurns({ ...activated, turn: 3, scheduledTurns: 3 }, new Date('2027-01-04T18:00:00Z')), 0);
+  assert.equal(pendingScheduledTurns(activated, new Date('2026-12-17T00:00:00Z')), 0);
   assert.throws(() => pendingScheduledTurns(initial, new Date('invalid')), /timestamp/);
 });
 
 test('saved state rejects malformed geography, counters, timestamps and calendars', () => {
   const invalid: unknown[] = [
-    null, {}, { ...initial, version: 2 }, { ...initial, grid: [] },
+    null, {}, { ...initial, version: 1 }, { ...initial, grid: [] },
     { ...initial, grid: [[0, 1], [1]] }, { ...initial, grid: [[2]] },
     { ...initial, grid: [['0']] }, { ...initial, turn: -1 },
     { ...initial, turn: 0.5 }, { ...initial, turn: Number.MAX_SAFE_INTEGER + 1 },

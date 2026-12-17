@@ -5,27 +5,36 @@
  * alone records real calendar days without adding simulation turns.
  *
  * Technical role:
- * This Node CLI accepts a turn count, --scheduled, --chronicle or --check.
- * Validate the JSON, island count and daily Chronicle bookkeeping;
+ * Accept an expected turn for manual batches, explicit migration/activation, or
+ * history-only checks. Validate committed continuity, forest events and RNG;
  * use a local writer lock and temporary files when replacing the saved pair.
  * The two replacements are not one filesystem transaction. The workflow handles
  * Git commits and deployment; this module exports file operations for tests.
  */
-import { closeSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { advanceWorld, pendingScheduledTurns } from '../src/simulation.ts';
-import { validateWorld } from '../src/world.ts';
+import { migrateDayZero, validateWorld } from '../src/world.ts';
 import { countIslands } from '../src/worldcraft.ts';
 import { readChronicle, updateChronicle } from '../src/chronicle.ts';
+import { assertHistoryContinues, checkCommittedHistory } from './canonical.ts';
 
-type Advancement = { mode: 'manual'; turns: number } | { mode: 'automatic' } | { mode: 'chronicle' };
+type Advancement = { mode: 'manual'; turns: number; expectedTurn: number }
+  | { mode: 'automatic' } | { mode: 'chronicle' } | { mode: 'migrate' }
+  | { mode: 'activate'; expectedTurn: number };
 
-export function readWorldFiles(directory: string) {
+export function readWorldFiles(directory: string, options: { migrate?: boolean; ownsLock?: boolean } = {}) {
+  if ((!options.ownsLock && existsSync(join(directory, '.clio-advance.lock'))) ||
+      existsSync(join(directory, 'data/world.json.tmp')) || existsSync(join(directory, 'CHRONICLE.md.tmp'))) {
+    throw new Error('A pending or interrupted save needs review before reading or publishing canonical state. Preserve the lock and temporary files.');
+  }
   const worldText = readFileSync(join(directory, 'data/world.json'), 'utf8');
   const chronicle = readFileSync(join(directory, 'CHRONICLE.md'), 'utf8');
-  const world: unknown = JSON.parse(worldText);
+  const parsed: unknown = JSON.parse(worldText);
+  const world = options.migrate ? migrateDayZero(parsed) : parsed;
   validateWorld(world);
+  if (world.turn > 0 && world.lastAdvancedAt === null) throw new Error('An advanced saved world needs its last successful advancement timestamp.');
   if (countIslands(world) !== 3) throw new Error('Day Zero must contain exactly three islands.');
   readChronicle(world, chronicle);
   return { world, worldText, chronicle };
@@ -33,7 +42,7 @@ export function readWorldFiles(directory: string) {
 
 // Local commands use one lock. GitHub additionally serializes all main-branch
 // writers and publishes these two files in one Git commit.
-export function advanceFiles(directory: string, request: Advancement, now = new Date()): number {
+export function advanceFiles(directory: string, request: Advancement, now = new Date(), options: { canonical?: boolean } = {}): number {
   const lockPath = join(directory, '.clio-advance.lock');
   let lock: number;
   try { lock = openSync(lockPath, 'wx'); }
@@ -46,14 +55,28 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
   const chronicleTemp = `${chroniclePath}.tmp`;
   let worldTempOwned = false;
   let chronicleTempOwned = false;
+  let preserveLock = false;
   try {
-    const { world, worldText, chronicle } = readWorldFiles(directory);
+    const { world, worldText, chronicle } = readWorldFiles(directory, { migrate: request.mode === 'migrate', ownsLock: true });
+    if (options.canonical) checkCommittedHistory(directory, world, chronicle, true);
+    if ((request.mode === 'manual' || request.mode === 'activate') && request.expectedTurn !== world.turn) {
+      throw new Error(`Expected turn ${request.expectedTurn}, found ${world.turn}. Review the saved result before retrying.`);
+    }
     const turns = request.mode === 'automatic' ? pendingScheduledTurns(world, now)
       : request.mode === 'manual' ? request.turns : 0;
-    const next = advanceWorld(world, turns);
-    const nextChronicle = updateChronicle(world, chronicle, now,
-      request.mode === 'chronicle' ? undefined : { mode: request.mode, turns });
-    if (turns === 0 && nextChronicle === chronicle) return 0;
+    const { world: next, events } = advanceWorld(world, turns);
+    if (request.mode === 'activate') {
+      if (world.automationStartedAt !== null) throw new Error('Automation already has an activation anchor; it cannot be reset.');
+      const timestamp = now.toISOString();
+      if (timestamp < world.createdAt || (world.lastAdvancedAt !== null && timestamp < world.lastAdvancedAt)) {
+        throw new Error('Activation time cannot precede creation or the last advancement.');
+      }
+      next.automationStartedAt = timestamp;
+    }
+    const nextChronicle = request.mode === 'migrate' ? chronicle : updateChronicle(world, chronicle, now,
+      request.mode === 'manual' || request.mode === 'automatic' ? { mode: request.mode, turns } : undefined, events);
+    const saveWorld = turns > 0 || request.mode === 'activate' || (request.mode === 'migrate' && JSON.parse(worldText).version !== 2);
+    if (!saveWorld && nextChronicle === chronicle) return 0;
     if (turns > 0) {
       const timestamp = now.toISOString();
       if (timestamp < world.createdAt || (world.lastAdvancedAt !== null && timestamp < world.lastAdvancedAt)) {
@@ -64,10 +87,11 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
     }
     validateWorld(next);
     readChronicle(next, nextChronicle);
+    assertHistoryContinues(world, chronicle, next, nextChronicle);
 
     // Prepare both files before replacing either. A normal write error rolls
     // back; a killed process is detected by the lock/Chronicle check next time.
-    if (turns > 0) {
+    if (saveWorld) {
       writeFileSync(worldTemp, JSON.stringify(next, null, 2) + '\n', { flag: 'wx' });
       worldTempOwned = true;
     }
@@ -75,7 +99,7 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
     chronicleTempOwned = true;
     let worldReplaced = false;
     try {
-      if (turns > 0) {
+      if (saveWorld) {
         renameSync(worldTemp, worldPath);
         worldTempOwned = false;
         worldReplaced = true;
@@ -83,7 +107,13 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
       renameSync(chronicleTemp, chroniclePath);
       chronicleTempOwned = false;
     } catch (error) {
-      if (worldReplaced) writeFileSync(worldPath, worldText);
+      if (worldReplaced) {
+        try { writeFileSync(worldPath, worldText); }
+        catch (recoveryError) {
+          preserveLock = true;
+          throw new AggregateError([error, recoveryError], 'Save and technical rollback failed. Lock retained: stop for explicit recovery review.');
+        }
+      }
       throw error;
     }
     return turns;
@@ -93,7 +123,7 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
       if (chronicleTempOwned) unlinkSync(chronicleTemp);
     } finally {
       closeSync(lock);
-      unlinkSync(lockPath);
+      if (!preserveLock) unlinkSync(lockPath);
     }
   }
 }
@@ -102,17 +132,25 @@ function main(): void {
   const directory = dirname(dirname(fileURLToPath(import.meta.url)));
   const args = process.argv.slice(2);
   if (args.length === 1 && args[0] === '--check') {
-    const { world } = readWorldFiles(directory);
-    console.log(`Clio is valid: turn ${world.turn}, ${countIslands(world)} islands.`);
+    const { world, chronicle } = readWorldFiles(directory);
+    checkCommittedHistory(directory, world, chronicle);
+    console.log(`Clio is valid: turn ${world.turn}, ${countIslands(world)} islands, ${world.forest.length} forest tiles.`);
     return;
   }
   let request: Advancement;
   if (args.length === 1 && args[0] === '--chronicle') request = { mode: 'chronicle' };
   else if (args.length === 1 && args[0] === '--scheduled') request = { mode: 'automatic' };
-  else if (args.length === 1 && /^[1-9]\d*$/.test(args[0])) request = { mode: 'manual', turns: Number(args[0]) };
-  else throw new Error('Usage: npm run advance -- <positive turns> | --chronicle | --scheduled | --check');
-  const turns = advanceFiles(directory, request);
-  console.log(turns === 0 ? 'Daily Chronicle refreshed; no simulation turns were added.' : `Clio advanced ${turns} turns (${request.mode}). World and daily Chronicle saved.`);
+  else if (args.length === 1 && args[0] === '--migrate') request = { mode: 'migrate' };
+  else if (args.length === 3 && args[1] === '--expect-turn' && /^(0|[1-9]\d*)$/.test(args[2])) {
+    const expectedTurn = Number(args[2]);
+    if (args[0] === '--activate-schedule') request = { mode: 'activate', expectedTurn };
+    else if (/^[1-9]\d*$/.test(args[0])) request = { mode: 'manual', turns: Number(args[0]), expectedTurn };
+    else throw new Error('Usage: provide positive turns or --activate-schedule before --expect-turn.');
+  } else throw new Error('Usage: npm run advance -- <positive turns> --expect-turn <current turn> | --activate-schedule --expect-turn <current turn> | --migrate | --chronicle | --scheduled | --check');
+  const turns = advanceFiles(directory, request, new Date(), { canonical: true });
+  if (request.mode === 'migrate') console.log('World format migrated; no simulation turns were added.');
+  else if (request.mode === 'activate') console.log('Automation anchor saved. No turns added; enable the workflow only after approval.');
+  else console.log(turns === 0 ? 'Daily Chronicle refreshed; no simulation turns were added.' : `Clio advanced ${turns} turns (${request.mode}). World and daily Chronicle saved; commit this result before another advancement.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

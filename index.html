@@ -21,7 +21,7 @@ Technical role:
       <header>
         <p class="eyebrow">A persistent world · Founded December 17, 2026</p>
         <h1>Clio</h1>
-        <p>A lifeless ocean. Three small islands. Time to come.</p>
+        <p id="world-description">A lifeless ocean. Three small islands. Time to come.</p>
       </header>
       <p id="error" role="alert" hidden></p>
       <section aria-label="World status">
@@ -29,6 +29,7 @@ Technical role:
           <div><dt id="calendar-label">Real-world day</dt><dd id="day">—</dd></div>
           <div><dt>Simulation turn</dt><dd id="turn">—</dd></div>
           <div><dt>Islands</dt><dd id="islands">—</dd></div>
+          <div><dt>Forest tiles</dt><dd id="forest">—</dd></div>
           <div><dt>Last advancement (UTC)</dt><dd id="last-advanced">—</dd></div>
         </dl>
       </section>
@@ -36,7 +37,8 @@ Technical role:
         <div id="world-grid" role="img" aria-label="Clio's world grid"></div>
         <figcaption>
           <span><i class="swatch water" aria-hidden="true"></i> Water</span>
-          <span><i class="swatch land" aria-hidden="true"></i> Land</span>
+          <span><i class="swatch land" aria-hidden="true"></i> Bare land</span>
+          <span><i class="swatch forest" aria-hidden="true"></i> First Forest</span>
           <span id="dimensions"></span>
         </figcaption>
       </figure>

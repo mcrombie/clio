@@ -11,7 +11,8 @@
     "build": "npm run check && vite build",
     "preview": "vite preview",
     "advance": "node scripts/advance.ts",
-    "chronicle": "node scripts/advance.ts --chronicle"
+    "chronicle": "node scripts/advance.ts --chronicle",
+    "experiment": "node scripts/experiment.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

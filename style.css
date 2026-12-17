@@ -1,11 +1,11 @@
 /*
  * Plain language:
- * Make Clio's water, land, status and history readable on wide and narrow screens.
+ * Make Clio's water, bare land, forest and history readable on all screen sizes.
  *
  * Technical role:
  * Style square CSS-grid cells, wrapping status/legend rows and Chronicle text.
  * main.ts supplies the grid's column count; a media query adjusts the layout
- * below 480px. Land and water use plain background colors.
+ * below 480px. Water is blue, bare land tan, and forest green.
  */
 :root {
   font-family: system-ui, sans-serif;
@@ -28,7 +28,8 @@ figure { margin: 0; }
 #world-grid { display: grid; gap: 1px; padding: 1px; background: #b4c4c7; }
 #world-grid > span { aspect-ratio: 1; }
 .water { background: #a9d2e2; }
-.land { background: #547449; }
+.land { background: #bb9969; }
+.forest { background: #377442; }
 figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-top: 10px; }
 figcaption > span { display: inline-flex; align-items: center; gap: 7px; }
 .swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #71848b; }

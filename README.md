@@ -4,27 +4,41 @@
 
 Clio is a persistent world simulation and a personal computer science learning project. Its creator establishes the initial conditions and laws, then lets time pass. Complexity should grow alongside the creator's understanding of the code.
 
-On Day Zero, December 17, 2026, the god Cromb created a lifeless ocean world with three small islands. The geography is static. There is no weather, biology, economy, civilization or autonomous agent. The only simulated change is the turn counter.
+On Day Zero, December 17, 2026, the **First God** created a lifeless ocean world with three small islands. At Turn 1, the First God will plant the **First Forest**. Later turns can expand it onto neighboring land. Geography remains fixed; there is no weather, death, animal life, economy, civilization or autonomous agent.
+
+The saved canonical world remains at **Turn 0, with no forest**. This phase implements and tests the process; it does not authorize the First Planting. The creator's title is a correction to founding lore, not an additional simulated event.
 
 Chronicle days follow **America/New_York**: December 18 is Day 1, regardless of how many turns ran on December 17. One entry collects each day's recorded turns, including days with zero turns.
 
 This replaces the old desktop game. The public name remains **Clio**. The reboot is on `clio-v2`, awaiting review; it has not been merged into `main` or activated as an autonomous public world.
 
+## The Iron Man principle
+
+Clio has one continuous canonical timeline. The First God may establish laws or intervene, but valid consequences belong to the world. Unfavorable outcomes, future disasters or extinction are not reasons to restore a save or reroll randomness. If a future epoch needs a new founding, preserve the old history and record the transition explicitly. There is no reset or reroll command.
+
+Experiments explore copies and never become canonical history. A failed write or interrupted Action is a technical failure, not a simulated disaster. Recovery must preserve the last successfully committed canonical state and any successfully saved outcomes; it must never silently select an older, more favorable world. If recovery would change committed events, stop for explicit review.
+
+The CLI checks continuity against Git, verifies forward outcomes with the saved RNG, requires an expected current turn for manual batches, and requires a successful world save to be committed before another canonical command. It also checks its committed parent when both use version 2. These are safeguards against accidents, not a claim that Git or editable files are immutable. Deliberately rewriting Git history or bypassing the CLI is outside their protection.
+
 ## Read the code in this order
 
 | File | Responsibility |
 | --- | --- |
-| [data/world.json](data/world.json) | The single authoritative world state: geography, counters, calendar settings and operational timestamps. |
-| [src/world.ts](src/world.ts) | The small `World` type and validation of JSON input. |
+| [data/world.json](data/world.json) | Authoritative geography, forest coordinates, RNG, counters and calendar/activation settings. |
+| [src/world.ts](src/world.ts) | World/event types, input validation, chosen planting tile, and explicit Day Zero migration. |
 | [src/worldcraft.ts](src/worldcraft.ts) | `countIslands(world)`, using recursive DFS and a visited `Set`. |
-| [src/simulation.ts](src/simulation.ts) | Pure turn advancement and calculation of outstanding scheduled turns. |
-| [src/chronicle.ts](src/chronicle.ts) | New York calendar dates, daily turn totals, validation and preservation of authored story paragraphs. |
-| [scripts/advance.ts](scripts/advance.ts) | CLI, file validation, local writer lock, and saving the world and daily history. |
-| [src/main.ts](src/main.ts) | Show the current calendar day, published state, islands and five latest daily entries. |
+| [src/random.ts](src/random.ts) | Deterministic xorshift32 draws from persisted state. |
+| [src/forest.ts](src/forest.ts) | Cardinal growth frontier, 10% growth chance and candidate selection. |
+| [src/simulation.ts](src/simulation.ts) | Copied per-turn advancement returning `{ world, events }`; activation-based scheduled catch-up. |
+| [src/chronicle.ts](src/chronicle.ts) | Daily totals, exact forest event records, validation and preservation of authored story text. |
+| [scripts/canonical.ts](scripts/canonical.ts) | Compare committed history and verify continued outcomes without accepting rewinds or rerolls. |
+| [scripts/advance.ts](scripts/advance.ts) | Intentional canonical commands, lock, validation and paired saving. |
+| [scripts/experiment.ts](scripts/experiment.ts) | Read a copy, optionally use an independent seed, and print results without saving. |
+| [src/main.ts](src/main.ts) | Read the published pair; show calendar day, islands, forest coverage and five daily entries. |
 | [index.html](index.html), [style.css](style.css) | Plain page structure and responsive styling. |
 | [CHRONICLE.md](CHRONICLE.md) | The history of the simulated world. Git separately records software development. |
-| [.github/workflows/advance.yml](.github/workflows/advance.yml) | Tests/builds on the development branch; daily history and Pages publication on `main` after review. Turns are added only by explicit manual requests. |
-| [tests/world.test.ts](tests/world.test.ts), [tests/persistence.test.ts](tests/persistence.test.ts) | Algorithms, simulation, midnight/DST boundaries, quiet-day catch-up, file and CLI checks using Node's built-in test runner. |
+| [.github/workflows/advance.yml](.github/workflows/advance.yml) | Development checks; main-only history/Pages publication after review, with separate opt-in automatic turns. |
+| [tests/world.test.ts](tests/world.test.ts), [tests/forest.test.ts](tests/forest.test.ts), [tests/persistence.test.ts](tests/persistence.test.ts) | Node tests for DFS, life, RNG, calendar boundaries, experiments, files, committed history and CLI behavior. |
 
 `vite.config.ts` uses relative asset paths so the output works under GitHub Pages' `/clio/` path. `tsconfig.json` enables strict type checking. `package-lock.json` fixes dependency versions. There are no runtime packages or extra testing frameworks: the development dependencies are Vite, TypeScript and Node's type definitions.
 
@@ -38,15 +52,20 @@ The other fields are:
 
 | Field | Meaning |
 | --- | --- |
-| `version` | The JSON format version, currently `1`. |
-| `createdAt` | Original UTC operational anchor: `2026-12-17T00:00:00.000Z`. The optional `--scheduled` command uses this; Chronicle dates use `calendar` instead. |
+| `version` | JSON format version `2`, introduced by explicit migration without advancing time. |
+| `createdAt` | Preserved founding timestamp, `2026-12-17T00:00:00.000Z`; it is no longer an automatic-turn anchor. |
 | `turn` | Total simulation turns, including manual and automatic advancement. Initially `0`. |
 | `scheduledTurns` | Turns applied by the optional `--scheduled` command. Initially `0`; manual batches and Chronicle refreshes leave it alone. |
 | `lastAdvancedAt` | UTC timestamp of the last successful saved advancement, or `null` at Day Zero. Chronicle refreshes do not change it. |
 | `calendar.dayZero` | Founding calendar date, `2026-12-17`. |
 | `calendar.timeZone` | Midnight boundary, `America/New_York`, including daylight-saving changes. |
+| `forest` | Array of `[row, column]` land coordinates, in order of occupation. Empty at Turn 0. |
+| `rng.seed`, `rng.state` | Original seed and current nonzero 32-bit xorshift state. Both begin at `20261217`; the state continues across saves. |
+| `automationStartedAt` | `null` until explicitly activated; subsequent scheduled turns use elapsed 24-hour intervals from this timestamp. |
 
-Counters must remain nonnegative safe integers. Input validation rejects malformed dates, invalid timezones, ragged grids, unknown cell values and a scheduled count larger than the total. The CLI/build also checks that there are still three islands, Chronicle dates are consecutive, and daily turn ranges and automatic totals match the saved world.
+Counters must remain nonnegative safe integers. Validation rejects malformed dates, grids, RNG state, duplicate forest cells, forest on water, and inconsistent counters. The saved pair must have three islands, consecutive Chronicle dates, matching daily totals and exactly the forest's planting/growth history.
+
+The explicit `npm run advance -- --migrate` command upgrades an untouched version-1 Day Zero to version 2, preserving its map, founding date and counters. It adds `forest: []`, the fixed seed/state and a null activation anchor. An advanced legacy world or unexpected preexisting life/RNG data requires review; the migration does not invent earlier biology or reset anything. Repeating migration on version 2 preserves its saved RNG. The canonical Day Zero file has already been migrated in this branch.
 
 ## How DFS counts islands
 
@@ -60,17 +79,41 @@ The `Set` remembers visited coordinates without changing the geography. Its keys
 
 For a grid of R rows and C columns, time is **O(R × C)** with average constant-time set operations: each cell is scanned once and each land cell explores four neighbors. Extra space is **O(R × C)** in the worst case for the set and recursive call stack. Recursion is appropriate for this tiny grid; a much larger connected landmass could overflow JavaScript's stack and would need a later, explicitly reviewed change.
 
+## The First Forest and its frontier
+
+The deliberate planting tile is **row 3, column 3**, zero-based: the fourth row and fourth column, inside the northwestern island. It is land with four land neighbors. Turn 1 occupies only that tile and draws no random numbers. Because the turn advances monotonically, restarting or continuing a batch cannot plant it again.
+
+For each subsequent turn, `forestFrontier()` builds a set of occupied coordinates, then examines the four neighbors of each forest tile. A neighbor becomes a candidate only when it is land and has not already been seen. Adding its coordinate key immediately prevents two forest tiles from offering the same candidate twice. Candidates have stable discovery order: forest insertion order, then up, down, left, right. The saved coordinate array preserves this order between runs.
+
+If the frontier is nonempty, one random draw gives a **10% chance** of expansion. On success, a second draw selects one frontier cell, which is appended to the forest and recorded as a natural event. On failure, only RNG state changes. A full frontier-free island draws no randomness. No cell dies, and water or diagonal-only contact cannot connect the forest to another island. The current northwestern island has eight cells, so there can be at most one planting and seven successful expansions in this phase.
+
+The frontier is the boundary of an occupied graph region. DFS explores an entire connected region; this process instead adds one randomly chosen boundary vertex. It needs neither a DFS call nor a BFS queue. For F occupied cells, constructing the frontier uses **O(F) time and O(F) temporary space** with average constant-time Set operations. For T turns and maximum occupancy F, `advanceWorld` takes **O(R × C + T × max(1, F)) time**, including the initial world copy. Extra space is **O(R × C + F + E)** for that copy, the frontier and E successful events. Each intermediate turn is processed, even after saturation; extremely large experiments can take a long time.
+
+## Reproducible randomness
+
+`random.ts` uses **xorshift32**: XOR the saved 32-bit word with shifts left 13, unsigned right 17 and left 5; store the unsigned result and divide it by 2³² for a value in `[0, 1)`. Zero is excluded because it would remain zero forever. This small noncryptographic generator follows the standard [13/17/5 construction](https://excamera.com/sphinx/article-xorshift.html).
+
+The founding seed **20261217** is fixed once, before any biological outcome. Each eligible growth turn consumes one draw for its chance and, only on success, a second draw for selection, even when just one candidate exists. Planting and saturated turns consume none. The precise draw order and stable frontier order make one 1,000-turn batch identical to 1,000 one-turn calls. Saves retain `rng.state`; loading never reseeds it. Changing the generator, probability or traversal order changes future rules and requires review, not a reroll of existing history.
+
 ## Three different kinds of time
 
 1. **Real-world calendar days** follow New York midnight. December 17, 2026 is Day Zero; December 18 is Day 1. Operational timestamps are stored in UTC. A daylight-saving day can be 23 or 25 hours long.
 2. **Simulation time** is the abstract `turn` counter. A turn does not mean a fictional day or year.
 3. **Development history** is the repository's Git history. A code commit is not automatically an event in the universe.
 
-`advanceWorld(world, 1)` or `advanceWorld(world, 1000)` returns a new world object with an increased counter. It does not mutate its input, change the grid, or run a process for each turn. With no active processes, even a large batch is O(1). Future per-turn processes would belong in this function; none are implemented now.
+`advanceWorld(world, turns)` copies the input, processes planting/growth for each intermediate turn and returns `{ world, events }`. It never writes files or mutates its input. The CLI adds operational timestamps and scheduling counters; experiments use the same simulation without canonical saving.
 
 The CLI adds operational bookkeeping to **one Chronicle entry per calendar day**. Multiple batches add to the same entry's manual/automatic totals and overall turn range. For example, 1,000 turns and then 20 more on Day Zero produce one entry covering turns 0 → 1,020. A batch belongs to the date when it is actually saved. No turns are moved into earlier quiet days.
 
-Today's entry is **In progress**. The first refresh after midnight marks it **Complete** and creates the new day's entry, even if no turns ran. Missed dates are filled with zero turns. The summary describes the actual static simulation: its turn total and unchanged land and ocean. Authored story paragraphs, including Cromb's creation, are preserved. The updater owns only the `Status:`, `Turns:`, `Summary:` and `Turn:` lines; keep exactly one of each per entry. Future world events will need explicit recording when those processes exist. There is no invented history or intervention command in this phase.
+Today's entry is **In progress**. The first refresh after midnight marks it **Complete** and creates the new day's entry, even if no turns ran. Missed dates are filled with zero turns. The updater owns the `Status:`, `Turns:`, `Summary:` and `Turn:` lines and appends actual `Event:` records. Once a past entry is complete it is not regenerated. Authored paragraphs and existing event wording are preserved; append new lore instead of replacing committed history.
+
+The First Planting is labeled **creator intervention**; expansion is **natural growth**; ordinary turns appear in the daily totals. Each successful event stores its exact turn and coordinate in one readable line, for example the predetermined planting:
+
+```text
+Event: creator intervention; turn 1; cell (3, 3). The First Planting: the First God planted the First Forest. Life entered the world for the first time.
+```
+
+Growth turns are recorded only when produced by the RNG, never assigned in advance. Daily summaries count expansions, and the exact event lines make their history recoverable. A thousand turns produce at most eight event lines on this map. Validation reconstructs forest occupancy from these records and checks that each growth cell was an eligible neighbor. No general event engine or AI-written history is involved.
 
 ## Run locally
 
@@ -89,29 +132,37 @@ npm run build
 npm run preview
 ```
 
-`npm run build` first type-checks the code and validates the saved world/Chronicle, then creates `dist/`. `npm run check` runs only those checks. Tests use disposable temporary worlds; they do not advance the authoritative Day Zero file.
+`npm run build` type-checks and validates the saved pair and its committed continuity, then creates `dist/`. `npm run check` runs only those checks. Canonical checks require a Git checkout; tests use disposable worlds and temporary Git repositories. Neither tests nor builds advance the authoritative world. The page reads persisted data only: blue water, tan bare land, green forest, with the turn, island/forest counts, New York day, last advancement and recent history.
 
-## Advance manually
+## Run an isolated experiment
 
 ```sh
-npm run advance -- 1
-npm run advance -- 1000
+npm run experiment -- 1000 --seed 42
 ```
 
-These commands update **both** `data/world.json` and `CHRONICLE.md`. They use the same `advanceWorld` function as scheduled runs. The browser never modifies shared state; there is no public write button.
+This reads the canonical pair, copies the world, replaces only the copy's seed/state when `--seed` is supplied, and prints JSON: starting/resulting turn, seed, forest tiles, total land, coverage percentage and actual events. Without `--seed`, it continues a copy of the current canonical random sequence. Identical input and seed produce identical results. The script has no save, commit or deployment path. It cannot write either canonical file and offers no command to promote a favorable experiment into the world.
 
-Before making a local advancement of the published world, pull the current `main` with `git pull --ff-only` and make sure neither saved file has unrelated edits. Inspect the result, run the checks, and commit/push the pair together:
+## Review and approve Turn 1
+
+First review `clio-v2`, run tests/builds, and try isolated experiments. Do not run the following advancement until **explicit approval for the canonical First Planting**. Merging, production publication and automatic advancement require their own approval; none happens merely by reviewing an experiment.
+
+After that approval, use a clean, current checkout of the selected canonical branch (`clio-v2` until a merge is separately approved):
 
 ```sh
+git pull --ff-only
+npm run check
+npm run advance -- 1 --expect-turn 0
 npm test
 npm run build
 git diff -- data/world.json CHRONICLE.md
 git add data/world.json CHRONICLE.md
-git commit -m "Advance Clio manually"
-git push
+git commit -m "Record the First Planting at Turn 1"
+git push origin clio-v2
 ```
 
-After activation, **Actions → Clio → Run workflow** on `main` is the simpler option: enter a positive integer in `turns`, or leave `0` to refresh history without advancing. The workflow validates, saves and deploys. Dispatch on another branch only checks the proposed code and cannot change or publish the shared world.
+Verify turn `1`, forest `[[3,3]]`, unchanged RNG state, and exactly one creator-intervention event in the day's Chronicle. No spread occurs on that turn. If anything fails, inspect the files and latest remote commit before retrying; preserve any saved result. Repeating `--expect-turn 0` after success is rejected. Later intentional batches must supply the actual current turn, for example `npm run advance -- 1000 --expect-turn 1` after a committed Turn 1. Commit each successful world/Chronicle pair before starting another canonical batch.
+
+After a separately approved merge and publication setup, **Actions → Clio → Run workflow** on `main` accepts `turns: 1`, `expected_turn: 0` for the same first run, or `turns: 0` for history-only maintenance. A stale expected turn rejects a retried manual request instead of duplicating it. Dispatch on `clio-v2` only tests/builds and cannot advance or publish the world.
 
 ## Daily Chronicle refreshes
 
@@ -125,14 +176,16 @@ After activation, GitHub checks at **17 minutes past every UTC hour**. The sched
 
 ## Optional elapsed-time advancement
 
-The original `npm run advance -- --scheduled` command remains available for explicit use. **The workflow does not call it.** It adds one turn for each complete 24-hour interval since `createdAt`, separately from the Chronicle's local calendar:
+`npm run advance -- --scheduled` uses the same forest process, but currently owes **zero turns** because `automationStartedAt` is null. Both a committed activation anchor and explicit workflow opt-in are needed for unattended turns. Development time since December 17 does not accumulate a backlog.
+
+After separate approval, on a clean current canonical checkout, run `npm run advance -- --activate-schedule --expect-turn 1` if the current committed turn is 1 (otherwise supply its actual number). This records the current UTC time without adding turns, changing founding dates or reseeding. Check and commit/push the pair before enabling the GitHub repository variable **`CLIO_AUTOMATIC_TURNS=enabled`**. Do not backdate the anchor. It cannot be reset with this command.
 
 ```text
-expected scheduled turns = floor((now - createdAt) / 24 hours)
+expected scheduled turns = max(0, floor((now - automationStartedAt) / 24 hours))
 pending turns = max(0, expected scheduled turns - scheduledTurns)
 ```
 
-Only this optional automatic batch increments `scheduledTurns`. A manual advance to turn 1,000 leaves `scheduledTurns = 0`. Running the command three elapsed days after founding adds three turns: total 1,003 and scheduled 3. Those three turns are recorded on the calendar date the command actually runs. Another invocation before the next interval adds no turns. This command changes the world when turns are due; it is not needed for daily Chronicle updates.
+Only an automatic batch increments `scheduledTurns`. Manual turns leave it alone. Three missed elapsed days after activation owe three simulated turns, processed in order with the saved RNG and recorded on the actual catch-up date. A duplicate execution owes none, so it repeats neither planting nor growth outcomes. Chronicle maintenance remains separate: with the variable unset, the hourly workflow only refreshes daily entries. Removing the variable pauses execution but retains its anchor, so re-enabling it catches up the pause; changing that policy needs explicit review.
 
 ## Publish after review
 
@@ -144,7 +197,7 @@ Later saved-world changes need another build and publication to appear there.
 The displayed calendar-day number uses the visitor's current clock with New York
 calendar rules; it does not imply that a newer Chronicle snapshot was published.
 
-The scheduled and deployment mechanism is **prepared, not active on `clio-v2`**. GitHub runs scheduled workflows only from the default branch. Do not change the default branch or merge until the Day Zero code has been reviewed.
+The scheduled and deployment mechanism is **prepared, not active on `clio-v2`**. GitHub runs scheduled workflows only from the default branch. Do not change production settings, the default branch or merge until approved. This First Forest implementation has not been published to Cromblog; its existing preview remains the earlier Day Zero snapshot.
 
 After approving the merge into `main`:
 
@@ -156,7 +209,7 @@ After approving the merge into `main`:
 6. Dispatch with `turns: 0` and confirm successful publication with unchanged world counters. Observe an actual scheduled run, and a date rollover, before considering daily autonomous operation verified.
 7. To show these automatic publications on Cromblog, connect its Clio page to the verified Pages URL (for example, a full-page embed). Its current static copy does not update from Clio's workflow. This connection is still pending activation; no cross-repository publishing credentials are configured.
 
-The website embeds the authoritative JSON and Markdown during each build. Every visitor sees that published snapshot, not a browser-local simulation. A successful run commits any history/state changes **before** publishing its build. Deployment runs explicitly in the same workflow because a `GITHUB_TOKEN` push does not start another push workflow. Even when history is current, the scheduled job rebuilds and republishes, allowing recovery from a previous deployment failure. Activating this workflow does not enable automatic turns.
+The website embeds the authoritative JSON and Markdown during each build. Every visitor sees that published snapshot, not a browser-local simulation. A successful run commits any history/state changes **before** publishing its build. Deployment runs explicitly in the same workflow because a `GITHUB_TOKEN` push does not start another push workflow. Even when history is current, the scheduled job rebuilds and republishes, allowing recovery from a previous deployment failure. Enabling publication alone does not enable automatic turns.
 
 Relevant platform references: [Vite static deployment](https://vite.dev/guide/static-deploy), [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule), [token-triggered workflow behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow), and [custom Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
@@ -164,11 +217,12 @@ Relevant platform references: [Vite static deployment](https://vite.dev/guide/st
 
 - GitHub serializes runs for each branch, including state commits and deployment. A queued writer checks out the latest `main`. A concurrent human push can still cause a normal non-fast-forward rejection; the workflow stops and does not force-push or deploy its uncommitted candidate.
 - Chronicle checks are idempotent and fill quiet dates after delays or missed runs. GitHub can disable public-repository schedules after 60 days without activity. Service availability, Actions settings and environment approvals still matter.
-- Manual requests deliberately add the requested turns each time. Before retrying a failed manual workflow, inspect the remote state: the commit may have succeeded while deployment failed. Rerunning a manual request could add another batch.
+- Manual requests carry `expected_turn`. A repeated request after a successful commit is rejected. If deployment alone failed, retry publication with `turns: 0`; do not supply a new expected turn just to bypass the guard. Scheduled counts and saved RNG prevent duplicate catch-up outcomes.
 - `.clio-advance.lock` prevents concurrent CLI writers in one checkout. It is not a lock across different computers or clones; use fresh pulls and ordinary Git conflict checks.
-- Temporary files are prepared before replacement, and normal replacement failure attempts to restore the original world. Two local files cannot be replaced as one filesystem transaction. A killed process may leave a stale lock or inconsistent pair. Stop, inspect the files and Git diff, preserve anything needed, then restore **both** from one known successful commit before removing a stale lock or temporary files. The next check rejects mismatched turn records. Abrupt power loss and disk-full recovery have not been verified.
+- Temporary files are prepared before replacement. A normal replacement failure attempts to restore the pre-operation bytes; this undoes an unsuccessful technical write, not an accepted simulation outcome. A failed rollback retains the lock. Two files cannot be replaced as one filesystem transaction, and power-loss/disk-full recovery is unverified. Pending locks or temporary files block reads/publication. Preserve the evidence, inspect the latest local and remote canonical commit, and review recovery before removing anything. Never choose an earlier successful commit because its outcome was preferable; changes to committed events require explicit review.
+- Canonical checks compare the working state with `HEAD` and its available parent. Use a full, current Git checkout; shallow history limits the parent check. They cannot detect a deliberate rewind of the entire repository and remote history. Deterministic verification uses the current rules, so future law changes must be reviewed carefully without reinterpreting committed events under new laws.
 - The public snapshot can lag behind saved Git state if deployment fails. Check the workflow and the latest Chronicle date. `lastAdvancedAt` tracks turns, so it intentionally stays unchanged during quiet days. A later scheduled run retries Pages publication. Refresh an already open page after publication.
-- The Chronicle grows by one short entry per calendar day. At this scale it is deliberately a plain Markdown file. The page displays only the latest five entries, though the full file is included in the build.
+- The Chronicle grows by one entry per calendar day plus successful events. It is deliberately plain Markdown. Event validation reconstructs forest history; this remains small because forest can occupy only eight tiles in this phase. The page shows five recent days, while the full file is included in the build.
 
 ## Preserved legacy implementation
 
@@ -179,4 +233,4 @@ The reboot branch descends from the existing GitHub `main` history; it is not an
 
 The original local C# checkout is now `C:\Users\Michael\Programs\csharp\clio-legacy`; its uncommitted work and ignored builds/review artifacts are preserved. The reboot worktree is `C:\Users\Michael\Programs\typescript\clio`. Nothing was force-pushed or merged into `main`.
 
-Day Zero ends here. Any natural process, life, expansion or additional worldcraft algorithm should be a separate discussion and a small, understandable change.
+This phase ends with the First Forest. Death, species, climate, ecosystems and other processes remain separate future discussions. The First God may create laws and intervene, but once history happens, it belongs to the world.

@@ -4,7 +4,7 @@ One entry records each real-world calendar day in America/New_York. December 17,
 
 ## Day Zero — December 17, 2026
 
-The god Cromb created a lifeless ocean world with three small islands. The geography is fixed. No organisms or active natural processes exist.
+The First God created a lifeless ocean world with three small islands. The geography is fixed. No organisms or active natural processes exist.
 
 Status: In progress.
 Turns: 0 → 0 (0 manual, 0 automatic).

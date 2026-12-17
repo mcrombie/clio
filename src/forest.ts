@@ -1,0 +1,45 @@
+/*
+ * Plain language:
+ * Find the bare land touching the First Forest and try one small expansion.
+ * Water separates islands; a diagonal contact does not let forest cross it.
+ *
+ * Technical role:
+ * forestFrontier uses coordinate keys in a Set to deduplicate cardinal neighbors.
+ * growForest updates only the caller's copied world, consuming its saved RNG.
+ * Discovery order is stable: forest insertion order, then up/down/left/right.
+ * Both frontier construction time and extra space are O(forest tiles).
+ */
+import type { Coordinate, World, WorldEvent } from './world.ts';
+import { nextRandom } from './random.ts';
+
+export const GROWTH_PROBABILITY = 0.1;
+const directions: Coordinate[] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+export function forestFrontier(world: Pick<World, 'grid' | 'forest'>): Coordinate[] {
+  const seen = new Set(world.forest.map(at => at.join(',')));
+  const frontier: Coordinate[] = [];
+  for (const [row, column] of world.forest) {
+    for (const [dr, dc] of directions) {
+      const at: Coordinate = [row + dr, column + dc];
+      const key = at.join(',');
+      if (world.grid[at[0]]?.[at[1]] === 1 && !seen.has(key)) {
+        seen.add(key);
+        frontier.push(at);
+      }
+    }
+  }
+  return frontier;
+}
+
+export function growForest(world: World): WorldEvent | undefined {
+  const frontier = forestFrontier(world);
+  if (frontier.length === 0) return; // A full island consumes no random draws.
+  const chance = nextRandom(world.rng.state);
+  world.rng.state = chance.state;
+  if (chance.value >= GROWTH_PROBABILITY) return;
+  const choice = nextRandom(world.rng.state);
+  world.rng.state = choice.state;
+  const at = frontier[Math.floor(choice.value * frontier.length)];
+  world.forest.push(at);
+  return { kind: 'growth', turn: world.turn, at: [...at] };
+}

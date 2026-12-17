@@ -1,18 +1,29 @@
 /*
  * Plain language:
  * Keep one factual Chronicle entry for each real calendar day. Add together the
- * turns recorded that day, keep its story text, and fill quiet days after gaps.
+ * turns and actual forest events, keep its story text, and fill quiet days.
  *
  * Technical role:
  * Convert an instant to the world's calendar date, independently of turn counts.
- * Read and validate the Markdown's headings and counter lines, then update its
- * owned Status, Turns, Summary and Turn lines. This module does not write files
- * or advance the simulation; the CLI saves its output alongside world.json.
+ * Validate daily counters and exact event turns/coordinates against the forest.
+ * Append events and update owned Status, Turns, Summary and Turn lines. The CLI
+ * saves the output; this module neither writes files nor advances the world.
  */
-import type { World } from './world.ts';
+import { FIRST_FOREST_TILE } from './world.ts';
+import type { Coordinate, World, WorldEvent } from './world.ts';
+import { forestFrontier } from './forest.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const turnLine = /^Turns: (\d+) → (\d+) \((\d+) manual, (\d+) automatic\)\.$/m;
+const eventLine = /^Event: (creator intervention|natural growth); turn (\d+); cell \((\d+), (\d+)\)\. .+$/;
+
+export function eventText(event: WorldEvent): string {
+  const kind = event.kind === 'planting' ? 'creator intervention' : 'natural growth';
+  const story = event.kind === 'planting'
+    ? 'The First Planting: the First God planted the First Forest. Life entered the world for the first time.'
+    : 'The First Forest expanded onto new land.';
+  return `Event: ${kind}; turn ${event.turn}; cell (${event.at[0]}, ${event.at[1]}). ${story}`;
+}
 
 export function calendarDay(world: World, now: Date): number {
   if (!Number.isFinite(now.getTime())) throw new Error('Invalid Chronicle timestamp.');
@@ -36,6 +47,8 @@ export function readChronicle(world: World, markdown: string) {
   if (sections.length === 0) throw new Error('The Chronicle needs a Day Zero entry.');
   let previousTurn = 0;
   let automaticTotal = 0;
+  const events: WorldEvent[] = [];
+  const recordedForest: Coordinate[] = [];
   const days = sections.map((text, day) => {
     if (text.split('\n')[0] !== dayHeading(world, day)) {
       throw new Error('Chronicle days must be consecutive, starting with Day Zero.');
@@ -55,12 +68,34 @@ export function readChronicle(world: World, markdown: string) {
     }
     previousTurn = end;
     automaticTotal += automatic;
-    return { day, text, start, end, manual, automatic };
+    const dayEvents = text.split('\n').filter(line => line.startsWith('Event:')).map(line => {
+      const match = line.match(eventLine);
+      if (!match) throw new Error('Malformed Chronicle event record.');
+      const event: WorldEvent = {
+        kind: match[1] === 'creator intervention' ? 'planting' : 'growth',
+        turn: Number(match[2]), at: [Number(match[3]), Number(match[4])],
+      };
+      if (!Number.isSafeInteger(event.turn) || event.turn <= start || event.turn > end || event.turn <= (events.at(-1)?.turn ?? 0)) {
+        throw new Error('Chronicle events must occur once, in order, within their recorded day.');
+      }
+      if (events.length === 0) {
+        if (event.kind !== 'planting' || event.turn !== 1 || event.at.join(',') !== FIRST_FOREST_TILE.join(',')) {
+          throw new Error('The first biological event must be the First Planting at Turn 1.');
+        }
+      } else if (event.kind !== 'growth' || !forestFrontier({ grid: world.grid, forest: recordedForest }).some(at => at.join(',') === event.at.join(','))) {
+        throw new Error('Growth history must add one new adjacent land cell.');
+      }
+      recordedForest.push(event.at);
+      events.push(event);
+      return event;
+    });
+    return { day, text, start, end, manual, automatic, events: dayEvents };
   });
   if (previousTurn !== world.turn || automaticTotal !== world.scheduledTurns) {
-    throw new Error('World and Chronicle disagree. Restore both from the same successful Git commit before updating.');
+    throw new Error('World and Chronicle disagree. Stop and review the last committed canonical state; do not rewind outcomes.');
   }
-  return { introduction, days };
+  if (JSON.stringify(recordedForest) !== JSON.stringify(world.forest)) throw new Error('Forest and Chronicle events disagree. Review canonical history.');
+  return { introduction, days, events };
 }
 
 export function updateChronicle(
@@ -68,6 +103,7 @@ export function updateChronicle(
   markdown: string,
   now: Date,
   advancement: { mode: 'manual' | 'automatic'; turns: number } = { mode: 'manual', turns: 0 },
+  events: WorldEvent[] = [],
 ): string {
   const { introduction, days } = readChronicle(world, markdown);
   const today = calendarDay(world, now);
@@ -81,24 +117,31 @@ export function updateChronicle(
   for (let day = days.length; day <= today; day++) {
     const start = days.at(-1)!.end;
     days.push({
-      day, start, end: start, manual: 0, automatic: 0,
+      day, start, end: start, manual: 0, automatic: 0, events: [],
       text: `${dayHeading(world, day)}\n\nStatus: In progress.\nTurns: ${start} → ${start} (0 manual, 0 automatic).\nSummary: No turns recorded so far. The land and ocean are unchanged.\nTurn: ${start}.\n`,
     });
   }
   const current = days.at(-1)!;
   current[advancement.mode] += advancement.turns;
   current.end += advancement.turns;
+  current.events.push(...events);
+  if (events.length) current.text = current.text.trimEnd() + '\n\n' + events.map(eventText).join('\n') + '\n';
   const entries = days.map(entry => {
     const complete = entry.day < today;
+    // Once closed, a past entry's words and outcomes are never regenerated.
+    if (complete && /^Status: Complete\.$/m.test(entry.text)) return '## ' + entry.text.trimEnd();
     const count = entry.end - entry.start;
     const passage = count === 0
       ? (complete ? 'No turns were recorded.' : 'No turns recorded so far.')
       : `${count.toLocaleString('en-US')} ${count === 1 ? 'turn' : 'turns'} ${complete ? 'passed' : 'recorded so far'}.`;
-    // Keep authored story paragraphs intact; only these four lines are managed.
+    const growth = entry.events.filter(event => event.kind === 'growth').length;
+    const life = entry.events.length === 0 ? ''
+      : ` ${entry.events.some(event => event.kind === 'planting') ? 'The First God planted one forest tile. ' : ''}${growth} natural expansions recorded.`;
+    // Keep authored story paragraphs and event lines intact.
     return '## ' + entry.text.trimEnd()
       .replace(/^Status: .+$/m, `Status: ${complete ? 'Complete' : 'In progress'}.`)
       .replace(turnLine, `Turns: ${entry.start} → ${entry.end} (${entry.manual} manual, ${entry.automatic} automatic).`)
-      .replace(/^Summary: .+$/m, `Summary: ${passage} The land and ocean ${complete ? 'remained' : 'are'} unchanged.`)
+      .replace(/^Summary: .+$/m, `Summary: ${passage} The land and ocean ${complete ? 'remained' : 'are'} unchanged.${life}`)
       .replace(/^Turn: \d+\.$/m, `Turn: ${entry.end}.`);
   });
   return introduction.trimEnd() + '\n\n' + entries.join('\n\n') + '\n';

@@ -1,10 +1,10 @@
 # Plain language:
 #   Check proposed changes and, once the reboot is approved on main, save and
-#   publish a daily Chronicle, with optional manually requested turns.
+#   publish a daily Chronicle, with optional intentional forest advancement.
 #
 # Technical role:
 #   Test/build development pushes and pull requests. The main-only publishing
-#   job refreshes calendar-day entries hourly and handles manual turn inputs,
+#   job refreshes calendar-day entries hourly and handles expected-turn inputs,
 #   commits world.json and CHRONICLE.md together, then deploys Pages explicitly.
 #   Per-branch concurrency serializes these jobs; clio-v2 cannot publish.
 #   Repository write permissions and Pages settings are documented in README.md.
@@ -26,6 +26,10 @@ on:
         required: true
         default: '0'
         type: string
+      expected_turn:
+        description: 'Current saved turn (required when adding manual turns)'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -45,6 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
@@ -81,9 +86,15 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           MANUAL_TURNS: ${{ inputs.turns }}
+          EXPECTED_TURN: ${{ inputs.expected_turn }}
+          AUTOMATIC_TURNS: ${{ vars.CLIO_AUTOMATIC_TURNS }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$MANUAL_TURNS" != "0" ]; then
-            npm run advance -- "$MANUAL_TURNS"
+            npm run advance -- "$MANUAL_TURNS" --expect-turn "$EXPECTED_TURN"
+          elif [ "$EVENT_NAME" = "schedule" ] && [ "$AUTOMATIC_TURNS" = "enabled" ]; then
+            # Requires a separately approved, committed automationStartedAt.
+            # An unset anchor owes zero turns; development time is never backdated.
+            npm run advance -- --scheduled
           else
             npm run chronicle
           fi
@@ -116,4 +127,4 @@ jobs:
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
       - name: Explain a failed run
         if: failure()
-        run: echo "::error::Clio did not complete this run. Inspect the failed step and the latest world/Chronicle commit. If history was saved but deployment failed, the next scheduled check retries publication without adding turns or duplicating daily entries."
+        run: echo "::error::Clio did not complete this run. Inspect the failed step and the latest canonical commit. Never rewind or reroll saved outcomes. A stale expected-turn input rejects duplicate manual requests; scheduled accounting prevents duplicate automatic turns. Publication can be retried with zero manual turns."
