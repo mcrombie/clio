@@ -8,6 +8,7 @@
 #   commits world.json and CHRONICLE.md together, then optionally reserves and
 #   generates literary drafts in separate commits before deploying Pages.
 #   Per-branch concurrency serializes these jobs; clio-v2 cannot publish.
+#   An explicit Day Zero preview skips all technical maintenance/advancement.
 #   Repository write permissions and Pages settings are documented in README.md.
 name: Clio
 
@@ -38,6 +39,11 @@ on:
         required: false
         default: false
         type: boolean
+      preview_day_zero:
+        description: 'Buy one noncanonical open Day Zero draft; requires turns=0 and daily check off'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -57,7 +63,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          fetch-depth: 2
+          # Preview evidence is pinned to its original ancestral commit.
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
@@ -98,8 +105,15 @@ jobs:
           EXPECTED_TURN: ${{ inputs.expected_turn }}
           AUTOMATIC_TURNS: ${{ vars.CLIO_AUTOMATIC_TURNS }}
           CHECK_DAILY_TURN: ${{ inputs.check_daily_turn }}
+          PREVIEW_DAY_ZERO: ${{ inputs.preview_day_zero }}
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$MANUAL_TURNS" != "0" ]; then
+          if [ "$PREVIEW_DAY_ZERO" = "true" ]; then
+            if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$MANUAL_TURNS" != "0" ] || [ "$CHECK_DAILY_TURN" = "true" ]; then
+              echo "::error::A Day Zero preview cannot be combined with any simulation or daily maintenance request."
+              exit 1
+            fi
+            echo "Read-only technical snapshot: Day Zero preview will not advance or close a day."
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$MANUAL_TURNS" != "0" ]; then
             npm run advance -- "$MANUAL_TURNS" --expect-turn "$EXPECTED_TURN"
           elif { [ "$EVENT_NAME" = "schedule" ] || [ "$CHECK_DAILY_TURN" = "true" ]; } && [ "$AUTOMATIC_TURNS" = "enabled" ]; then
             # Requires a separately approved, committed automationStartedAt.
@@ -141,10 +155,16 @@ jobs:
           CLIO_NARRATOR_MONTHLY_USD: ${{ vars.CLIO_NARRATOR_MONTHLY_USD }}
           CLIO_NARRATOR_INPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_INPUT_USD_PER_MILLION }}
           CLIO_NARRATOR_OUTPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_OUTPUT_USD_PER_MILLION }}
-        run: npm run narrate -- --prepare
+          PREVIEW_DAY_ZERO: ${{ inputs.preview_day_zero }}
+        run: |
+          if [ "$PREVIEW_DAY_ZERO" = "true" ]; then
+            npm run narrate -- --prepare-preview
+          else
+            npm run narrate -- --prepare
+          fi
       - name: Record a lost literary Chronicle if preparation failed
         id: narration_fallback
-        if: steps.narration_prepare.outcome == 'failure'
+        if: steps.narration_prepare.outcome == 'failure' && inputs.preview_day_zero != true
         continue-on-error: true
         run: npm run narrate -- --record-failure
       - name: Secure the spending reservation before any API request
@@ -200,10 +220,12 @@ jobs:
           RESERVED: ${{ steps.narration_reserve.outcome }}
           GENERATED: ${{ steps.narration_generate.outcome }}
           SAVED: ${{ steps.narration_save.outcome }}
+          PREVIEW_DAY_ZERO: ${{ inputs.preview_day_zero }}
         run: |
           {
             echo "Chronicler enabled: ${NARRATION_ENABLED:-disabled}"
             echo "Prepare: $PREPARED; fallback: $FALLBACK; reservation commit: $RESERVED; draft request: $GENERATED; draft commit: $SAVED."
+            echo "Day Zero preview requested: ${PREVIEW_DAY_ZERO:-false}. Previews stay noncanonical and never replace a completed-day draft."
             echo "API drafts require creator review. Failed narration displays a lost-chronicle notice; the technical record remains intact."
           } >> "$GITHUB_STEP_SUMMARY"
       # GITHUB_TOKEN pushes do not start another push workflow. Deploy here,

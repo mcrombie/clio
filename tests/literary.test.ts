@@ -21,7 +21,7 @@ import { advanceFiles, readWorldFiles } from '../scripts/advance.ts';
 import { acceptDraft, generateReserved, LITERARY_PATH, prepareNarration, readNarrationFiles, recordNarrationFailure, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
 import { publicNarrationStatus } from '../scripts/narration-status.ts';
 import { dryRun, previewDayZero } from '../scripts/narrate.ts';
-import { narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
+import { MAX_OUTPUT_TOKENS, narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
 import { appendEntry, factPackets, LITERARY_HEADER, quietNarration, readLiterary, validateNarration } from '../src/literary.ts';
 import type { FactPacket, Narration } from '../src/literary.ts';
 import { pairedDays, renderChroniclePairs } from '../src/chronicle-view.ts';
@@ -254,7 +254,8 @@ test('Responses integration uses strict structured output and only the skill and
     assert.equal(body.model, VERIFIED_MODEL);
     assert.equal(body.store, false);
     assert.equal(body.service_tier, 'default');
-    assert.equal(body.max_output_tokens, 900);
+    assert.equal(body.max_output_tokens, MAX_OUTPUT_TOKENS);
+    assert.equal(body.reasoning.effort, 'max');
     assert.equal(body.text.format.type, 'json_schema');
     assert.equal(body.text.format.strict, true);
     assert.ok(!('tools' in body));
@@ -275,6 +276,103 @@ test('Responses refusal, incomplete, quota, malformed JSON and wrong citations n
   ];
   for (const response of responses) await assert.rejects(requestNarration(data.packets[0], data.skill, config, async () => response));
   await assert.rejects(requestNarration(data.packets[0], data.skill, { ...config, apiKey: undefined }, async () => { assert.fail('Must not call API'); }));
+});
+
+test('flagship pricing cannot reuse stale mini-model rates or exceed the monthly hard cap', () => {
+  const current = narratorConfig({ CLIO_NARRATOR_INPUT_USD_PER_MILLION: '0.75', CLIO_NARRATOR_OUTPUT_USD_PER_MILLION: '4.5', CLIO_NARRATOR_MONTHLY_USD: '1000' });
+  assert.equal(current.model, 'gpt-6.3-astra');
+  assert.equal(current.inputUsdPerMillion, 8);
+  assert.equal(current.outputUsdPerMillion, 40);
+  assert.equal(current.monthlyUsd, 31);
+});
+
+test('only an explicit preview request may send an open Day Zero packet to the API', async t => {
+  const data = await readNarrationFiles(fixture(t, false));
+  let calls = 0;
+  const client: typeof fetch = async (_url, options) => {
+    calls++;
+    const body = JSON.parse(options!.body as string);
+    assert.match(body.input[0].content, /noncanonical preview/);
+    assert.match(body.input[0].content, /"complete":false/);
+    return new Response(JSON.stringify({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(prose(data.packets[0])) }] }] }));
+  };
+  await assert.rejects(requestNarration(data.packets[0], data.skill, config, client), /completed/);
+  assert.equal(calls, 0);
+  await requestNarration(data.packets[0], data.skill, config, client, 'preview');
+  assert.equal(calls, 1);
+  assert.throws(() => requestCostCeiling({ ...data.packets[0], day: 1 }, data.skill, config, 'preview'));
+});
+
+test('a paid preview preserves technical bytes, shares the daily budget, and cannot replace tonight\'s completed account', async t => {
+  const directory = fixture(t, false);
+  git(directory, 'init'); commit(directory);
+  const before = technicalBytes(directory);
+  const today = new Date('2026-12-17T22:00:00Z');
+  const options = { canonical: true, previewDayZero: true };
+  const prepared = await prepareNarration(directory, config, 'preview/1', today, options);
+  assert.ok(prepared.reservation);
+  const repeated = await prepareNarration(directory, config, 'preview/2', today, options);
+  assert.equal(repeated.reservation, null);
+  await assert.rejects(generateReserved(directory, prepared.reservation!, 'preview/1', config, async packet => prose(packet), { canonical: true }), /Commit and push/);
+  commit(directory);
+  let calls = 0;
+  await generateReserved(directory, prepared.reservation!, 'preview/1', config, async (packet, _skill, _config, _fetcher, mode) => {
+    calls++;
+    assert.equal(packet.complete, false);
+    assert.equal(mode, 'preview');
+    return prose(packet);
+  }, { canonical: true });
+  assert.equal(calls, 1);
+  const preview = (await readNarrationFiles(directory, { canonical: true })).state.attempts[0];
+  assert.ok(preview.preview_source);
+  assert.deepEqual(technicalBytes(directory), before);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), LITERARY_HEADER);
+  await assert.rejects(acceptDraft(directory, preview.packet.day_id, preview.draft_hash!, 'Michael', today), /exact saved draft/);
+  commit(directory);
+  assert.equal(advanceFiles(directory, { mode: 'automatic' }, nextMorning, { canonical: true }), 1);
+  commit(directory);
+  const after = await readNarrationFiles(directory, { canonical: true });
+  assert.equal(after.world.turn, 2);
+  assert.equal(after.world.scheduledTurns, 1);
+  assert.equal(after.packets[0].complete, true);
+  assert.deepEqual(after.state.attempts[0], preview);
+  assert.deepEqual(await publicNarrationStatus(directory), { conflict: false, days: [] });
+  const nightly = await prepareNarration(directory, config, 'nightly/1', nextMorning, { canonical: true });
+  assert.ok(nightly.reservation);
+  const attempts = (await readNarrationFiles(directory)).state.attempts;
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[1].preview_source, undefined);
+  assert.equal(attempts[1].packet.complete, true);
+  assert.equal(attempts[1].packet.end_turn, 1);
+  assert.equal(attempts[1].budget_date, '2026-12-18');
+  await assert.rejects(acceptDraft(directory, preview.packet.day_id, preview.draft_hash!, 'Michael', nextMorning), /exact saved draft/);
+});
+
+test('preview evidence must remain the exact original snapshot and preparation stops after Day Zero', async t => {
+  const directory = fixture(t, false);
+  git(directory, 'init'); commit(directory);
+  await assert.rejects(prepareNarration(directory, config, 'preview/1', nextMorning, { previewDayZero: true }), /actual calendar date/);
+  await prepareNarration(directory, config, 'preview/1', new Date('2026-12-17T22:00:00Z'), { previewDayZero: true });
+  const data = await readNarrationFiles(directory);
+  data.state.attempts[0].packet.complete = true;
+  writeFileSync(join(directory, STATE_PATH), JSON.stringify(data.state));
+  await assert.rejects(readNarrationFiles(directory), /source conflict/);
+});
+
+test('API failures expose only a controlled status and retain the preview budget without a public loss notice', async t => {
+  const directory = fixture(t, false);
+  git(directory, 'init'); commit(directory);
+  const before = technicalBytes(directory);
+  const prepared = await prepareNarration(directory, config, 'preview/1', new Date('2026-12-17T22:00:00Z'), { previewDayZero: true });
+  commit(directory);
+  const result = await generateReserved(directory, prepared.reservation!, 'preview/1', config, async (packet, skill, settings, _fetcher, mode) =>
+    requestNarration(packet, skill, settings, async () => new Response('sensitive body must not be logged', { status: 403 }), mode), { canonical: true });
+  assert.equal(result.draft, false);
+  assert.match(result.warning, /HTTP 403/);
+  assert.ok(!result.warning.includes('sensitive'));
+  assert.deepEqual(technicalBytes(directory), before);
+  assert.deepEqual(await publicNarrationStatus(directory), { conflict: false, days: [] });
+  assert.equal((await readNarrationFiles(directory)).state.attempts[0].status, 'failed');
 });
 
 test('dry-run and Day Zero HTML preview use fixtures without API calls or canonical writes', async t => {

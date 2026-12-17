@@ -17,7 +17,7 @@ export async function publicNarrationStatus(directory: string): Promise<{ confli
     const days: NarrationDayStatus[] = [];
     for (const packet of data.packets) {
       if (!packet.complete || data.accepted.some(entry => entry.day_id === packet.day_id)) continue;
-      const attempts = data.state.attempts.filter(attempt => attempt.packet.day_id === packet.day_id);
+      const attempts = data.state.attempts.filter(attempt => !attempt.preview_source && attempt.packet.day_id === packet.day_id);
       if (attempts.some(attempt => attempt.draft !== null)) days.push({ day_id: packet.day_id, status: 'review' });
       // A committed reservation without a saved outcome also covers interrupted
       // requests or a failed draft commit. It cannot claim a published passage.

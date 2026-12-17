@@ -2,7 +2,7 @@
 
 This feature adds literary history beside the exact technical record. It does not change simulation rules, scheduled turns, saved RNG, geography, or `CHRONICLE.md` parsing. The feature branch started at canonical commit `bd5f426278ee304d02528ca1cac3c680496ef70b`, with no commits behind `main`. The creator approved its merge, deployment and subsequent paid narration activation on December 17, 2026. The creator adds the API key directly as a GitHub secret; the assistant only checks whether that secret exists.
 
-The single narrator guide is [skills/clio-chronicler/SKILL.md](../skills/clio-chronicler/SKILL.md), copied from the supplied skill. It governs prose; the technical pair governs history. The guide's SHA-256 uses UTF-8 text with LF line endings and is recorded with every accepted entry and reserved draft.
+The single narrator guide is [skills/clio-chronicler/SKILL.md](../skills/clio-chronicler/SKILL.md), originally copied from the supplied skill. It governs prose; the technical pair governs history. At the creator's request, Day Zero now permits an unresolved fictional duration: a prologue that might be brief or immeasurably long, without claiming literal infinity or inventing intervening events. The guide's SHA-256 uses UTF-8 text with LF line endings and is recorded with every accepted entry and reserved draft.
 
 ## Review locally, without payment
 
@@ -34,7 +34,7 @@ On screens wider than 700px, each shared date heads two columns: technical left,
 | --- | --- |
 | `CHRONICLE.md`, `data/world.json` | Unchanged, authoritative technical pair. Narration only reads these. |
 | `LITERARY_CHRONICLE.md` | Append-only accepted passages and provenance. Initially contains no accepted days. |
-| `data/narration-state.json` | Small durable ledger of spending reservations, failed attempts and reviewable drafts. Not imported by the website. |
+| `data/narration-state.json` | Durable ledger of spending reservations, failed attempts, reviewable completed-day drafts and explicitly noncanonical previews. Not imported by the website. |
 | `src/literary.ts` | Stable day/event IDs, source hashes, structured-output and Markdown validation, quiet-day formulations. |
 | `src/chronicle-view.ts` | Escaped paired presentation shared by the site and preview. |
 | `scripts/openai-narrator.ts` | Server-only Responses API adapter and bounded request configuration. |
@@ -45,6 +45,12 @@ On screens wider than 700px, each shared date heads two columns: technical left,
 | `tests/literary.test.ts` | Temporary fixtures, mocked API, persistence and presentation checks. |
 
 The extra JSON ledger is intentional: a Markdown-only accepted record cannot remember an API request that failed, or a valid draft awaiting review. Reserving spending in Git before the request prevents hourly retries from repeatedly paying for the same missing passage. The ledger contains no key, credentials, request headers or private reasoning. In a public repository, its drafts and fact packets are public.
+
+A paid Day Zero test is available through **Actions → Clio → Run workflow** on `main`, with `turns: 0`, `check_daily_turn: false`, and **`preview_day_zero: true`**. This explicit input skips both advancement and Chronicle maintenance. It must run while Day Zero is still open on December 17 in New York. Normal scheduled/push runs never request an open-day preview.
+
+The paid preview uses the real API, skill, structured output and shared daily/monthly budget. Its ledger record includes `preview_source`, the exact ancestral Git commit containing the open technical snapshot. The record remains valid after midnight by verifying that original snapshot, rather than pretending the day was complete. Full Git history is required for these checks. Previews cannot be accepted, appear as completed-day failures/review statuses, or suppress the later completed-day request. The resulting `draft` is inspectable in the ledger; it is not displayed as accepted history on the public website. This differs from the local `--preview` command above, which uses a free hand-authored example.
+
+Tonight's ordinary run closes Day Zero's Turn 1 record, performs the first automatic iteration as Turn 2 on Day 1, and can request the final Day Zero draft using December 18's separate budget allowance. Day 1's completed literary account becomes eligible after that day closes. A preview failure changes none of this accounting.
 
 ## Accepted Markdown format and fidelity
 
@@ -92,22 +98,22 @@ Commit and review those two derived files. Merge only after approval, preserving
 
 The adapter uses `POST https://api.openai.com/v1/responses`, the repository skill as `instructions`, and documented strict structured output at `text.format`. It requests `{day_id, title, prose, cited_event_ids}`. There are no tools, browser calls, external data retrieval or agent runtime. `store: false` disables Responses storage; this does not promise zero retention under all provider abuse-monitoring policies. Only the skill and bounded public fact packet are transmitted. [Responses reference](https://developers.openai.com/api/reference/resources/responses/methods/create), [structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
 
-The documented model verified on December 17, 2026 is **`gpt-5.4-mini-2026-03-17`**, with Responses and structured-output support. The request uses reasoning effort `none` and the standard service tier. The model has **not** been called in this implementation; account availability and prose quality remain unverified. Published text rates at verification were **$0.75 input / $4.50 output per million tokens**. [Model documentation and prices](https://developers.openai.com/api/docs/models/gpt-5.4-mini).
+At the creator's request for the strongest available API model, the default verified on December 17, 2026 is **`gpt-6.3-astra`**, OpenAI's current flagship, with Responses and structured-output support. Requests use reasoning effort **`max`** and the standard service tier. There is no automatic downgrade on access failure. Published standard text rates are **$8 input / $40 output per million tokens**; account access and output quality are established only by an actual request, not offline checks. [Model documentation and prices](https://developers.openai.com/api/docs/models/gpt-6.3-astra).
 
 | Control | Default / hard bound |
 | --- | --- |
 | `CLIO_NARRATION_ENABLED` | Unset/disabled. Only exact `enabled` allows paid reservations. |
 | `OPENAI_API_KEY` | Actions secret, read only in narrator steps. Never use a `VITE_` variable. |
-| `CLIO_NARRATOR_MODEL` | `gpt-5.4-mini-2026-03-17`. |
-| `CLIO_NARRATOR_MONTHLY_USD` | $0.50 estimated monthly ceiling; configurable up to a hard $5 maximum. |
+| `CLIO_NARRATOR_MODEL` | `gpt-6.3-astra`. |
+| `CLIO_NARRATOR_MONTHLY_USD` | $31 estimated monthly ceiling and hard maximum. |
 | `CLIO_NARRATOR_INPUT_USD_PER_MILLION` / `CLIO_NARRATOR_OUTPUT_USD_PER_MILLION` | Default verified rates above. Both required when selecting another model; verify current prices and request compatibility first. |
-| Requests | At most 1 per New York date, 30 per calendar month, 1 per run. |
+| Requests | At most 1 per New York date, 31 per calendar month, 1 per run; previews share these limits. |
 | Input | At most 24,576 UTF-8 request-body bytes and 32 events. Oversized dates stay pending for review. |
-| Output | 900 output tokens; title ≤90 characters; prose ≤1,800 characters and ≤180 words. |
-| Request estimate | At most $0.03, using UTF-8 bytes plus 1,024 framing tokens as a conservative input estimate and the full output cap. |
-| Timeout/retries | 30 seconds, no automatic HTTP retries, redirects rejected. |
+| Output | 16,384 tokens including internal reasoning; visible title ≤90 characters and prose ≤1,800 characters / ≤180 words. Only the structured final prose is saved. |
+| Request estimate | At most $1, using UTF-8 bytes plus 1,024 framing tokens as a conservative input estimate and the full output cap. |
+| Timeout/retries | 5 minutes, no automatic HTTP retries, redirects rejected. |
 
-The ledger charges the full conservative reservation even after failure, without relying on actual-usage reporting. Limits are application estimates at configured prices, **not a provider-enforced billing cap**. Price changes, manual invocations outside this workflow, or deliberate ledger/history edits are outside that guarantee. Configure a dedicated OpenAI project and its billing controls as well. No API call occurs in `npm test`, `npm run check`, `npm run build`, dry-runs, the preview, or a visitor's browser.
+The ledger charges the full conservative reservation even after failure, without relying on actual-usage reporting. Limits are application estimates at configured prices, **not a provider-enforced billing cap**. They deliberately overestimate typical short requests. The verified flagship's rate floors prevent stale mini-model price variables from understating its estimate. Price changes, manual invocations outside this workflow, or deliberate ledger/history edits are outside that guarantee. Configure a dedicated OpenAI project and its billing controls as well. No API call occurs in `npm test`, `npm run check`, `npm run build`, dry-runs, the local fixture preview, or a visitor's browser.
 
 ## Approval and activation
 
@@ -122,7 +128,7 @@ Rollout and optional paid activation:
 3. Cromblog's existing `/clio/:path*` external rewrite automatically serves this publication at **https://www.mcrombie.com/clio/index.html**. No Cromblog change, embed or static copy is needed. Do not restore the old `public/clio/` snapshot, which would shadow the live route.
 4. For paid narration, add `OPENAI_API_KEY` under **mcrombie/clio → Settings → Secrets and variables → Actions → Secrets → New repository secret**. Enter the key directly there, never in chat, code, logs, a `VITE_` setting or the public ledger.
 5. Set the model and budget repository variables above, then set **`CLIO_NARRATION_ENABLED=enabled`** only after approving spending. Leave `CLIO_AUTOMATIC_TURNS` and hosting settings unchanged.
-6. Dispatch the existing Clio workflow with **`turns: 0`** and **`check_daily_turn: false`** to maintain the Chronicle and exercise the narrator without intentionally adding a simulation turn. An eventful completed day must exist before any request can be reserved. Review the resulting draft before accepting it.
+6. Dispatch the existing Clio workflow with **`turns: 0`**, **`check_daily_turn: false`**, and **`preview_day_zero: false`** to maintain the Chronicle and exercise normal narration without intentionally adding a simulation turn. An eventful completed day must exist before a normal request can be reserved. The explicitly requested Day Zero test described above is the sole open-day exception and never becomes accepted prose. Review completed-day drafts before accepting them.
 7. Inspect the optional Chronicler steps and summary, the separate technical/reservation/draft commits, and both public URLs. Confirm no API secret is present in `dist/`. The real API response, production optional-step behavior and desktop/mobile visual layout still need live verification after approval.
 
 Disable `CLIO_NARRATION_ENABLED` to pause further narrator work without changing simulation scheduling or erasing accepted prose, drafts or charged reservations.

@@ -1,7 +1,8 @@
 /*
  * Plain language:
  * Preview the Chronicler without spending money, or let an approved Actions run
- * reserve and request a draft. Only a named review accepts free-form prose.
+ * reserve and request a draft, including an explicit paid Day Zero preview.
+ * Only a named review accepts completed-day prose; previews stay noncanonical.
  *
  * Technical role:
  * Expose dry-run, isolated HTML preview, validation, reservation, generation and
@@ -54,15 +55,15 @@ async function main(): Promise<void> {
     console.log(`Noncanonical fixture preview: ${output}. Zero API calls; world and Chronicle unchanged.`);
   } else if (args.length === 1 && args[0] === '--check') {
     const data = await readNarrationFiles(directory, { canonical: true });
-    console.log(`Literary records valid: ${data.accepted.length} accepted passages; ${data.state.attempts.filter(attempt => attempt.status === 'draft').length} drafts awaiting review.`);
+    console.log(`Literary records valid: ${data.accepted.length} accepted passages; ${data.state.attempts.filter(attempt => !attempt.preview_source && attempt.status === 'draft').length} drafts awaiting review; ${data.state.attempts.filter(attempt => attempt.preview_source && attempt.status === 'draft').length} noncanonical previews.`);
   } else if (args.length === 1 && args[0] === '--record-failure') {
     if (process.env.GITHUB_ACTIONS !== 'true' || !process.env.GITHUB_RUN_ID || !process.env.GITHUB_RUN_ATTEMPT) throw new Error('Failure recording is Actions-only.');
     const recorded = await recordNarrationFailure(directory, `${process.env.GITHUB_RUN_ID}/${process.env.GITHUB_RUN_ATTEMPT}`, new Date(), { canonical: true });
     console.log(recorded ? 'The lost-chronicle fallback is recorded. No technical file changed and no API request was made.' : 'No completed missing day needs a failure marker.');
-  } else if (args.length === 1 && args[0] === '--prepare') {
+  } else if (args.length === 1 && ['--prepare', '--prepare-preview'].includes(args[0])) {
     if (process.env.GITHUB_ACTIONS !== 'true' || !process.env.GITHUB_RUN_ID || !process.env.GITHUB_RUN_ATTEMPT) throw new Error('Preparation writes are Actions-only. Use --dry-run locally.');
     const scope = `${process.env.GITHUB_RUN_ID}/${process.env.GITHUB_RUN_ATTEMPT}`;
-    const result = await prepareNarration(directory, narratorConfig(process.env), scope, new Date(), { canonical: true });
+    const result = await prepareNarration(directory, narratorConfig(process.env), scope, new Date(), { canonical: true, previewDayZero: args[0] === '--prepare-preview' });
     for (const warning of result.warnings) console.warn(`Chronicler: ${warning}`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `reservation=${result.reservation ?? ''}\n`);
     console.log(`Accepted ${result.quietCount} deterministic quiet-day passages. ${result.reservation ? 'One paid draft request reserved; commit it before generation.' : 'No API request reserved.'}`);
@@ -74,7 +75,7 @@ async function main(): Promise<void> {
   } else if (args.length === 6 && args[0] === '--accept' && args[2] === '--sha256' && args[4] === '--reviewer') {
     const accepted = await acceptDraft(directory, args[1], args[3], args[5], new Date(), { canonical: true });
     console.log(accepted ? 'Exact reviewed draft accepted locally. Review and commit the literary files; no world files changed.' : 'This exact passage was already accepted; nothing changed.');
-  } else throw new Error('Usage: --dry-run [--include-open] | --preview | --check | --prepare | --record-failure | --generate <reservation> | --accept <day-id> --sha256 <draft-hash> --reviewer <name>');
+  } else throw new Error('Usage: --dry-run [--include-open] | --preview | --check | --prepare | --prepare-preview | --record-failure | --generate <reservation> | --accept <day-id> --sha256 <draft-hash> --reviewer <name>');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
