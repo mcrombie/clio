@@ -193,7 +193,7 @@ To check tomorrow morning, refresh the live page and look for **Day 1, Turn 2**,
 
 ## Publish after review
 
-The **Chronicler enhancement was approved for merge and deployment on December 17, 2026**. Paid API narration remains disabled pending separate approval and configuration. The existing First Forest publication and daily simulation remain independent. See [the Chronicler guide](docs/CHRONICLER.md) for the paired preview, record format, review commands, cost controls and activation steps.
+The **Chronicler enhancement and paid narration were approved on December 17, 2026**. Paid requests require the `OPENAI_API_KEY` repository secret and enabled narrator flag, within the documented spending limits. Failed narration displays “The Chronicle for this day was lost.” beside the unchanged technical record. The existing daily simulation remains independent. See [the Chronicler guide](docs/CHRONICLER.md) for the paired preview, record format, review commands, cost controls and activation steps.
 
 Clio's main-branch workflow publishes `dist/` to GitHub Pages. Cromblog proxies
 `/clio/:path*` to that publication, keeping the live address

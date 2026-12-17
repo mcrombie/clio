@@ -13,6 +13,7 @@ import '../style.css';
 import worldData from '../data/world.json';
 import chronicle from '../CHRONICLE.md?raw';
 import literary from '../LITERARY_CHRONICLE.md?raw';
+import narrationStatus from 'virtual:clio-narration-status';
 import { validateWorld } from './world.ts';
 import { countIslands } from './worldcraft.ts';
 import { calendarDay, dayHeading, readChronicle } from './chronicle.ts';
@@ -71,12 +72,13 @@ async function displayWorld(): Promise<void> {
     let accepted: LiteraryEntry[] = [];
     try {
       accepted = await validatedLiterary(literary, await factPackets(savedWorld, chronicle));
+      if (narrationStatus.conflict) throw new Error('Narration status needs source review.');
     } catch {
       element('literary-warning').hidden = false;
       element('literary-warning').textContent = 'The Literary Chronicle needs source review. The technical record remains available below.';
     }
     // The renderer escapes every source string. No Markdown or model HTML runs.
-    element('chronicle').innerHTML = renderChroniclePairs(savedWorld, chronicle, accepted);
+    element('chronicle').innerHTML = renderChroniclePairs(savedWorld, chronicle, accepted, undefined, narrationStatus.days);
   } catch (error) {
     element('error').hidden = false;
     element('error').textContent = 'Clio could not display its saved world. Please try again later.';

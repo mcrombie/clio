@@ -39,6 +39,11 @@ export interface Narration {
   cited_event_ids: string[];
 }
 
+export interface NarrationDayStatus {
+  day_id: string;
+  status: 'lost' | 'review';
+}
+
 export interface LiteraryEntry extends Narration {
   start_turn: number;
   end_turn: number;

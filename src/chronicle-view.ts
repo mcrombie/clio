@@ -1,7 +1,7 @@
 /*
  * Plain language:
- * Put each day's factual record beside its accepted literary history. Open or
- * missing passages wait honestly, and small screens read technical text first.
+ * Put each day's factual record beside its accepted literary history. Failed
+ * narration shows a lost-chronicle notice; the technical record stays visible.
  *
  * Technical role:
  * Join by stable day ID and produce escaped, read-only HTML for the browser and
@@ -9,7 +9,7 @@
  */
 import { readChronicle } from './chronicle.ts';
 import { dayId } from './literary.ts';
-import type { LiteraryEntry, Narration } from './literary.ts';
+import type { LiteraryEntry, Narration, NarrationDayStatus } from './literary.ts';
 import type { World } from './world.ts';
 
 export function escapeHtml(text: string): string {
@@ -26,12 +26,16 @@ export function pairedDays(world: World, technical: string, literary: LiteraryEn
   }));
 }
 
-export function renderChroniclePairs(world: World, technical: string, literary: LiteraryEntry[], preview?: Narration): string {
+export function renderChroniclePairs(world: World, technical: string, literary: LiteraryEntry[], preview?: Narration, statuses: NarrationDayStatus[] = []): string {
+  const byId = new Map(statuses.map(status => [status.day_id, status.status]));
   return pairedDays(world, technical, literary).map(day => {
     const sample = preview?.day_id === day.day_id ? preview : undefined;
     const passage = day.literary ?? sample;
+    const status = day.complete ? byId.get(day.day_id) : undefined;
     const narrative = passage
       ? `${sample ? '<p class="preview-label">Noncanonical preview — awaiting day closure and review</p>' : ''}<h4>${escapeHtml(passage.title)}</h4><p class="literary-prose">${escapeHtml(passage.prose)}</p>`
+      : status === 'lost' ? '<p class="pending">The Chronicle for this day was lost.</p><p>The technical record remains intact.</p>'
+      : status === 'review' ? '<p class="pending">Awaiting review</p><p>The Chronicler’s draft is saved. The technical record remains authoritative.</p>'
       : `<p class="pending">Awaiting the Chronicler</p><p>${day.complete ? 'This completed day is awaiting narration or review.' : 'This day is still in progress. Its literary history will wait until the record closes.'}</p>`;
     return `<article class="chronicle-day" data-day-id="${escapeHtml(day.day_id)}"><h3>${escapeHtml(day.heading)}</h3><div class="chronicle-pair"><section class="technical-chronicle" aria-label="Technical Chronicle"><h4>Technical Chronicle</h4><p class="entry-body">${escapeHtml(day.technical)}</p></section><section class="literary-chronicle" aria-label="Literary Chronicle"><h4>Literary Chronicle</h4>${narrative}</section></div></article>`;
   }).join('\n');

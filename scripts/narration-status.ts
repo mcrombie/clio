@@ -1,0 +1,30 @@
+/*
+ * Plain language:
+ * Tell the public page which literary days were lost or await review, without
+ * exposing unaccepted drafts or making a failed narrator block the world view.
+ *
+ * Technical role:
+ * Project validated, saved narration records into minimal build-time statuses.
+ * The Vite virtual module includes only day IDs and status labels, never the
+ * server ledger, draft prose, credentials, API responses or generation code.
+ */
+import { readNarrationFiles } from './narration-store.ts';
+import type { NarrationDayStatus } from '../src/literary.ts';
+
+export async function publicNarrationStatus(directory: string): Promise<{ conflict: boolean; days: NarrationDayStatus[] }> {
+  try {
+    const data = await readNarrationFiles(directory);
+    const days: NarrationDayStatus[] = [];
+    for (const packet of data.packets) {
+      if (!packet.complete || data.accepted.some(entry => entry.day_id === packet.day_id)) continue;
+      const attempts = data.state.attempts.filter(attempt => attempt.packet.day_id === packet.day_id);
+      if (attempts.some(attempt => attempt.draft !== null)) days.push({ day_id: packet.day_id, status: 'review' });
+      // A committed reservation without a saved outcome also covers interrupted
+      // requests or a failed draft commit. It cannot claim a published passage.
+      else if (attempts.length) days.push({ day_id: packet.day_id, status: 'lost' });
+    }
+    return { conflict: false, days };
+  } catch {
+    return { conflict: true, days: [] };
+  }
+}

@@ -142,9 +142,14 @@ jobs:
           CLIO_NARRATOR_INPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_INPUT_USD_PER_MILLION }}
           CLIO_NARRATOR_OUTPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_OUTPUT_USD_PER_MILLION }}
         run: npm run narrate -- --prepare
+      - name: Record a lost literary Chronicle if preparation failed
+        id: narration_fallback
+        if: steps.narration_prepare.outcome == 'failure'
+        continue-on-error: true
+        run: npm run narrate -- --record-failure
       - name: Secure the spending reservation before any API request
         id: narration_reserve
-        if: steps.narration_prepare.outcome == 'success'
+        if: steps.narration_prepare.outcome == 'success' || steps.narration_fallback.outcome == 'success'
         continue-on-error: true
         run: |
           npm run narrate -- --check
@@ -184,20 +189,22 @@ jobs:
           # A failed literary push must never publish an uncommitted passage.
           # Only this derived file is restored; the technical pair is untouched.
           git show origin/main:LITERARY_CHRONICLE.md > LITERARY_CHRONICLE.md
+          git show origin/main:data/narration-state.json > data/narration-state.json
           npm run build
       - name: Explain the optional Chronicler outcome
         if: always()
         env:
           NARRATION_ENABLED: ${{ vars.CLIO_NARRATION_ENABLED }}
           PREPARED: ${{ steps.narration_prepare.outcome }}
+          FALLBACK: ${{ steps.narration_fallback.outcome }}
           RESERVED: ${{ steps.narration_reserve.outcome }}
           GENERATED: ${{ steps.narration_generate.outcome }}
           SAVED: ${{ steps.narration_save.outcome }}
         run: |
           {
             echo "Chronicler enabled: ${NARRATION_ENABLED:-disabled}"
-            echo "Prepare: $PREPARED; reservation commit: $RESERVED; draft request: $GENERATED; draft commit: $SAVED."
-            echo "API drafts require creator review. Only secured accepted passages appear on the website; all others remain awaiting the Chronicler."
+            echo "Prepare: $PREPARED; fallback: $FALLBACK; reservation commit: $RESERVED; draft request: $GENERATED; draft commit: $SAVED."
+            echo "API drafts require creator review. Failed narration displays a lost-chronicle notice; the technical record remains intact."
           } >> "$GITHUB_STEP_SUMMARY"
       # GITHUB_TOKEN pushes do not start another push workflow. Deploy here,
       # even when no record changed, so a later run can retry a failed publish.

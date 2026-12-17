@@ -18,7 +18,8 @@ import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import type { TestContext } from 'node:test';
 import { advanceFiles, readWorldFiles } from '../scripts/advance.ts';
-import { acceptDraft, generateReserved, LITERARY_PATH, prepareNarration, readNarrationFiles, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
+import { acceptDraft, generateReserved, LITERARY_PATH, prepareNarration, readNarrationFiles, recordNarrationFailure, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
+import { publicNarrationStatus } from '../scripts/narration-status.ts';
 import { dryRun, previewDayZero } from '../scripts/narrate.ts';
 import { narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
 import { appendEntry, factPackets, LITERARY_HEADER, quietNarration, readLiterary, validateNarration } from '../src/literary.ts';
@@ -352,4 +353,105 @@ test('five recent rows retain the open day even when it has no literary entry', 
   assert.equal(rows[0].day_id, '2026-12-25@America/New_York');
   assert.equal(rows[0].complete, false);
   assert.equal(rows[0].literary, undefined);
+});
+
+test('failed narration renders the requested lost notice beside the unchanged technical record', async t => {
+  const directory = fixture(t);
+  const before = technicalBytes(directory);
+  const prepared = await prepareNarration(directory, config, 'fixture/1', nextMorning);
+  await generateReserved(directory, prepared.reservation!, 'fixture/1', config, async () => { throw new Error('API unavailable'); });
+  const data = await readNarrationFiles(directory);
+  const status = await publicNarrationStatus(directory);
+  assert.deepEqual(status, { conflict: false, days: [{ day_id: data.packets[0].day_id, status: 'lost' }] });
+  const html = renderChroniclePairs(data.world, data.chronicle, data.accepted, undefined, status.days);
+  assert.match(html, /The Chronicle for this day was lost\./);
+  assert.match(html, /The technical record remains intact\./);
+  assert.match(html, /Turns: 0 → 1 \(1 manual, 0 automatic\)\./);
+  assert.match(html, /Event: creator intervention; turn 1; cell \(3, 3\)/);
+  assert.deepEqual(technicalBytes(directory), before);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), LITERARY_HEADER);
+});
+
+test('a missing key records a zero-cost fallback without consuming the daily paid allowance', async t => {
+  const directory = fixture(t);
+  const before = technicalBytes(directory);
+  const unavailable = { ...config, apiKey: undefined };
+  await prepareNarration(directory, unavailable, 'fixture/1', nextMorning);
+  const stateBytes = readFileSync(join(directory, STATE_PATH), 'utf8');
+  await prepareNarration(directory, unavailable, 'fixture/2', nextMorning);
+  assert.equal(readFileSync(join(directory, STATE_PATH), 'utf8'), stateBytes);
+  assert.equal((await publicNarrationStatus(directory)).days[0].status, 'lost');
+  const ready = await prepareNarration(directory, config, 'fixture/3', nextMorning);
+  assert.ok(ready.reservation);
+  const data = await readNarrationFiles(directory);
+  assert.deepEqual(data.state.attempts.map(attempt => attempt.cost_ceiling_usd > 0), [false, true]);
+  assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('a later draft or accepted passage supersedes the loss notice without exposing the draft', async t => {
+  const directory = fixture(t);
+  await prepareNarration(directory, { ...config, apiKey: undefined }, 'fixture/1', nextMorning);
+  const prepared = await prepareNarration(directory, config, 'fixture/2', nextMorning);
+  await generateReserved(directory, prepared.reservation!, 'fixture/2', config, async packet => prose(packet));
+  let data = await readNarrationFiles(directory);
+  const attempt = data.state.attempts.find(value => value.id === prepared.reservation)!;
+  let status = await publicNarrationStatus(directory);
+  assert.deepEqual(status.days, [{ day_id: attempt.packet.day_id, status: 'review' }]);
+  assert.ok(!JSON.stringify(status).includes(attempt.draft!.prose));
+  assert.ok(!JSON.stringify(status).includes('skill_hash'));
+  assert.ok(!JSON.stringify(status).includes('cost_ceiling_usd'));
+  let html = renderChroniclePairs(data.world, data.chronicle, data.accepted, undefined, status.days);
+  assert.match(html, /Awaiting review/);
+  assert.ok(!html.includes('The Chronicle for this day was lost.'));
+  assert.ok(!html.includes(attempt.draft!.prose));
+  await acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning);
+  data = await readNarrationFiles(directory);
+  status = await publicNarrationStatus(directory);
+  assert.deepEqual(status.days, []);
+  html = renderChroniclePairs(data.world, data.chronicle, data.accepted, undefined, [{ day_id: attempt.packet.day_id, status: 'lost' }]);
+  assert.ok(html.includes(attempt.draft!.prose));
+  assert.ok(!html.includes('The Chronicle for this day was lost.'));
+});
+
+test('unfinished reservations use the fallback while open and unrelated days stay pending', async t => {
+  const directory = fixture(t);
+  await prepareNarration(directory, config, 'fixture/1', nextMorning);
+  const data = await readNarrationFiles(directory);
+  const status = await publicNarrationStatus(directory);
+  assert.equal(status.days[0].status, 'lost');
+  const openOnly = renderChroniclePairs(data.world, data.chronicle, [], undefined,
+    [{ day_id: data.packets[1].day_id, status: 'lost' }, { day_id: 'unknown', status: 'lost' }]);
+  assert.ok(!openOnly.includes('The Chronicle for this day was lost.'));
+  assert.match(openOnly, /This day is still in progress/);
+});
+
+test('preparation errors can record a fallback without credentials or any world writes', async t => {
+  const directory = fixture(t);
+  const before = technicalBytes(directory);
+  assert.equal(await recordNarrationFailure(directory, 'fixture/1', nextMorning), true);
+  assert.equal((await publicNarrationStatus(directory)).days[0].status, 'lost');
+  assert.equal((await readNarrationFiles(directory)).state.attempts[0].cost_ceiling_usd, 0);
+  assert.deepEqual(technicalBytes(directory), before);
+  const openDirectory = fixture(t, false);
+  assert.equal(await recordNarrationFailure(openDirectory, 'fixture/1', nextMorning), false);
+});
+
+test('budget exhaustion displays the fallback and a zero-cost record cannot authorize a request', async t => {
+  const directory = fixture(t);
+  await prepareNarration(directory, { ...config, monthlyUsd: 0.001 }, 'fixture/1', nextMorning);
+  assert.equal((await publicNarrationStatus(directory)).days[0].status, 'lost');
+  const data = await readNarrationFiles(directory);
+  data.state.attempts[0].status = 'reserved';
+  writeFileSync(join(directory, STATE_PATH), JSON.stringify(data.state));
+  await assert.rejects(readNarrationFiles(directory), /Invalid narration reservation/);
+});
+
+test('malformed literary status data reports a conflict without breaking the technical page', async t => {
+  const directory = fixture(t);
+  const before = technicalBytes(directory);
+  writeFileSync(join(directory, STATE_PATH), 'not valid JSON');
+  assert.deepEqual(await publicNarrationStatus(directory), { conflict: true, days: [] });
+  const data = readWorldFiles(directory);
+  assert.match(renderChroniclePairs(data.world, data.chronicle, []), /Technical Chronicle/);
+  assert.deepEqual(technicalBytes(directory), before);
 });

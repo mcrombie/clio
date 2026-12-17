@@ -12,7 +12,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readWorldFiles } from './advance.ts';
-import { acceptDraft, generateReserved, prepareNarration, readNarrationFiles } from './narration-store.ts';
+import { acceptDraft, generateReserved, prepareNarration, readNarrationFiles, recordNarrationFailure } from './narration-store.ts';
 import { narratorConfig } from './openai-narrator.ts';
 import { factPackets, validateNarration } from '../src/literary.ts';
 import type { Narration } from '../src/literary.ts';
@@ -55,6 +55,10 @@ async function main(): Promise<void> {
   } else if (args.length === 1 && args[0] === '--check') {
     const data = await readNarrationFiles(directory, { canonical: true });
     console.log(`Literary records valid: ${data.accepted.length} accepted passages; ${data.state.attempts.filter(attempt => attempt.status === 'draft').length} drafts awaiting review.`);
+  } else if (args.length === 1 && args[0] === '--record-failure') {
+    if (process.env.GITHUB_ACTIONS !== 'true' || !process.env.GITHUB_RUN_ID || !process.env.GITHUB_RUN_ATTEMPT) throw new Error('Failure recording is Actions-only.');
+    const recorded = await recordNarrationFailure(directory, `${process.env.GITHUB_RUN_ID}/${process.env.GITHUB_RUN_ATTEMPT}`, new Date(), { canonical: true });
+    console.log(recorded ? 'The lost-chronicle fallback is recorded. No technical file changed and no API request was made.' : 'No completed missing day needs a failure marker.');
   } else if (args.length === 1 && args[0] === '--prepare') {
     if (process.env.GITHUB_ACTIONS !== 'true' || !process.env.GITHUB_RUN_ID || !process.env.GITHUB_RUN_ATTEMPT) throw new Error('Preparation writes are Actions-only. Use --dry-run locally.');
     const scope = `${process.env.GITHUB_RUN_ID}/${process.env.GITHUB_RUN_ATTEMPT}`;
@@ -70,7 +74,7 @@ async function main(): Promise<void> {
   } else if (args.length === 6 && args[0] === '--accept' && args[2] === '--sha256' && args[4] === '--reviewer') {
     const accepted = await acceptDraft(directory, args[1], args[3], args[5], new Date(), { canonical: true });
     console.log(accepted ? 'Exact reviewed draft accepted locally. Review and commit the literary files; no world files changed.' : 'This exact passage was already accepted; nothing changed.');
-  } else throw new Error('Usage: --dry-run [--include-open] | --preview | --check | --prepare | --generate <reservation> | --accept <day-id> --sha256 <draft-hash> --reviewer <name>');
+  } else throw new Error('Usage: --dry-run [--include-open] | --preview | --check | --prepare | --record-failure | --generate <reservation> | --accept <day-id> --sha256 <draft-hash> --reviewer <name>');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

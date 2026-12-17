@@ -3,10 +3,23 @@
  * Let the built webpage load its assets when hosted under a project URL.
  *
  * Technical role:
- * Set Vite's base to './' so generated asset URLs are relative, supporting
- * GitHub Pages' /clio/ path as well as the local production preview.
+ * Use relative assets for Pages and Cromblog. A server-only loader projects
+ * saved narration into a small status module; no API client or draft is bundled.
  */
 import { defineConfig } from 'vite';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { publicNarrationStatus } from './scripts/narration-status.ts';
 
-// Relative assets work at /clio/ on GitHub Pages and in a local preview.
-export default defineConfig({ base: './' });
+const root = dirname(fileURLToPath(import.meta.url));
+const statusModule = 'virtual:clio-narration-status';
+
+export default defineConfig({ base: './', plugins: [{
+  name: 'clio-narration-status',
+  resolveId(id) { if (id === statusModule) return '\0' + statusModule; },
+  async load(id) {
+    if (id !== '\0' + statusModule) return;
+    for (const file of ['data/world.json', 'CHRONICLE.md', 'LITERARY_CHRONICLE.md', 'data/narration-state.json']) this.addWatchFile(join(root, file));
+    return `export default ${JSON.stringify(await publicNarrationStatus(root))};`;
+  },
+}] });

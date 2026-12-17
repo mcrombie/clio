@@ -1,6 +1,6 @@
 # The Chronicler of Clio
 
-This feature adds literary history beside the exact technical record. It does not change simulation rules, scheduled turns, saved RNG, geography, or `CHRONICLE.md` parsing. The feature branch started at canonical commit `bd5f426278ee304d02528ca1cac3c680496ef70b`, with no commits behind `main`. The creator approved its merge and deployment on December 17, 2026. Paid API activation remains a separate approval; no production secrets were changed or paid calls made during implementation.
+This feature adds literary history beside the exact technical record. It does not change simulation rules, scheduled turns, saved RNG, geography, or `CHRONICLE.md` parsing. The feature branch started at canonical commit `bd5f426278ee304d02528ca1cac3c680496ef70b`, with no commits behind `main`. The creator approved its merge, deployment and subsequent paid narration activation on December 17, 2026. The creator adds the API key directly as a GitHub secret; the assistant only checks whether that secret exists.
 
 The single narrator guide is [skills/clio-chronicler/SKILL.md](../skills/clio-chronicler/SKILL.md), copied from the supplied skill. It governs prose; the technical pair governs history. The guide's SHA-256 uses UTF-8 text with LF line endings and is recorded with every accepted entry and reserved draft.
 
@@ -39,6 +39,7 @@ On screens wider than 700px, each shared date heads two columns: technical left,
 | `src/chronicle-view.ts` | Escaped paired presentation shared by the site and preview. |
 | `scripts/openai-narrator.ts` | Server-only Responses API adapter and bounded request configuration. |
 | `scripts/narration-store.ts` | Locks, atomic derived-file writes, source/Git continuity, budget reservations and explicit acceptance. |
+| `scripts/narration-status.ts` | Project saved failures and review status into a minimal public snapshot; drafts and the server ledger stay out of the browser bundle. |
 | `scripts/narrate.ts` | CLI entry points. Local preview never calls the API; paid generation requires an Actions run identity. |
 | `examples/day-zero-prose.json` | Noncanonical sample only; never imported into the production page. |
 | `tests/literary.test.ts` | Temporary fixtures, mocked API, persistence and presentation checks. |
@@ -69,7 +70,11 @@ The existing serialized main-branch workflow remains the only automatic writer:
 2. When the narrator flag is enabled, accept at most five quiet completed dates and reserve at most one eventful-day request. Missing credentials leave eventful dates pending.
 3. Validate and commit/push the quiet entries and budget reservation **before** sending the request. A reservation is scoped to the GitHub run ID and attempt number.
 4. Call Responses once. Validate completed/non-refusal output, types, length, exact day/event IDs and basic factual restrictions. Save a draft for creator review, or mark the attempt failed. Never log an API response or arbitrary client exception.
-5. Commit the draft/attempt separately. Failures do not undo the secured technical turn or stop publication. The website builds from the literary file on the last successfully pushed `origin/main`, so an unsuccessful literary push cannot publish uncommitted prose.
+5. Commit the draft/attempt separately. Failures do not undo the secured technical turn or stop publication. The website builds from the literary file and narration ledger on the last successfully pushed `origin/main`, so an unsuccessful literary push cannot publish uncommitted prose or claim a draft was saved.
+
+For a completed day with failed or interrupted narration, the literary column says **“The Chronicle for this day was lost.”**, followed by **“The technical record remains intact.”** This is an operational placeholder, not an accepted literary passage or a fictional disaster. It never changes `CHRONICLE.md` or the world. A later valid draft changes the label to **Awaiting review**; only an explicitly accepted passage replaces it with prose. Open days remain **Awaiting the Chronicler**. Unknown or conflicting source data reports a review warning rather than fabricating a loss.
+
+Missing credentials, request bounds, budget exhaustion and preparation failures can record zero-cost failed attempts. Those markers are idempotent per source/date and consume no paid daily or monthly allowance. Actual reserved requests retain their full charge even on failure. After an interrupted request or failed draft commit, a saved reservation without a saved outcome supplies the fallback until a later retry succeeds. The public snapshot contains only stable day IDs and status labels, never draft text, API errors or credentials.
 
 A missing passage can retry on a later New York date with the same canonical packet. An hourly retry, job rerun, API quota failure or crash after reservation does not refund that day's allowance. Already saved drafts await review without another paid request; accepted dates are never selected again. A request that was reserved but never sent still consumes its allowance. This conservative policy bounds spending rather than optimizing retries. Technical advancement is unaffected even if the narrator stays offline indefinitely.
 
@@ -106,7 +111,9 @@ The ledger charges the full conservative reservation even after failure, without
 
 ## Approval and activation
 
-The original prompt required approval before merging, deploying or activating paid API calls. **Merge and deployment were subsequently approved on December 17, 2026.** Paid narration remains disabled pending its own approval and configuration. The existing daily simulation remains enabled as previously approved; this is a separate literary feature gate.
+The original prompt required approval before merging, deploying or activating paid API calls. **Merge, deployment and paid narration were subsequently approved on December 17, 2026.** Activation still requires the creator's `OPENAI_API_KEY` repository secret. The existing daily simulation remains enabled; this is a separate literary feature gate. Successful generated prose continues to require creator review before publication.
+
+The enabled flag and budget can be configured before the key is added. In that state, no paid request is sent: completed eventful dates receive a zero-cost fallback, and adding the secret later permits the next eligible run to retry. The secret's presence can be checked through GitHub metadata without reading or logging its value. A metadata check does not prove the key is valid or that its API project has credit.
 
 Rollout and optional paid activation:
 

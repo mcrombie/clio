@@ -7,6 +7,7 @@
  * Validate sources and Git continuity, reserve at most one API attempt per New
  * York date, and append accepted prose atomically. GitHub commits reservations
  * before generation and narration separately after securing the technical pair.
+ * Zero-cost failed attempts record unavailable narration without spending a slot.
  */
 import { closeSync, existsSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -82,7 +83,8 @@ export async function readNarrationFiles(directory: string, options: Options = {
         typeof attempt.run_scope !== 'string' || !/^[\w/-]{1,100}$/.test(attempt.run_scope) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(attempt.budget_date) || !HASH.test(attempt.skill_hash) ||
         typeof attempt.model !== 'string' || !/^[\w.-]{1,100}$/.test(attempt.model) ||
-        !Number.isFinite(attempt.cost_ceiling_usd) || attempt.cost_ceiling_usd <= 0 || attempt.cost_ceiling_usd > 0.03 ||
+        !Number.isFinite(attempt.cost_ceiling_usd) || attempt.cost_ceiling_usd < 0 || attempt.cost_ceiling_usd > 0.03 ||
+        (attempt.cost_ceiling_usd === 0 && attempt.status !== 'failed') ||
         !['reserved','attempted','failed','draft','accepted'].includes(attempt.status)) throw new Error('Invalid narration reservation.');
     ids.add(attempt.id);
     const packet = packets.find(value => value.day_id === attempt.packet?.day_id);
@@ -137,6 +139,30 @@ function saveState(directory: string, state: NarrationState): void {
   atomicText(directory, STATE_PATH, JSON.stringify(state, null, 2) + '\n');
 }
 
+function saveUnavailable(directory: string, data: Awaited<ReturnType<typeof readNarrationFiles>>, packet: FactPacket, runScope: string, budgetDate: string): void {
+  // One marker per source/date is enough. It contains no API response or key,
+  // and is not an accepted literary passage or a charged request reservation.
+  if (data.state.attempts.some(attempt => attempt.packet.day_id === packet.day_id && attempt.budget_date === budgetDate)) return;
+  data.state.attempts.push({
+    id: randomUUID(), run_scope: runScope, budget_date: budgetDate, packet,
+    skill_hash: data.skillHash, model: 'unavailable', cost_ceiling_usd: 0,
+    status: 'failed', draft: null, draft_hash: null,
+  });
+  saveState(directory, data.state);
+}
+
+export async function recordNarrationFailure(directory: string, runScope: string, now = new Date(), options: Options = {}) {
+  return locked(directory, async () => {
+    const data = await readNarrationFiles(directory, options);
+    const packet = data.packets.find(value => value.complete &&
+      !data.accepted.some(entry => entry.day_id === value.day_id) &&
+      !data.state.attempts.some(attempt => attempt.packet.day_id === value.day_id && attempt.draft !== null));
+    if (!packet) return false;
+    saveUnavailable(directory, data, packet, runScope, dayId(data.world, calendarDay(data.world, now)).split('@')[0]);
+    return true;
+  });
+}
+
 export async function prepareNarration(directory: string, config: NarratorConfig, runScope: string, now = new Date(), options: Options = {}) {
   return locked(directory, async () => {
     const data = await readNarrationFiles(directory, options);
@@ -159,19 +185,33 @@ export async function prepareNarration(directory: string, config: NarratorConfig
     const packet = missing.find(value => value.events.length > 0 &&
       !data.state.attempts.some(attempt => attempt.packet.day_id === value.day_id && attempt.draft !== null));
     if (!packet) return { reservation: null, quietCount, warnings };
-    if (!config.enabled || !config.apiKey) {
-      warnings.push('Eventful days remain pending: paid narration is disabled or OPENAI_API_KEY is missing.');
+    if (!config.enabled) {
+      warnings.push('Eventful days remain pending: paid narration is disabled.');
       return { reservation: null, quietCount, warnings };
     }
     const budgetDate = dayId(data.world, calendarDay(data.world, now)).split('@')[0];
     if (data.state.attempts.some(attempt => attempt.budget_date > budgetDate)) throw new Error('The narration budget clock cannot move backward.');
-    const thisMonth = data.state.attempts.filter(attempt => attempt.budget_date.slice(0, 7) === budgetDate.slice(0, 7));
-    if (data.state.attempts.some(attempt => attempt.budget_date === budgetDate)) {
+    if (!config.apiKey) {
+      saveUnavailable(directory, data, packet, runScope, budgetDate);
+      warnings.push('OPENAI_API_KEY is missing. The literary fallback is recorded; the technical record is untouched.');
+      return { reservation: null, quietCount, warnings };
+    }
+    const paidAttempts = data.state.attempts.filter(attempt => attempt.cost_ceiling_usd > 0);
+    const thisMonth = paidAttempts.filter(attempt => attempt.budget_date.slice(0, 7) === budgetDate.slice(0, 7));
+    if (paidAttempts.some(attempt => attempt.budget_date === budgetDate)) {
+      saveUnavailable(directory, data, packet, runScope, budgetDate);
       warnings.push('Today already has a reserved API attempt; hourly retries spend nothing.');
       return { reservation: null, quietCount, warnings };
     }
-    const ceiling = requestCostCeiling(packet, data.skill, config);
+    let ceiling: number;
+    try { ceiling = requestCostCeiling(packet, data.skill, config); }
+    catch {
+      saveUnavailable(directory, data, packet, runScope, budgetDate);
+      warnings.push('Request bounds prevent narration. The literary fallback is recorded; no API call was made.');
+      return { reservation: null, quietCount, warnings };
+    }
     if (thisMonth.length >= MONTHLY_REQUEST_LIMIT || thisMonth.reduce((total, attempt) => total + attempt.cost_ceiling_usd, 0) + ceiling > config.monthlyUsd) {
+      saveUnavailable(directory, data, packet, runScope, budgetDate);
       warnings.push('Monthly narration budget reached; missing passages remain pending.');
       return { reservation: null, quietCount, warnings };
     }
