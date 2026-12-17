@@ -44,6 +44,11 @@ on:
         required: false
         default: false
         type: boolean
+      preview_retry_of:
+        description: 'Optional exact failed preview ID for one diagnostic retry; shares the monthly budget'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -106,7 +111,12 @@ jobs:
           AUTOMATIC_TURNS: ${{ vars.CLIO_AUTOMATIC_TURNS }}
           CHECK_DAILY_TURN: ${{ inputs.check_daily_turn }}
           PREVIEW_DAY_ZERO: ${{ inputs.preview_day_zero }}
+          PREVIEW_RETRY_OF: ${{ inputs.preview_retry_of }}
         run: |
+          if [ -n "$PREVIEW_RETRY_OF" ] && [ "$PREVIEW_DAY_ZERO" != "true" ]; then
+            echo "::error::A diagnostic retry requires the explicit Day Zero preview mode."
+            exit 1
+          fi
           if [ "$PREVIEW_DAY_ZERO" = "true" ]; then
             if [ "$EVENT_NAME" != "workflow_dispatch" ] || [ "$MANUAL_TURNS" != "0" ] || [ "$CHECK_DAILY_TURN" = "true" ]; then
               echo "::error::A Day Zero preview cannot be combined with any simulation or daily maintenance request."
@@ -156,9 +166,14 @@ jobs:
           CLIO_NARRATOR_INPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_INPUT_USD_PER_MILLION }}
           CLIO_NARRATOR_OUTPUT_USD_PER_MILLION: ${{ vars.CLIO_NARRATOR_OUTPUT_USD_PER_MILLION }}
           PREVIEW_DAY_ZERO: ${{ inputs.preview_day_zero }}
+          PREVIEW_RETRY_OF: ${{ inputs.preview_retry_of }}
         run: |
           if [ "$PREVIEW_DAY_ZERO" = "true" ]; then
-            npm run narrate -- --prepare-preview
+            if [ -n "$PREVIEW_RETRY_OF" ]; then
+              npm run narrate -- --prepare-preview --retry-of "$PREVIEW_RETRY_OF"
+            else
+              npm run narrate -- --prepare-preview
+            fi
           else
             npm run narrate -- --prepare
           fi

@@ -99,7 +99,9 @@ function plain(value: unknown, min: number, max: number): value is string {
     value.trim() === value && !/[\u0000-\u0008\u000b-\u001f\u007f<>`]/.test(value);
 }
 
-export function validateNarration(value: unknown, packet: FactPacket): asserts value is Narration {
+// Shape-only validation also bounds a rejected candidate kept for diagnosis.
+// Acceptance and ordinary drafts must still pass validateNarration below.
+export function validateNarrationShape(value: unknown, packet: FactPacket): asserts value is Narration {
   if (!value || typeof value !== 'object') throw new Error('Malformed narrator output.');
   const result = value as Record<string, unknown>;
   if (Object.keys(result).sort().join(',') !== 'cited_event_ids,day_id,prose,title' ||
@@ -111,9 +113,13 @@ export function validateNarration(value: unknown, packet: FactPacket): asserts v
       [...result.cited_event_ids].sort().join(',') !== packet.events.map(event => event.id).sort().join(',')) {
     throw new Error('Narrator day, text limits or event citations do not match the verified record.');
   }
+}
+
+export function validateNarration(value: unknown, packet: FactPacket): asserts value is Narration {
+  validateNarrationShape(value, packet);
   // These catch obvious unsupported claims. They are not a semantic proof:
   // every free-form API draft still needs a creator's explicit review.
-  const words = `${result.title} ${result.prose}`;
+  const words = `${value.title} ${value.prose}`;
   if (/\b(wind|winds|rain|storm|snow|sunrise|sunset|weather|birds?|animals?|war|prophec\w*|destin\w*|whisper\w*|said|spoke|wanted|intended|decided|dream\w*)\b/i.test(words)) {
     throw new Error('Narrator output includes an unsupported physical event, speech, motive or prophecy.');
   }

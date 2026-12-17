@@ -19,9 +19,9 @@ import { readWorldFiles } from './advance.ts';
 import { checkCommittedHistory } from './canonical.ts';
 import { calendarDay } from '../src/chronicle.ts';
 import { validateWorld } from '../src/world.ts';
-import { appendEntry, assertLiteraryContinues, dayId, factPackets, HASH, narrationHash as draftHash, normalized, quietNarration, sha256, validatedLiterary, validateNarration } from '../src/literary.ts';
+import { appendEntry, assertLiteraryContinues, dayId, factPackets, HASH, narrationHash as draftHash, normalized, quietNarration, sha256, validatedLiterary, validateNarration, validateNarrationShape } from '../src/literary.ts';
 import type { FactPacket, Narration } from '../src/literary.ts';
-import { MAX_REQUEST_USD, MONTHLY_REQUEST_LIMIT, NarratorApiError, requestCostCeiling, requestNarration } from './openai-narrator.ts';
+import { MAX_REQUEST_USD, MONTHLY_REQUEST_LIMIT, NarratorApiError, NarratorDraftError, requestCostCeiling, requestNarration } from './openai-narrator.ts';
 import type { NarratorConfig } from './openai-narrator.ts';
 
 export const SKILL_PATH = 'skills/clio-chronicler/SKILL.md';
@@ -40,6 +40,8 @@ export interface Attempt {
   draft: Narration | null;
   draft_hash: string | null;
   preview_source?: string;
+  retry_of?: string;
+  rejected_draft?: Narration;
 }
 export interface NarrationState { version: 1; attempts: Attempt[] }
 type Options = { canonical?: boolean };
@@ -71,7 +73,9 @@ function assertStateContinues(before: NarrationState, after: NarrationState): vo
   };
   for (const saved of before.attempts) {
     const current = after.attempts.find(value => value.id === saved.id);
-    if (!current || JSON.stringify({ ...current, status: saved.status, draft: saved.draft, draft_hash: saved.draft_hash }) !== JSON.stringify(saved) ||
+    const basis = { ...current, status: saved.status, draft: saved.draft, draft_hash: saved.draft_hash };
+    if (!saved.rejected_draft && ['reserved', 'attempted'].includes(saved.status)) delete basis.rejected_draft;
+    if (!current || JSON.stringify(basis) !== JSON.stringify(saved) ||
         !allowed[saved.status]?.includes(current.status) ||
         (saved.draft && (JSON.stringify(saved.draft) !== JSON.stringify(current.draft) || saved.draft_hash !== current.draft_hash))) {
       throw new Error('A spending reservation or saved draft changed. Preserve history for review.');
@@ -94,7 +98,7 @@ export async function readNarrationFiles(directory: string, options: Options = {
   const ids = new Set<string>();
   for (const attempt of state.attempts) {
     if (!attempt || typeof attempt !== 'object' ||
-        Object.keys(attempt).sort().join(',') !== ['id','run_scope','budget_date','packet','skill_hash','model','cost_ceiling_usd','status','draft','draft_hash', ...('preview_source' in attempt ? ['preview_source'] : [])].sort().join(',') ||
+        Object.keys(attempt).sort().join(',') !== ['id','run_scope','budget_date','packet','skill_hash','model','cost_ceiling_usd','status','draft','draft_hash', ...['preview_source','retry_of','rejected_draft'].filter(key => key in attempt)].sort().join(',') ||
         typeof attempt.id !== 'string' || !/^[a-f0-9-]{36}$/.test(attempt.id) || ids.has(attempt.id) ||
         typeof attempt.run_scope !== 'string' || !/^[\w/-]{1,100}$/.test(attempt.run_scope) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(attempt.budget_date) || !HASH.test(attempt.skill_hash) ||
@@ -106,6 +110,16 @@ export async function readNarrationFiles(directory: string, options: Options = {
     const isPreview = 'preview_source' in attempt;
     const packet = isPreview ? await previewPacket(directory, attempt) : packets.find(value => value.day_id === attempt.packet?.day_id);
     if (!packet || (!isPreview && !packet.complete) || JSON.stringify(packet) !== JSON.stringify(attempt.packet)) throw new Error('Narration source conflict. Preserve the draft and review the changed technical record.');
+    if ('retry_of' in attempt) {
+      const original = state.attempts.find(value => value.id === attempt.retry_of);
+      if (!isPreview || !original?.preview_source || original.retry_of || original.status !== 'failed' ||
+          original.budget_date !== attempt.budget_date || JSON.stringify(original.packet) !== JSON.stringify(packet) ||
+          state.attempts.filter(value => value.retry_of === attempt.retry_of).length !== 1) throw new Error('Invalid one-time preview retry.');
+    }
+    if ('rejected_draft' in attempt) {
+      if (attempt.status !== 'failed' || attempt.draft !== null) throw new Error('A rejected candidate cannot become a draft or accepted passage.');
+      validateNarrationShape(attempt.rejected_draft, packet);
+    }
     if (attempt.draft !== null) {
       validateNarration(attempt.draft, packet);
       if (!['draft', 'accepted'].includes(attempt.status) || attempt.draft_hash !== await draftHash(packet, attempt.skill_hash, attempt.model, attempt.draft)) {
@@ -180,9 +194,10 @@ export async function recordNarrationFailure(directory: string, runScope: string
   });
 }
 
-export async function prepareNarration(directory: string, config: NarratorConfig, runScope: string, now = new Date(), options: Options & { previewDayZero?: boolean } = {}) {
+export async function prepareNarration(directory: string, config: NarratorConfig, runScope: string, now = new Date(), options: Options & { previewDayZero?: boolean; retryPreviewId?: string } = {}) {
   return locked(directory, async () => {
     const preview = options.previewDayZero === true;
+    if (options.retryPreviewId && !preview) throw new Error('Only a manually requested Day Zero preview can request a diagnostic retry.');
     const data = await readNarrationFiles(directory, preview ? { canonical: true } : options);
     let literary = data.literary;
     let quietCount = 0;
@@ -220,7 +235,11 @@ export async function prepareNarration(directory: string, config: NarratorConfig
     }
     const paidAttempts = data.state.attempts.filter(attempt => attempt.cost_ceiling_usd > 0);
     const thisMonth = paidAttempts.filter(attempt => attempt.budget_date.slice(0, 7) === budgetDate.slice(0, 7));
-    if (paidAttempts.some(attempt => attempt.budget_date === budgetDate)) {
+    const today = paidAttempts.filter(attempt => attempt.budget_date === budgetDate);
+    if (options.retryPreviewId && (today.length !== 1 || today[0].id !== options.retryPreviewId ||
+        !today[0].preview_source || today[0].retry_of || today[0].status !== 'failed' ||
+        JSON.stringify(today[0].packet) !== JSON.stringify(packet))) throw new Error('Only one explicit diagnostic retry of the exact failed Day Zero preview is permitted.');
+    if (today.length > 0 && !options.retryPreviewId) {
       unavailable();
       warnings.push('Today already has a reserved API attempt; hourly retries spend nothing.');
       return { reservation: null, quietCount, warnings };
@@ -242,6 +261,7 @@ export async function prepareNarration(directory: string, config: NarratorConfig
       skill_hash: data.skillHash, model: config.model, cost_ceiling_usd: ceiling,
       status: 'reserved', draft: null, draft_hash: null,
       ...(preview ? { preview_source: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: directory, encoding: 'utf8' }).trim() } : {}),
+      ...(options.retryPreviewId ? { retry_of: options.retryPreviewId } : {}),
     };
     data.state.attempts.push(attempt);
     saveState(directory, data.state);
@@ -275,6 +295,7 @@ export async function generateReserved(directory: string, id: string, runScope: 
     } catch (error) {
       // Deliberately do not log an arbitrary client error, response or secret.
       attempt.status = 'failed'; attempt.draft = null; attempt.draft_hash = null;
+      if (error instanceof NarratorDraftError) attempt.rejected_draft = error.candidate;
       saveState(directory, data.state);
       return { draft: false, warning: error instanceof NarratorApiError ? error.message : 'Narration failed validation, saving, or the API request. The technical world is untouched; retry a missing day on a later budget date.' };
     }

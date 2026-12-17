@@ -8,7 +8,7 @@
  * storage, a timeout, fixed output limits and an injectable fetch for tests.
  * Bound requests and estimated cost before sending; never log keys or bodies.
  */
-import { validateNarration } from '../src/literary.ts';
+import { validateNarration, validateNarrationShape } from '../src/literary.ts';
 import type { FactPacket, Narration } from '../src/literary.ts';
 
 // Official model catalog and standard prices verified December 17, 2026.
@@ -22,6 +22,14 @@ export type NarrationMode = 'complete' | 'preview';
 
 // Only these controlled errors may reach logs; API bodies are never included.
 export class NarratorApiError extends Error {}
+
+export class NarratorDraftError extends NarratorApiError {
+  candidate: Narration;
+  constructor(candidate: Narration) {
+    super('The narrator draft failed the factual check. Its bounded candidate was retained for review, not publication.');
+    this.candidate = candidate;
+  }
+}
 
 export interface NarratorConfig {
   enabled: boolean;
@@ -97,25 +105,32 @@ export async function requestNarration(packet: FactPacket, skill: string, config
     });
   } catch { throw new NarratorApiError('OpenAI request failed or timed out; the literary entry remains pending.'); }
   if (!response.ok) throw new NarratorApiError(`OpenAI returned HTTP ${response.status}; the literary entry remains pending.`);
-  const body = await response.text();
-  if (body.length > 32_768) throw new Error('Oversized OpenAI response rejected.');
+  let body: string;
+  try { body = await response.text(); }
+  catch { throw new NarratorApiError('OpenAI response could not be read completely.'); }
+  // The envelope can include model metadata as well as the short visible draft.
+  // Bound it separately from prose and never persist reasoning or raw bodies.
+  if (body.length > 262_144) throw new NarratorApiError('Oversized OpenAI response rejected.');
   let value: unknown;
-  try { value = JSON.parse(body); } catch { throw new Error('Malformed OpenAI response rejected.'); }
-  if (!value || typeof value !== 'object') throw new Error('Malformed OpenAI response rejected.');
+  try { value = JSON.parse(body); } catch { throw new NarratorApiError('Malformed OpenAI response JSON rejected.'); }
+  if (!value || typeof value !== 'object') throw new NarratorApiError('Malformed OpenAI response envelope rejected.');
   const envelope = value as { status?: unknown; output?: unknown };
   if (envelope.status !== 'completed' || !Array.isArray(envelope.output)) throw new NarratorApiError('Incomplete or refused OpenAI response; narration remains pending.');
   const texts: string[] = [];
   for (const item of envelope.output) {
     if (item?.type !== 'message') continue;
-    if (!Array.isArray(item.content)) throw new Error('Malformed response message.');
+    if (!Array.isArray(item.content)) throw new NarratorApiError('Malformed response message rejected.');
     for (const part of item.content) {
       if (part?.type === 'refusal') throw new NarratorApiError('OpenAI refused narration; the entry remains pending.');
       if (part?.type === 'output_text' && typeof part.text === 'string') texts.push(part.text);
     }
   }
-  if (texts.length !== 1) throw new Error('Expected one structured narrator result.');
+  if (texts.length !== 1) throw new NarratorApiError('OpenAI did not return exactly one structured text result.');
   let result: unknown;
-  try { result = JSON.parse(texts[0]); } catch { throw new Error('Malformed structured narrator result.'); }
-  validateNarration(result, packet);
+  try { result = JSON.parse(texts[0]); } catch { throw new NarratorApiError('Malformed structured narrator JSON rejected.'); }
+  try { validateNarrationShape(result, packet); }
+  catch { throw new NarratorApiError('Narrator day, text limits, output fields or event citations did not match the verified record.'); }
+  try { validateNarration(result, packet); }
+  catch { throw new NarratorDraftError(result); }
   return result;
 }

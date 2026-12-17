@@ -21,7 +21,7 @@ import { advanceFiles, readWorldFiles } from '../scripts/advance.ts';
 import { acceptDraft, generateReserved, LITERARY_PATH, prepareNarration, readNarrationFiles, recordNarrationFailure, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
 import { publicNarrationStatus } from '../scripts/narration-status.ts';
 import { dryRun, previewDayZero } from '../scripts/narrate.ts';
-import { MAX_OUTPUT_TOKENS, narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
+import { MAX_OUTPUT_TOKENS, NarratorDraftError, narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
 import { appendEntry, factPackets, LITERARY_HEADER, quietNarration, readLiterary, validateNarration } from '../src/literary.ts';
 import type { FactPacket, Narration } from '../src/literary.ts';
 import { pairedDays, renderChroniclePairs } from '../src/chronicle-view.ts';
@@ -373,6 +373,58 @@ test('API failures expose only a controlled status and retain the preview budget
   assert.deepEqual(technicalBytes(directory), before);
   assert.deepEqual(await publicNarrationStatus(directory), { conflict: false, days: [] });
   assert.equal((await readNarrationFiles(directory)).state.attempts[0].status, 'failed');
+});
+
+test('one explicit diagnostic retry preserves a failed preview and cannot become an automatic retry loop', async t => {
+  const directory = fixture(t, false);
+  git(directory, 'init'); commit(directory);
+  const today = new Date('2026-12-17T22:00:00Z');
+  const options = { canonical: true, previewDayZero: true };
+  const before = technicalBytes(directory);
+  const first = await prepareNarration(directory, config, 'preview/1', today, options);
+  commit(directory);
+  await generateReserved(directory, first.reservation!, 'preview/1', config, async () => { throw new Error('fixture failure'); }, { canonical: true });
+  commit(directory);
+  const failed = (await readNarrationFiles(directory)).state.attempts[0];
+  assert.equal((await prepareNarration(directory, config, 'preview/2', today, options)).reservation, null);
+  const second = await prepareNarration(directory, config, 'preview/2', today, { ...options, retryPreviewId: first.reservation! });
+  assert.ok(second.reservation);
+  commit(directory);
+  await generateReserved(directory, second.reservation!, 'preview/2', config, async () => { throw new Error('fixture failure'); }, { canonical: true });
+  commit(directory);
+  const saved = await readNarrationFiles(directory, { canonical: true });
+  assert.deepEqual(saved.state.attempts[0], failed);
+  assert.equal(saved.state.attempts[1].retry_of, first.reservation);
+  assert.deepEqual(technicalBytes(directory), before);
+  await assert.rejects(prepareNarration(directory, config, 'preview/3', today, { ...options, retryPreviewId: second.reservation! }), /one explicit diagnostic retry/);
+  await assert.rejects(prepareNarration(directory, config, 'preview/3', today, { ...options, retryPreviewId: first.reservation! }), /one explicit diagnostic retry/);
+});
+
+test('rejected prose is retained as bounded evidence, never a draft, and remains immutable', async t => {
+  const directory = fixture(t, false);
+  git(directory, 'init'); commit(directory);
+  const prepared = await prepareNarration(directory, config, 'preview/1', new Date('2026-12-17T22:00:00Z'), { previewDayZero: true });
+  commit(directory);
+  const data = await readNarrationFiles(directory);
+  const candidate = { ...prose(data.packets[0]), prose: 'Winds stirred the First Forest.' };
+  const client: typeof fetch = async () => new Response(JSON.stringify({ status: 'completed', output: [
+    { type: 'reasoning', summary: [], encrypted_content: 'not-to-be-saved'.repeat(3000) },
+    { type: 'message', content: [{ type: 'output_text', text: JSON.stringify(candidate) }] },
+  ] }));
+  await assert.rejects(requestNarration(data.packets[0], data.skill, config, client, 'preview'), NarratorDraftError);
+  const result = await generateReserved(directory, prepared.reservation!, 'preview/1', config, async (packet, skill, settings, _fetcher, mode) => requestNarration(packet, skill, settings, client, mode), { canonical: true });
+  assert.equal(result.draft, false);
+  assert.match(result.warning, /factual check/);
+  commit(directory);
+  const saved = await readNarrationFiles(directory, { canonical: true });
+  assert.equal(saved.state.attempts[0].status, 'failed');
+  assert.equal(saved.state.attempts[0].draft, null);
+  assert.deepEqual(saved.state.attempts[0].rejected_draft, candidate);
+  assert.ok(!saved.stateText.includes('not-to-be-saved'));
+  assert.deepEqual(await publicNarrationStatus(directory), { conflict: false, days: [] });
+  saved.state.attempts[0].rejected_draft!.prose = 'Rain stirred the First Forest.';
+  writeFileSync(join(directory, STATE_PATH), JSON.stringify(saved.state));
+  await assert.rejects(readNarrationFiles(directory, { canonical: true }), /saved draft changed/);
 });
 
 test('dry-run and Day Zero HTML preview use fixtures without API calls or canonical writes', async t => {
