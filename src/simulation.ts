@@ -1,3 +1,14 @@
+/*
+ * Plain language:
+ * Let time pass in the still world and work out how many daily automatic turns
+ * are outstanding. A simulation turn has no fixed duration in fictional time.
+ *
+ * Technical role:
+ * advanceWorld returns a new World with only its turn counter changed, sharing
+ * the unchanged grid. pendingScheduledTurns compares complete real days since
+ * createdAt with scheduledTurns, independently of manually added turns.
+ * File writes, advancement timestamps and Chronicle entries belong to the CLI.
+ */
 import type { World } from './world.ts';
 
 const REAL_DAY_MS = 24 * 60 * 60 * 1000;

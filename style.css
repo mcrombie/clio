@@ -1,3 +1,12 @@
+/*
+ * Plain language:
+ * Make Clio's water, land, status and history readable on wide and narrow screens.
+ *
+ * Technical role:
+ * Style square CSS-grid cells, wrapping status/legend rows and Chronicle text.
+ * main.ts supplies the grid's column count; a media query adjusts the layout
+ * below 480px. Land and water use plain background colors.
+ */
 :root {
   font-family: system-ui, sans-serif;
   color: #24343d;

@@ -153,6 +153,6 @@ The reboot branch descends from the existing GitHub `main` history; it is not an
 - [Annotated tag `legacy-csharp-before-day-zero-2026-12-17`](https://github.com/mcrombie/clio/tree/legacy-csharp-before-day-zero-2026-12-17) preserves GitHub's C# release at `732bff55b85dd7f4ce94d9484f01f54ea1e340c3`.
 - [Branch `legacy/csharp-working-2026-12-17`](https://github.com/mcrombie/clio/tree/legacy/csharp-working-2026-12-17) preserves the newer local C# working game, including the December review, at `7ead29fb159a527a52045cad587efa6451d41d58`, with its original commit ancestry.
 
-The original local C# checkout, its uncommitted status, and ignored builds/review artifacts were left intact. The reboot worktree is `C:\Users\Michael\Programs\typescript\clio-day-zero`. Nothing was force-pushed or merged into `main`.
+The original local C# checkout is now `C:\Users\Michael\Programs\csharp\clio-legacy`; its uncommitted work and ignored builds/review artifacts are preserved. The reboot worktree is `C:\Users\Michael\Programs\typescript\clio`. Nothing was force-pushed or merged into `main`.
 
 Day Zero ends here. Any natural process, life, expansion or additional worldcraft algorithm should be a separate discussion and a small, understandable change.

@@ -1,3 +1,14 @@
+/*
+ * Plain language:
+ * Describe what a saved Clio world contains and check that loaded data has
+ * the expected shape before the webpage or advancement command uses it.
+ *
+ * Technical role:
+ * Define Cell and World, and narrow unknown JSON to World with validateWorld.
+ * Check the format version, binary rectangular grid, counters and timestamps.
+ * Island counting and matching the Chronicle to the saved turn happen elsewhere.
+ */
+
 // A cell is deliberately just water (0) or land (1).
 export type Cell = 0 | 1;
 

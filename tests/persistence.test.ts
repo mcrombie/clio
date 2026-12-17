@@ -1,3 +1,14 @@
+/*
+ * Plain language:
+ * Check that advancement saves a world that can be reopened with matching
+ * history, and that duplicate scheduled checks do not add the same turns again.
+ *
+ * Technical role:
+ * Node tests create disposable directories, call advanceFiles and readWorldFiles,
+ * and launch the real CLI in a child process. Cover manual/scheduled bookkeeping,
+ * local locks, validation and preparation failures without editing Clio's files.
+ * These checks do not exercise abrupt power loss or remote Actions deployment.
+ */
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

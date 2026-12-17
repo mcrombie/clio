@@ -1,3 +1,13 @@
+/*
+ * Plain language:
+ * Check that islands are counted correctly and that time can advance while the
+ * geography stays still. These checks read, but never rewrite, the saved world.
+ *
+ * Technical role:
+ * Node's built-in test runner exercises DFS connectivity and boundaries, JSON
+ * validation, pure turn advancement and daily catch-up calculations. Small grid
+ * fixtures and fixed timestamps make expectations explicit and repeatable.
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';

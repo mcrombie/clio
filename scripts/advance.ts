@@ -1,3 +1,15 @@
+/*
+ * Plain language:
+ * Advance the shared world from a local command or GitHub Actions, then save
+ * its counters and a factual Chronicle entry. A check-only command reads both.
+ *
+ * Technical role:
+ * This Node CLI accepts a turn count, --scheduled or --check and calls the pure
+ * simulation functions. Validate the JSON, island count and Chronicle turn;
+ * use a local writer lock and temporary files when replacing the saved pair.
+ * The two replacements are not one filesystem transaction. The workflow handles
+ * Git commits and deployment; this module exports file operations for tests.
+ */
 import { closeSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

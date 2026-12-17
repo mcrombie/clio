@@ -1,3 +1,13 @@
+# Plain language:
+#   Check proposed changes and, once the reboot is approved on main, save and
+#   publish the world after automatic or manually requested advancement.
+#
+# Technical role:
+#   Test/build development pushes and pull requests. The main-only publishing
+#   job handles six-hour schedule checks and manual inputs through the Node CLI,
+#   commits world.json and CHRONICLE.md together, then deploys Pages explicitly.
+#   Per-branch concurrency serializes these jobs; clio-v2 cannot publish.
+#   Repository write permissions and Pages settings are documented in README.md.
 name: Clio
 
 on:

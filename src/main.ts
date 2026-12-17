@@ -1,3 +1,14 @@
+/*
+ * Plain language:
+ * Show visitors the published world: its squares, turn count, islands, last
+ * advancement and recent history. Viewing the page does not advance Clio.
+ *
+ * Technical role:
+ * Vite bundles world.json and the raw Chronicle into this browser entry point.
+ * Validate the world, call countIslands, and fill index.html's named elements
+ * using DOM nodes and textContent. Render the five latest Chronicle entries.
+ * A new deployment and page refresh are needed to display a newer saved state.
+ */
 import '../style.css';
 import worldData from '../data/world.json';
 import chronicle from '../CHRONICLE.md?raw';

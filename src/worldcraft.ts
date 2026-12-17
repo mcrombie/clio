@@ -1,3 +1,14 @@
+/*
+ * Plain language:
+ * Count the separate islands in a world's grid without changing its land or
+ * water. The webpage displays this count and the CLI checks Day Zero's geography.
+ *
+ * Technical role:
+ * countIslands uses a nested recursive depth-first search and a Set of coordinate
+ * strings to visit each connected landmass. Only cardinal neighbors connect.
+ * Time and worst-case space are O(rows * columns), including the recursion stack;
+ * this recursive implementation is intended for the small Day Zero grid.
+ */
 import type { World } from './world.ts';
 
 // Four-direction connectivity: touching at a corner does not join two islands.
