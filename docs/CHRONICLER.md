@@ -1,6 +1,6 @@
 # The Chronicler of Clio
 
-This feature adds literary history beside the exact technical record. It does not change simulation rules, scheduled turns, saved RNG, geography, or `CHRONICLE.md` parsing. The feature branch started at canonical commit `bd5f426278ee304d02528ca1cac3c680496ef70b`, with no commits behind `main`. No merge, deployment, secret changes or paid calls have been made for this enhancement.
+This feature adds literary history beside the exact technical record. It does not change simulation rules, scheduled turns, saved RNG, geography, or `CHRONICLE.md` parsing. The feature branch started at canonical commit `bd5f426278ee304d02528ca1cac3c680496ef70b`, with no commits behind `main`. The creator approved its merge and deployment on December 17, 2026. Paid API activation remains a separate approval; no production secrets were changed or paid calls made during implementation.
 
 The single narrator guide is [skills/clio-chronicler/SKILL.md](../skills/clio-chronicler/SKILL.md), copied from the supplied skill. It governs prose; the technical pair governs history. The guide's SHA-256 uses UTF-8 text with LF line endings and is recorded with every accepted entry and reserved draft.
 
@@ -106,9 +106,9 @@ The ledger charges the full conservative reservation even after failure, without
 
 ## Approval and activation
 
-The supplied prompt explicitly says: **“Do not merge to main, do not alter production secrets or hosting settings, and do not activate new paid API calls without approval.”** This work stops at the reviewable feature. The existing daily simulation remains enabled as previously approved; this is a separate literary feature gate.
+The original prompt required approval before merging, deploying or activating paid API calls. **Merge and deployment were subsequently approved on December 17, 2026.** Paid narration remains disabled pending its own approval and configuration. The existing daily simulation remains enabled as previously approved; this is a separate literary feature gate.
 
-After approving the feature:
+Rollout and optional paid activation:
 
 1. Fetch current `main`, incorporate any newer canonical history without rewinding it, and rerun the tests/check/build and narrator check. Review and merge the feature.
 2. The main workflow publishes the site to **https://mcrombie.github.io/clio/**. Verify technical-left/literary-right, the narrow layout, pending states and footer links there. With the narrator flag unset, publication spends nothing.
