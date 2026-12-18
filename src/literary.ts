@@ -12,7 +12,8 @@ import { readChronicle, dayHeading } from './chronicle.ts';
 import type { World } from './world.ts';
 import { countIslands } from './worldcraft.ts';
 
-export const LITERARY_HEADER = '# The Literary Chronicle of Clio\n\nLiterary history is derived from completed technical days. The Technical Chronicle remains authoritative. Entries awaiting closure or review have no accepted passage here.\n';
+export const LITERARY_HEADER = '# The Literary Chronicle of Clio\n\nLiterary history is derived from completed technical days. The Technical Chronicle remains authoritative. Completed days publish automatically after validation; creator-authored entries retain their attribution.\n';
+export const LEGACY_LITERARY_HEADER = '# The Literary Chronicle of Clio\n\nLiterary history is derived from completed technical days. The Technical Chronicle remains authoritative. Entries awaiting closure or review have no accepted passage here.\n';
 export const HASH = /^[a-f0-9]{64}$/;
 
 export interface FactPacket {
@@ -41,7 +42,7 @@ export interface Narration {
 
 export interface NarrationDayStatus {
   day_id: string;
-  status: 'lost' | 'review' | 'manual';
+  status: 'lost' | 'publishing' | 'manual';
 }
 
 export interface LiteraryEntry extends Narration {
@@ -51,7 +52,7 @@ export interface LiteraryEntry extends Narration {
   skill_hash: string;
   model: string;
   accepted_at: string;
-  acceptance: 'deterministic-quiet-v1' | 'creator-review';
+  acceptance: 'deterministic-quiet-v1' | 'creator-review' | 'automatic-validation-v1' | 'creator-authored';
   reviewed_by: string;
   draft_hash: string;
 }
@@ -117,8 +118,8 @@ export function validateNarrationShape(value: unknown, packet: FactPacket): asse
 
 export function validateNarration(value: unknown, packet: FactPacket): asserts value is Narration {
   validateNarrationShape(value, packet);
-  // These catch obvious unsupported claims. They are not a semantic proof:
-  // every free-form API draft still needs a creator's explicit review.
+  // These catch obvious unsupported claims, not every possible factual error.
+  // The creator authorizes automatic publication after these bounded checks.
   const words = `${value.title} ${value.prose}`;
   if (/\b(wind|winds|rain|storm|snow|sunrise|sunset|weather|birds?|animals?|war|prophec\w*|destin\w*|whisper\w*|said|spoke|wanted|intended|decided|dream\w*)\b/i.test(words)) {
     throw new Error('Narrator output includes an unsupported physical event, speech, motive or prophecy.');
@@ -155,7 +156,7 @@ export function entryBlock(entry: LiteraryEntry): string {
 
 export function readLiterary(markdown: string, packets: FactPacket[]): LiteraryEntry[] {
   const [intro, ...blocks] = normalized(markdown).trimEnd().split(/^## /m);
-  if (intro.trimEnd() !== LITERARY_HEADER.trimEnd()) throw new Error('Invalid Literary Chronicle header.');
+  if (![LITERARY_HEADER, LEGACY_LITERARY_HEADER].some(header => intro.trimEnd() === header.trimEnd())) throw new Error('Invalid Literary Chronicle header.');
   const byId = new Map(packets.map(packet => [packet.day_id, packet]));
   const seen = new Set<string>();
   return blocks.map(block => {
@@ -171,10 +172,12 @@ export function readLiterary(markdown: string, packets: FactPacket[]): LiteraryE
         entry.start_turn !== packet.start_turn || entry.end_turn !== packet.end_turn ||
         entry.source_hash !== packet.source_hash) throw new Error('Literary source conflict: missing, open, duplicate or changed technical day. Review explicitly.');
     if (!HASH.test(entry.skill_hash) || !HASH.test(entry.draft_hash) || !plain(entry.model, 1, 100) ||
-        !plain(entry.reviewed_by, 1, 100) || !['deterministic-quiet-v1', 'creator-review'].includes(entry.acceptance) ||
+        !plain(entry.reviewed_by, 1, 100) || !['deterministic-quiet-v1', 'creator-review', 'automatic-validation-v1', 'creator-authored'].includes(entry.acceptance) ||
         typeof entry.accepted_at !== 'string' || !Number.isFinite(Date.parse(entry.accepted_at)) ||
         new Date(entry.accepted_at).toISOString() !== entry.accepted_at) throw new Error('Invalid literary provenance.');
     validateNarration(narrationOf(entry), packet);
+    if (entry.acceptance === 'automatic-validation-v1' && entry.reviewed_by !== 'automated-validation-v1') throw new Error('Automatic publication must identify automated validation.');
+    if (entry.acceptance === 'creator-authored' && entry.model !== 'creator-authored-v1') throw new Error('Authored prose must identify its manual origin.');
     if (entry.acceptance === 'deterministic-quiet-v1' && JSON.stringify(narrationOf(entry)) !== JSON.stringify(quietNarration(packet))) {
       throw new Error('Quiet-day text differs from the tested formulation.');
     }
@@ -190,7 +193,7 @@ export function appendEntry(markdown: string, entry: LiteraryEntry, packets: Fac
     if (Object.keys(entry).some(key => JSON.stringify(saved[key as keyof LiteraryEntry]) !== JSON.stringify(entry[key as keyof LiteraryEntry]))) throw new Error('An accepted literary entry cannot be replaced.');
     return markdown;
   }
-  const next = normalized(markdown).trimEnd() + '\n\n' + entryBlock(entry);
+  const next = currentHeader(markdown) + '\n\n' + entryBlock(entry);
   readLiterary(next, packets);
   return next;
 }
@@ -204,8 +207,17 @@ export async function validatedLiterary(markdown: string, packets: FactPacket[])
   return entries;
 }
 
+// The creator changed the publication policy on December 18. Normalize only
+// its fixed introductory wording; every previously accepted entry stays exact.
+function currentHeader(markdown: string): string {
+  const text = normalized(markdown).trimEnd();
+  const legacy = LEGACY_LITERARY_HEADER.trimEnd();
+  return text === legacy || text.startsWith(legacy + '\n\n')
+    ? LITERARY_HEADER.trimEnd() + text.slice(legacy.length) : text;
+}
+
 export function assertLiteraryContinues(before: string, after: string): void {
-  if (!normalized(after).trimEnd().startsWith(normalized(before).trimEnd())) {
+  if (!currentHeader(after).startsWith(currentHeader(before))) {
     throw new Error('Accepted literary history changed. An explicit editorial review is required; no automatic rewrite is allowed.');
   }
 }

@@ -1,6 +1,6 @@
 /*
  * Plain language:
- * Save literary drafts and accepted passages without touching Clio's world or
+ * Save and automatically publish validated prose without touching Clio's world or
  * technical history. Keep a spending ledger so hourly retries cannot buy rerolls.
  *
  * Technical role:
@@ -10,18 +10,19 @@
  * Zero-cost failed attempts record unavailable narration without spending a slot.
  * Open Day Zero previews share that budget but bind to an ancestral Git snapshot;
  * they can never become accepted history or suppress the completed day's draft.
- * A separate editorial policy keeps manually authored days out of generation.
+ * A separate editorial policy keeps manually authored days out of generation;
+ * their committed text can be published with the creator's own attribution.
  */
 import { closeSync, existsSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readWorldFiles } from './advance.ts';
 import { checkCommittedHistory } from './canonical.ts';
 import { calendarDay } from '../src/chronicle.ts';
 import { validateWorld } from '../src/world.ts';
 import { appendEntry, assertLiteraryContinues, dayId, factPackets, HASH, narrationHash as draftHash, normalized, quietNarration, sha256, validatedLiterary, validateNarration, validateNarrationShape } from '../src/literary.ts';
-import type { FactPacket, Narration } from '../src/literary.ts';
+import type { FactPacket, LiteraryEntry, Narration } from '../src/literary.ts';
 import { MAX_REQUEST_USD, MONTHLY_REQUEST_LIMIT, NarratorApiError, NarratorDraftError, requestCostCeiling, requestNarration } from './openai-narrator.ts';
 import type { NarratorConfig } from './openai-narrator.ts';
 
@@ -304,7 +305,7 @@ export async function generateReserved(directory: string, id: string, runScope: 
       attempt.draft_hash = await draftHash(attempt.packet, attempt.skill_hash, attempt.model, result);
       attempt.status = 'draft';
       saveState(directory, data.state);
-      return { draft: true, warning: attempt.preview_source ? 'A noncanonical Day Zero preview is saved. The day remains open and no literary passage was published.' : 'A draft is saved for creator review; no literary passage was published.' };
+      return { draft: true, warning: attempt.preview_source ? 'A noncanonical Day Zero preview is saved. The day remains open and no literary passage was published.' : 'Validated prose is saved. Commit it before automatic publication.' };
     } catch (error) {
       // Deliberately do not log an arbitrary client error, response or secret.
       attempt.status = 'failed'; attempt.draft = null; attempt.draft_hash = null;
@@ -312,6 +313,79 @@ export async function generateReserved(directory: string, id: string, runScope: 
       saveState(directory, data.state);
       return { draft: false, warning: error instanceof NarratorApiError ? error.message : 'Narration failed validation, saving, or the API request. The technical world is untouched; retry a missing day on a later budget date.' };
     }
+  });
+}
+
+function publishSavedDraft(directory: string, data: Awaited<ReturnType<typeof readNarrationFiles>>, attempt: Attempt,
+  acceptance: 'creator-review' | 'automatic-validation-v1', reviewer: string, now: Date, options: Options): boolean {
+  if (!attempt.draft || !attempt.draft_hash || attempt.preview_source || !attempt.packet.complete) throw new Error('Only a completed-day draft can be published.');
+  if (options.canonical) {
+    const saved = JSON.parse(committed(directory, STATE_PATH) ?? '{}') as NarrationState;
+    if (!saved.attempts?.some(value => value.id === attempt.id && value.draft_hash === attempt.draft_hash)) throw new Error('Commit the saved draft before publication.');
+  }
+  const existing = data.accepted.find(entry => entry.day_id === attempt.packet.day_id);
+  if (existing && existing.draft_hash !== attempt.draft_hash) throw new Error('This literary day is already accepted and cannot be overwritten.');
+  if (!existing) {
+    const packet = attempt.packet;
+    const entry: LiteraryEntry = { ...attempt.draft,
+      start_turn: packet.start_turn, end_turn: packet.end_turn, source_hash: packet.source_hash,
+      skill_hash: attempt.skill_hash, model: attempt.model, accepted_at: now.toISOString(),
+      acceptance, reviewed_by: reviewer, draft_hash: attempt.draft_hash,
+    };
+    const next = appendEntry(data.literary, entry, data.packets);
+    atomicText(directory, LITERARY_PATH, next);
+    data.literary = next;
+    data.accepted.push(entry);
+  }
+  // If this second save fails, the published Markdown wins. The next retry
+  // reconciles the ledger without rewriting the passage or requesting prose.
+  attempt.status = 'accepted';
+  saveState(directory, data.state);
+  return !existing;
+}
+
+export async function publishAutomatic(directory: string, now = new Date(), options: Options = {}) {
+  return locked(directory, async () => {
+    const data = await readNarrationFiles(directory, options);
+    const drafts = data.state.attempts.filter(attempt => !attempt.preview_source && attempt.status === 'draft' &&
+      !data.manualDays.has(attempt.packet.day_id) &&
+      !data.accepted.some(entry => entry.day_id === attempt.packet.day_id && entry.draft_hash !== attempt.draft_hash)).slice(0, 5);
+    let published = 0;
+    for (const attempt of drafts) {
+      if (publishSavedDraft(directory, data, attempt, 'automatic-validation-v1', 'automated-validation-v1', now, options)) published++;
+    }
+    return published;
+  });
+}
+
+export async function publishManual(directory: string, day: string, file: string, author: string, now = new Date(), options: Options = {}) {
+  return locked(directory, async () => {
+    const data = await readNarrationFiles(directory, options);
+    const packet = data.packets.find(value => value.day_id === day);
+    if (!packet?.complete || !data.manualDays.has(day)) throw new Error('Manual publication requires a completed, manually authored day.');
+    if (!/^[\p{L}\p{N} ._-]{1,100}$/u.test(author)) throw new Error('Supply the author attribution.');
+    const path = relative(resolve(directory), resolve(directory, file)).replaceAll('\\', '/');
+    if (isAbsolute(path) || path === '..' || path.startsWith('../')) throw new Error('The authored source must be inside this repository.');
+    const text = readFileSync(join(directory, path), 'utf8');
+    if (options.canonical && normalized(committed(directory, path) ?? '') !== normalized(text)) throw new Error('Commit the authored source before publication.');
+    const source: unknown = JSON.parse(text);
+    if (!source || typeof source !== 'object' || Object.keys(source).sort().join(',') !== 'prose,title') throw new Error('The authored source must contain only title and prose.');
+    const narration = { ...source, day_id: day, cited_event_ids: packet.events.map(event => event.id) };
+    validateNarration(narration, packet);
+    const existing = data.accepted.find(entry => entry.day_id === day);
+    if (existing) {
+      if (existing.acceptance === 'creator-authored' && existing.reviewed_by === author &&
+          existing.draft_hash === await draftHash(packet, existing.skill_hash, existing.model, narration)) return false;
+      throw new Error('This literary day is already accepted and cannot be overwritten.');
+    }
+    const model = 'creator-authored-v1';
+    const next = appendEntry(data.literary, { ...narration,
+      start_turn: packet.start_turn, end_turn: packet.end_turn, source_hash: packet.source_hash,
+      skill_hash: data.skillHash, model, accepted_at: now.toISOString(), acceptance: 'creator-authored',
+      reviewed_by: author, draft_hash: await draftHash(packet, data.skillHash, model, narration),
+    }, data.packets);
+    atomicText(directory, LITERARY_PATH, next);
+    return true;
   });
 }
 
@@ -325,21 +399,6 @@ export async function acceptDraft(directory: string, day: string, expectedHash: 
     }
     const attempt = data.state.attempts.find(value => !value.preview_source && value.packet.day_id === day && value.status === 'draft' && value.draft_hash === expectedHash);
     if (!attempt?.draft || !HASH.test(expectedHash) || !/^[\p{L}\p{N} ._-]{1,100}$/u.test(reviewer)) throw new Error('Review the exact saved draft and supply its SHA-256 and reviewer name.');
-    if (options.canonical) {
-      const saved = JSON.parse(committed(directory, STATE_PATH) ?? '{}') as NarrationState;
-      if (!saved.attempts?.some(value => value.draft_hash === expectedHash)) throw new Error('Commit the reviewed draft before acceptance.');
-    }
-    const packet = attempt.packet;
-    const next = appendEntry(data.literary, { ...attempt.draft,
-      start_turn: packet.start_turn, end_turn: packet.end_turn, source_hash: packet.source_hash,
-      skill_hash: attempt.skill_hash, model: attempt.model, accepted_at: now.toISOString(),
-      acceptance: 'creator-review', reviewed_by: reviewer, draft_hash: expectedHash,
-    }, data.packets);
-    atomicText(directory, LITERARY_PATH, next);
-    // If this second save fails, the accepted Markdown wins; retrying cannot
-    // overwrite it. Nothing here rolls back a technical or literary history.
-    attempt.status = 'accepted';
-    saveState(directory, data.state);
-    return true;
+    return publishSavedDraft(directory, data, attempt, 'creator-review', reviewer, now, options);
   });
 }

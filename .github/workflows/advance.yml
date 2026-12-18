@@ -6,7 +6,8 @@
 #   Test/build development pushes and pull requests. The main-only publishing
 #   job checks once near local midnight with hourly retries and manual inputs,
 #   commits world.json and CHRONICLE.md together, then optionally reserves and
-#   generates literary drafts in separate commits before deploying Pages.
+#   generates and automatically publishes validated prose in separate commits
+#   before deploying Pages. Open-day previews remain noncanonical.
 #   Per-branch concurrency serializes these jobs; clio-v2 cannot publish.
 #   An explicit Day Zero preview skips all technical maintenance/advancement.
 #   Repository write permissions and Pages settings are documented in README.md.
@@ -195,7 +196,7 @@ jobs:
             git commit -m "Record Clio literary backfill and narration budget"
             git push origin HEAD:refs/heads/main
           fi
-      - name: Request one literary draft for creator review
+      - name: Generate one literary account for a completed day
         id: narration_generate
         if: steps.narration_reserve.outcome == 'success' && steps.narration_prepare.outputs.reservation != ''
         continue-on-error: true
@@ -216,7 +217,19 @@ jobs:
           npm run narrate -- --check
           if ! git diff --quiet -- data/narration-state.json; then
             git add -- data/narration-state.json
-            git commit -m "Save Clio narrator attempt for review"
+            git commit -m "Save Clio narrator attempt before publication"
+            git push origin HEAD:refs/heads/main
+          fi
+      - name: Publish validated completed-day accounts automatically
+        id: narration_publish
+        if: vars.CLIO_NARRATION_ENABLED == 'enabled' && inputs.preview_day_zero != true && steps.narration_reserve.outcome == 'success' && (steps.narration_generate.outcome == 'skipped' || steps.narration_save.outcome == 'success')
+        continue-on-error: true
+        run: |
+          npm run narrate -- --publish
+          npm run narrate -- --check
+          if ! git diff --quiet -- LITERARY_CHRONICLE.md data/narration-state.json; then
+            git add -- LITERARY_CHRONICLE.md data/narration-state.json
+            git commit -m "Publish Clio's validated daily literary history"
             git push origin HEAD:refs/heads/main
           fi
       - name: Build the website with secured literary history
@@ -235,13 +248,14 @@ jobs:
           RESERVED: ${{ steps.narration_reserve.outcome }}
           GENERATED: ${{ steps.narration_generate.outcome }}
           SAVED: ${{ steps.narration_save.outcome }}
+          PUBLISHED: ${{ steps.narration_publish.outcome }}
           PREVIEW_DAY_ZERO: ${{ inputs.preview_day_zero }}
         run: |
           {
             echo "Chronicler enabled: ${NARRATION_ENABLED:-disabled}"
-            echo "Prepare: $PREPARED; fallback: $FALLBACK; reservation commit: $RESERVED; draft request: $GENERATED; draft commit: $SAVED."
+            echo "Prepare: $PREPARED; fallback: $FALLBACK; reservation commit: $RESERVED; draft request: $GENERATED; draft commit: $SAVED; automatic publication: $PUBLISHED."
             echo "Day Zero preview requested: ${PREVIEW_DAY_ZERO:-false}. Previews stay noncanonical and never replace a completed-day draft."
-            echo "API drafts require creator review. Failed narration displays a lost-chronicle notice; the technical record remains intact."
+            echo "Validated accounts publish automatically after the day closes. Failed narration displays a lost-chronicle notice; the technical record remains intact."
           } >> "$GITHUB_STEP_SUMMARY"
       # GITHUB_TOKEN pushes do not start another push workflow. Deploy here,
       # even when no record changed, so a later run can retry a failed publish.

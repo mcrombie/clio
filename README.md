@@ -6,11 +6,11 @@ Clio is a persistent world simulation and a personal computer science learning p
 
 On Day Zero, December 17, 2026, the **First God** created a lifeless ocean world with three small islands. At Turn 1, the First God planted the **First Forest**. Later turns can expand it onto neighboring land. Geography remains fixed; there is no weather, death, animal life, economy, civilization or autonomous agent.
 
-The approved launch recorded **Turn 1, with one forest tile**, on December 17, 2026. The first automatic turn is due on December 18. The creator's title is a correction to founding lore, not an additional simulated event.
+The approved launch recorded **Turn 1, with one forest tile**, on December 17, 2026. The first automatic run recorded **Turn 2 on December 18**, with no forest expansion. The creator's title is a correction to founding lore, not an additional simulated event.
 
 Chronicle days follow **America/New_York**: December 18 is Day 1, regardless of how many turns ran on December 17. One entry collects each day's recorded turns, including days with zero turns.
 
-The literary Day Zero is a manually authored prologue with no fixed fictional duration. Its working draft gives creation its own space before a short planting passage. The creator's *Cradle of the Empire* prologue is an ongoing influence on the Chronicler's material description, historical scale and pacing. Day Zero is excluded from API narration; later eligible days retain **GPT-6.3 Astra at maximum reasoning**. See [the Chronicler guide](docs/CHRONICLER.md) for the manual draft, preview and spending limits.
+The literary Day Zero is the creator's published prologue, with no fixed fictional duration. It gives creation its own space before a short planting passage. The creator's *Cradle of the Empire* prologue is an ongoing influence on the Chronicler's material description, historical scale and pacing. Day Zero is excluded from API narration; later completed days publish automatically after validation, using **GPT-6.3 Astra at maximum reasoning** for eligible eventful days and free deterministic wording for quiet days. No daily approval is required. See [the Chronicler guide](docs/CHRONICLER.md) for publication, authorship and spending limits.
 
 The [Day Zero summary report](docs/DAY_ZERO_REPORT_2026-12-17.md) records the December 17 development work, deployment evidence, literary decisions and checks still pending before the first overnight run.
 
@@ -197,7 +197,7 @@ To check tomorrow morning, refresh the live page and look for **Day 1, Turn 2**,
 
 ## Publish after review
 
-The **Chronicler enhancement and paid narration were approved on December 17, 2026**. Paid requests require the `OPENAI_API_KEY` repository secret and enabled narrator flag, within the documented spending limits. Failed narration displays “The Chronicle for this day was lost.” beside the unchanged technical record. The existing daily simulation remains independent. See [the Chronicler guide](docs/CHRONICLER.md) for the paired preview, record format, review commands, cost controls and activation steps.
+The **Chronicler enhancement and paid narration were approved on December 17, 2026**, followed by **automatic literary publication on December 18**. Paid requests require the `OPENAI_API_KEY` repository secret and enabled narrator flag, within the documented spending limits. Failed narration displays “The Chronicle for this day was lost.” beside the unchanged technical record. The existing daily simulation remains independent. See [the Chronicler guide](docs/CHRONICLER.md) for publication, record format, author attribution, cost controls and activation steps.
 
 Clio's main-branch workflow publishes `dist/` to GitHub Pages. Cromblog proxies
 `/clio/:path*` to that publication, keeping the live address

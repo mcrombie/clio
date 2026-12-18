@@ -37,9 +37,9 @@ export function renderChroniclePairs(world: World, technical: string, literary: 
     const narrative = passage
       ? `${sample ? '<p class="preview-label">Noncanonical preview — awaiting day closure and review</p>' : ''}<h4>${escapeHtml(passage.title)}</h4><p class="literary-prose">${escapeHtml(passage.prose)}</p>`
       : status === 'lost' ? '<p class="pending">The Chronicle for this day was lost.</p><p>The technical record remains intact.</p>'
-      : status === 'review' ? '<p class="pending">Awaiting review</p><p>The Chronicler’s draft is saved. The technical record remains authoritative.</p>'
+      : status === 'publishing' ? '<p class="pending">Publication pending</p><p>The Chronicler’s account is saved. Publication will retry automatically.</p>'
       : status === 'manual' ? '<p class="pending">Awaiting the author</p><p>This day’s literary account is being written by hand.</p>'
-      : `<p class="pending">Awaiting the Chronicler</p><p>${day.complete ? 'This completed day is awaiting narration or review.' : 'This day is still in progress. Its literary history will wait until the record closes.'}</p>`;
+      : `<p class="pending">Awaiting the Chronicler</p><p>${day.complete ? 'This completed day is awaiting automatic narration.' : 'This day is still in progress. Its literary account will publish automatically after the day closes.'}</p>`;
     return `<article class="chronicle-day" data-day-id="${escapeHtml(day.day_id)}"><h3>${escapeHtml(day.heading)}</h3><div class="chronicle-pair"><section class="technical-chronicle" aria-label="Technical Chronicle"><h4>Technical Chronicle</h4><p class="entry-body">${escapeHtml(day.technical)}</p></section><section class="literary-chronicle" aria-label="Literary Chronicle"><h4>Literary Chronicle</h4>${narrative}</section></div></article>`;
   }).join('\n');
 }

@@ -30,7 +30,7 @@ The creator's prologue to *Cradle of the Empire: A Big History of Virginia* is a
 - **Keep the cadence lucid.** Use flowing descriptive sentences, concrete transitions and occasional short declarations. Let dignified, accessible prose provide gravity. Avoid ornamental archaic language, continual ceremonial repetition and a concluding maxim attached to every entry.
 - **Treat time with restraint.** Day Zero may encompass an unmeasured beginning, with infinity gathered into a single moment. One concrete image can hold that possibility without explaining it away or repeatedly apologizing for an incomplete record. Keep it a literary possibility; do not assign a literal age or equate a turn with a fictional day.
 
-Use these compositional techniques rather than copying the book's sentences. The book supplies a prose influence, not facts about Clio: do not import Earth, Virginia, named astronomical bodies, geological dates, species, civilizations or the book's historical sequence. No manuscript excerpt or private source path is needed in an API request. The same restraint applies to the separate, manually written Day Zero creation draft: its proposed geological lore is not evidence for simulated events and must not be inferred into future fact packets.
+Use these compositional techniques rather than copying the book's sentences. The book supplies a prose influence, not facts about Clio: do not import Earth, Virginia, named astronomical bodies, geological dates, species, civilizations or the book's historical sequence. No manuscript excerpt or private source path is needed in an API request. The creator's authored Day Zero account establishes founding lore; its geological imagery does not add active physical processes to the simulation and must not be inferred into future event packets.
 
 ## Literary inheritance: one voice, many teachers
 
@@ -111,7 +111,7 @@ Provide a bounded, validated fact packet rather than a free-form entire reposito
 - a short summary of adjacent *already published* literary history, if needed;
 - a stable record fingerprint/hash and the skill version/hash for traceability.
 
-Use a structured output contract, for example `{ day_id, title, prose, cited_event_ids }`. Validate types, length, allowed identifiers, and matching day ID. **Schema validity alone cannot guarantee factual accuracy**: use an additional grounding check or creator review for historical claims before publishing. If unsure, leave the entry pending rather than corrupting canon.
+Use a structured output contract, for example `{ day_id, title, prose, cited_event_ids }`. Validate types, length, allowed identifiers, matching day ID and basic factual restrictions. On December 18, 2026, the creator authorized **automatic publication of completed-day prose after validation**, without daily approval. A failed request or rejected output produces the lost-Chronicle fallback while technical history remains intact. Schema and keyword checks cannot guarantee every semantic claim; write conservatively from the supplied facts. Never convert a noncanonical preview into an accepted daily account.
 
 Do not send API requests from the browser. Store `OPENAI_API_KEY` in GitHub Actions secrets or another server-side environment. Make the model configurable and cap spending and output length. Batch unimportant events. Generate missing literary entries once; do not rerun on every page load or every hourly check. The same immutable fact packet must be used on retries; once a passage is committed, never reroll it.
 
@@ -144,7 +144,7 @@ On narrow screens, stack **technical first, literary second**. Technical records
 
 ## Final editorial check
 
-Before accepting prose, verify all of the following:
+Before returning prose for automatic validation and publication, check all of the following:
 
 1. It is original historical prose, not an imitation-scripture or game-status parody.
 2. Every event and physical implication follows from the supplied fact packet.

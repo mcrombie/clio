@@ -5,7 +5,7 @@
  *
  * Technical role:
  * Use disposable file/Git fixtures and mocked HTTP responses. Exercise source
- * hashes, immutable drafts, review, budgeting, failures and escaped paired HTML.
+ * hashes, automatic publication, authorship, budgeting and escaped paired HTML.
  * No test contacts OpenAI or edits the repository's canonical world files.
  */
 import assert from 'node:assert/strict';
@@ -18,11 +18,11 @@ import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import type { TestContext } from 'node:test';
 import { advanceFiles, readWorldFiles } from '../scripts/advance.ts';
-import { acceptDraft, EDITORIAL_PATH, generateReserved, LITERARY_PATH, prepareNarration, readNarrationFiles, recordNarrationFailure, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
+import { acceptDraft, EDITORIAL_PATH, generateReserved, LITERARY_PATH, prepareNarration, publishAutomatic, publishManual, readNarrationFiles, recordNarrationFailure, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
 import { publicNarrationStatus } from '../scripts/narration-status.ts';
 import { dryRun, previewDayZero } from '../scripts/narrate.ts';
 import { MAX_OUTPUT_TOKENS, NarratorDraftError, narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
-import { appendEntry, factPackets, LITERARY_HEADER, quietNarration, readLiterary, validateNarration } from '../src/literary.ts';
+import { appendEntry, assertLiteraryContinues, factPackets, LEGACY_LITERARY_HEADER, LITERARY_HEADER, quietNarration, readLiterary, validateNarration } from '../src/literary.ts';
 import type { FactPacket, Narration } from '../src/literary.ts';
 import { pairedDays, renderChroniclePairs } from '../src/chronicle-view.ts';
 
@@ -197,6 +197,140 @@ test('one missing eventful day produces a stable draft, explicit acceptance and 
   assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), acceptedBytes);
   await assert.rejects(generateReserved(directory, attempt.id, 'fixture/1', config, async () => { throw new Error('Must not call'); }), /unused reservation/);
   assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('automatic publication commits a validated daily account once without creator approval or another request', async t => {
+  const directory = fixture(t);
+  git(directory, 'init'); commit(directory);
+  const before = technicalBytes(directory);
+  const prepared = await prepareNarration(directory, config, 'automatic/1', nextMorning, { canonical: true });
+  commit(directory);
+  let requests = 0;
+  await generateReserved(directory, prepared.reservation!, 'automatic/1', config, async packet => { requests++; return prose(packet); }, { canonical: true });
+  await assert.rejects(publishAutomatic(directory, nextMorning, { canonical: true }), /Commit the saved draft/);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), LITERARY_HEADER);
+  commit(directory);
+  assert.equal(await publishAutomatic(directory, nextMorning, { canonical: true }), 1);
+  const published = await readNarrationFiles(directory, { canonical: true });
+  assert.equal(published.accepted[0].acceptance, 'automatic-validation-v1');
+  assert.equal(published.accepted[0].reviewed_by, 'automated-validation-v1');
+  assert.equal(published.state.attempts[0].status, 'accepted');
+  const saved = [published.literary, published.stateText];
+  commit(directory);
+  assert.equal(await publishAutomatic(directory, nextMorning, { canonical: true }), 0);
+  assert.equal((await prepareNarration(directory, config, 'automatic/2', nextMorning, { canonical: true })).reservation, null);
+  assert.equal(requests, 1);
+  assert.deepEqual([readFileSync(join(directory, LITERARY_PATH), 'utf8'), readFileSync(join(directory, STATE_PATH), 'utf8')], saved);
+  const html = renderChroniclePairs(published.world, published.chronicle, published.accepted);
+  assert.match(html, /The First Planting/);
+  assert.ok(!html.includes('Awaiting review'));
+  assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('automatic publication skips failed requests and keeps the lost-chronicle fallback', async t => {
+  const directory = fixture(t);
+  const before = technicalBytes(directory);
+  const prepared = await prepareNarration(directory, config, 'failed/1', nextMorning);
+  await generateReserved(directory, prepared.reservation!, 'failed/1', config, async () => { throw new Error('Fixture API failure'); });
+  assert.equal(await publishAutomatic(directory, nextMorning), 0);
+  const data = await readNarrationFiles(directory);
+  const status = await publicNarrationStatus(directory);
+  assert.equal(data.accepted.length, 0);
+  assert.match(renderChroniclePairs(data.world, data.chronicle, data.accepted, undefined, status.days), /The Chronicle for this day was lost/);
+  assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('automatic publication excludes manual days and preserves paid previews after their day closes', async t => {
+  const manual = fixture(t);
+  const attempt = await draft(manual);
+  writeFileSync(join(manual, EDITORIAL_PATH), JSON.stringify({ version: 1, manual_days: [attempt.packet.day_id] }));
+  assert.equal(await publishAutomatic(manual, nextMorning), 0);
+  assert.equal((await readNarrationFiles(manual)).accepted.length, 0);
+
+  const preview = fixture(t, false);
+  git(preview, 'init'); commit(preview);
+  const today = new Date('2026-12-17T22:00:00Z');
+  const prepared = await prepareNarration(preview, config, 'preview/1', today, { previewDayZero: true });
+  commit(preview);
+  await generateReserved(preview, prepared.reservation!, 'preview/1', config, async packet => prose(packet), { canonical: true });
+  commit(preview);
+  advanceFiles(preview, { mode: 'chronicle' }, nextMorning);
+  commit(preview);
+  const ledger = readFileSync(join(preview, STATE_PATH), 'utf8');
+  assert.equal(await publishAutomatic(preview, nextMorning, { canonical: true }), 0);
+  assert.equal(readFileSync(join(preview, STATE_PATH), 'utf8'), ledger);
+  assert.equal((await readNarrationFiles(preview)).accepted.length, 0);
+});
+
+test('automatic publication recovers a ledger save failure without replacing the already published passage', async t => {
+  const directory = fixture(t);
+  git(directory, 'init'); commit(directory);
+  await draft(directory);
+  commit(directory);
+  const before = technicalBytes(directory);
+  const rename = fs.renameSync;
+  const failing = t.mock.method(fs, 'renameSync', (from: fs.PathLike, to: fs.PathLike) => {
+    if (String(to) === join(directory, STATE_PATH)) throw new Error('Fixture ledger save failure');
+    return rename(from, to);
+  });
+  syncBuiltinESMExports();
+  try {
+    await assert.rejects(publishAutomatic(directory, nextMorning, { canonical: true }), /Fixture ledger save failure/);
+  } finally { failing.mock.restore(); syncBuiltinESMExports(); }
+  const passage = readFileSync(join(directory, LITERARY_PATH), 'utf8');
+  assert.equal((await readNarrationFiles(directory)).accepted.length, 1);
+  assert.equal(await publishAutomatic(directory, nextMorning, { canonical: true }), 0);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), passage);
+  assert.equal((await readNarrationFiles(directory)).state.attempts[0].status, 'accepted');
+  assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('the committed manual Day Zero text publishes with authorship and preserves history and the spending ledger', async t => {
+  const directory = fixture(t);
+  const day = '2026-12-17@America/New_York';
+  const path = 'authored-day-zero.json';
+  const source = readFileSync(new URL('../examples/day-zero-prose.json', import.meta.url), 'utf8');
+  writeFileSync(join(directory, EDITORIAL_PATH), JSON.stringify({ version: 1, manual_days: [day] }));
+  writeFileSync(join(directory, LITERARY_PATH), LEGACY_LITERARY_HEADER);
+  git(directory, 'init'); commit(directory);
+  writeFileSync(join(directory, path), source);
+  await assert.rejects(publishManual(directory, day, path, 'Michael Crombie', nextMorning, { canonical: true }), /Commit the authored source/);
+  commit(directory);
+  const before = technicalBytes(directory);
+  const ledger = readFileSync(join(directory, STATE_PATH), 'utf8');
+  assert.equal(await publishManual(directory, day, path, 'Michael Crombie', nextMorning, { canonical: true }), true);
+  const data = await readNarrationFiles(directory, { canonical: true });
+  assert.equal(data.accepted[0].prose, JSON.parse(source).prose);
+  assert.equal(data.accepted[0].acceptance, 'creator-authored');
+  assert.equal(data.accepted[0].reviewed_by, 'Michael Crombie');
+  assert.equal(data.accepted[0].source_hash, data.packets[0].source_hash);
+  assert.equal(readFileSync(join(directory, STATE_PATH), 'utf8'), ledger);
+  assert.ok(data.literary.startsWith(LITERARY_HEADER));
+  assertLiteraryContinues(LEGACY_LITERARY_HEADER, data.literary);
+  assert.throws(() => assertLiteraryContinues(data.literary, data.literary.replace('boundless ocean', 'endless ocean')), /history changed/);
+  commit(directory);
+  assert.equal(await publishManual(directory, day, path, 'Michael Crombie', nextMorning, { canonical: true }), false);
+  assert.equal(readFileSync(join(directory, LITERARY_PATH), 'utf8'), data.literary);
+  const status = await publicNarrationStatus(directory);
+  assert.deepEqual(status.days, []);
+  const html = renderChroniclePairs(data.world, data.chronicle, data.accepted, undefined, status.days);
+  assert.match(html, /The Making of a World/);
+  assert.ok(!html.includes('Awaiting the author'));
+  writeFileSync(join(directory, path), source.replace('boundless ocean', 'endless ocean'));
+  commit(directory);
+  await assert.rejects(publishManual(directory, day, path, 'Michael Crombie', nextMorning, { canonical: true }), /cannot be overwritten/);
+  assert.deepEqual(technicalBytes(directory), before);
+});
+
+test('manual publication rejects open days, unlisted days and sources outside the repository', async t => {
+  const day = '2026-12-17@America/New_York';
+  const open = fixture(t, false);
+  writeFileSync(join(open, EDITORIAL_PATH), JSON.stringify({ version: 1, manual_days: [day] }));
+  await assert.rejects(publishManual(open, day, 'source.json', 'Michael', nextMorning), /completed, manually authored/);
+  const closed = fixture(t);
+  await assert.rejects(publishManual(closed, day, 'source.json', 'Michael', nextMorning), /completed, manually authored/);
+  writeFileSync(join(closed, EDITORIAL_PATH), JSON.stringify({ version: 1, manual_days: [day] }));
+  await assert.rejects(publishManual(closed, day, '../source.json', 'Michael', nextMorning), /inside this repository/);
 });
 
 test('late accepted Day Zero joins quiet days by ID instead of file position', async t => {
@@ -533,7 +667,7 @@ test('Git requires a committed reservation and preserves accepted prose against 
   commit(directory);
   await generateReserved(directory, prepared.reservation!, 'fixture/1', config, async packet => prose(packet), { canonical: true });
   const attempt = (await readNarrationFiles(directory, { canonical: true })).state.attempts[0];
-  await assert.rejects(acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning, { canonical: true }), /Commit the reviewed draft/);
+  await assert.rejects(acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning, { canonical: true }), /Commit the saved draft/);
   commit(directory);
   await acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning, { canonical: true });
   commit(directory);
@@ -611,12 +745,12 @@ test('a later draft or accepted passage supersedes the loss notice without expos
   let data = await readNarrationFiles(directory);
   const attempt = data.state.attempts.find(value => value.id === prepared.reservation)!;
   let status = await publicNarrationStatus(directory);
-  assert.deepEqual(status.days, [{ day_id: attempt.packet.day_id, status: 'review' }]);
+  assert.deepEqual(status.days, [{ day_id: attempt.packet.day_id, status: 'publishing' }]);
   assert.ok(!JSON.stringify(status).includes(attempt.draft!.prose));
   assert.ok(!JSON.stringify(status).includes('skill_hash'));
   assert.ok(!JSON.stringify(status).includes('cost_ceiling_usd'));
   let html = renderChroniclePairs(data.world, data.chronicle, data.accepted, undefined, status.days);
-  assert.match(html, /Awaiting review/);
+  assert.match(html, /Publication pending/);
   assert.ok(!html.includes('The Chronicle for this day was lost.'));
   assert.ok(!html.includes(attempt.draft!.prose));
   await acceptDraft(directory, attempt.packet.day_id, attempt.draft_hash!, 'Michael', nextMorning);
