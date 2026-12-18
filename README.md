@@ -12,6 +12,8 @@ Chronicle days follow **America/New_York**: December 18 is Day 1, regardless of 
 
 The literary Day Zero is a manually authored prologue with no fixed fictional duration. Its working draft gives creation its own space before a short planting passage. The creator's *Cradle of the Empire* prologue is an ongoing influence on the Chronicler's material description, historical scale and pacing. Day Zero is excluded from API narration; later eligible days retain **GPT-6.3 Astra at maximum reasoning**. See [the Chronicler guide](docs/CHRONICLER.md) for the manual draft, preview and spending limits.
 
+The [Day Zero summary report](docs/DAY_ZERO_REPORT_2026-12-17.md) records the December 17 development work, deployment evidence, literary decisions and checks still pending before the first overnight run.
+
 This replaces the old desktop game. The public name remains **Clio**. `main` is the canonical published timeline; develop changes on `clio-v2` and review them before merging. The First Planting, live publication and one automatic turn per New York day were explicitly approved for this launch.
 
 ## The Iron Man principle
