@@ -49,6 +49,7 @@ export interface Attempt {
 export interface NarrationState { version: 1; attempts: Attempt[] }
 type Options = { canonical?: boolean };
 
+/** Read a file's committed text, returning null when it was absent at that revision. */
 function committed(directory: string, path: string, revision = 'HEAD'): string | null {
   if (revision === 'HEAD^' && execFileSync('git', ['rev-list', '--parents', '-n', '1', 'HEAD'], { cwd: directory, encoding: 'utf8' }).trim().split(' ').length < 2) return null;
   const present = execFileSync('git', ['ls-tree', '--name-only', revision, '--', path], { cwd: directory, encoding: 'utf8' });
@@ -56,6 +57,10 @@ function committed(directory: string, path: string, revision = 'HEAD'): string |
   return execFileSync('git', ['show', `${revision}:${path}`], { cwd: directory, encoding: 'utf8' });
 }
 
+/**
+ * Recover a preview's original open-day facts from its saved Git revision so
+ * the preview can still be checked after the real day has closed.
+ */
 async function previewPacket(directory: string, attempt: Attempt): Promise<FactPacket | undefined> {
   const revision = attempt.preview_source!;
   if (!/^[a-f0-9]{40}$/.test(revision) || attempt.status === 'accepted') throw new Error('Invalid noncanonical preview source or status.');
@@ -68,6 +73,7 @@ async function previewPacket(directory: string, attempt: Attempt): Promise<FactP
   return packets.find(packet => packet.day === 0 && !packet.complete && packet.day_id === attempt.packet?.day_id);
 }
 
+/** Reject removed reservations, rewritten saved drafts or backward changes in attempt status. */
 function assertStateContinues(before: NarrationState, after: NarrationState): void {
   const allowed: Record<Attempt['status'], Attempt['status'][]> = {
     reserved: ['reserved', 'attempted', 'failed', 'draft', 'accepted'],
@@ -86,6 +92,10 @@ function assertStateContinues(before: NarrationState, after: NarrationState): vo
   }
 }
 
+/**
+ * Load and cross-check the world, literary entries, writing guide, policy and
+ * spending ledger. Canonical mode also checks committed sources and preserved history.
+ */
 export async function readNarrationFiles(directory: string, options: Options = {}) {
   const pair = readWorldFiles(directory);
   const packets = await factPackets(pair.world, pair.chronicle);
@@ -161,6 +171,7 @@ export async function readNarrationFiles(directory: string, options: Options = {
   return { ...pair, packets, literary, accepted, skill, skillHash, state, stateText, manualDays };
 }
 
+/** Run one narration operation under a file lock, releasing it when the operation ends. */
 async function locked<T>(directory: string, action: () => Promise<T>): Promise<T> {
   const path = join(directory, '.clio-narrate.lock');
   let handle: number;
@@ -169,6 +180,7 @@ async function locked<T>(directory: string, action: () => Promise<T>): Promise<T
   try { return await action(); } finally { closeSync(handle); unlinkSync(path); }
 }
 
+/** Save through a temporary file, refusing to overwrite evidence of an unfinished save. */
 function atomicText(directory: string, path: string, text: string): void {
   const file = join(directory, path);
   const temp = `${file}.tmp`;
@@ -177,10 +189,12 @@ function atomicText(directory: string, path: string, text: string): void {
   try { renameSync(temp, file); } finally { if (existsSync(temp)) unlinkSync(temp); }
 }
 
+/** Write the updated narration-attempt ledger using the guarded text-saving helper. */
 function saveState(directory: string, state: NarrationState): void {
   atomicText(directory, STATE_PATH, JSON.stringify(state, null, 2) + '\n');
 }
 
+/** Record an unavailable day at zero cost, avoiding another marker for the same day and budget date. */
 function saveUnavailable(directory: string, data: Awaited<ReturnType<typeof readNarrationFiles>>, packet: FactPacket, runScope: string, budgetDate: string): void {
   // One marker per source/date is enough. It contains no API response or key,
   // and is not an accepted literary passage or a charged request reservation.
@@ -193,6 +207,10 @@ function saveUnavailable(directory: string, data: Awaited<ReturnType<typeof read
   saveState(directory, data.state);
 }
 
+/**
+ * Ensure the next eligible missing day has a failure marker without spending.
+ * Leave manually authored days and days with saved prose out of this fallback.
+ */
 export async function recordNarrationFailure(directory: string, runScope: string, now = new Date(), options: Options = {}) {
   return locked(directory, async () => {
     const data = await readNarrationFiles(directory, options);
@@ -205,6 +223,10 @@ export async function recordNarrationFailure(directory: string, runScope: string
   });
 }
 
+/**
+ * Save free quiet-day entries and reserve one paid request when a day is eligible
+ * and the budget permits it. Return the reservation and warnings; generation is separate.
+ */
 export async function prepareNarration(directory: string, config: NarratorConfig, runScope: string, now = new Date(), options: Options & { previewDayZero?: boolean; retryPreviewId?: string } = {}) {
   return locked(directory, async () => {
     const preview = options.previewDayZero === true;
@@ -239,6 +261,7 @@ export async function prepareNarration(directory: string, config: NarratorConfig
       return { reservation: null, quietCount, warnings };
     }
     const budgetDate = dayId(data.world, calendarDay(data.world, now)).split('@')[0];
+    /** Mark unavailable completed-day narration while keeping test previews out of public failures. */
     const unavailable = () => { if (!preview) saveUnavailable(directory, data, packet, runScope, budgetDate); };
     if (data.state.attempts.some(attempt => attempt.budget_date > budgetDate)) throw new Error('The narration budget clock cannot move backward.');
     if (!config.apiKey) {
@@ -282,6 +305,10 @@ export async function prepareNarration(directory: string, config: NarratorConfig
   });
 }
 
+/**
+ * Consume this run's unused reservation, request prose and save a valid draft
+ * or failed attempt. The publication step handles any resulting accepted entry.
+ */
 export async function generateReserved(directory: string, id: string, runScope: string, config: NarratorConfig,
   client: typeof requestNarration = requestNarration, options: Options = {}) {
   return locked(directory, async () => {
@@ -316,6 +343,10 @@ export async function generateReserved(directory: string, id: string, runScope: 
   });
 }
 
+/**
+ * Append an exact saved draft and mark its ledger record accepted. If an earlier
+ * attempt saved the passage but not the status, finish that status update only.
+ */
 function publishSavedDraft(directory: string, data: Awaited<ReturnType<typeof readNarrationFiles>>, attempt: Attempt,
   acceptance: 'creator-review' | 'automatic-validation-v1', reviewer: string, now: Date, options: Options): boolean {
   if (!attempt.draft || !attempt.draft_hash || attempt.preview_source || !attempt.packet.complete) throw new Error('Only a completed-day draft can be published.');
@@ -344,6 +375,10 @@ function publishSavedDraft(directory: string, data: Awaited<ReturnType<typeof re
   return !existing;
 }
 
+/**
+ * Publish up to five eligible saved drafts, excluding previews and manual days.
+ * Reuse their existing prose so publication retries need no further API request.
+ */
 export async function publishAutomatic(directory: string, now = new Date(), options: Options = {}) {
   return locked(directory, async () => {
     const data = await readNarrationFiles(directory, options);
@@ -358,6 +393,10 @@ export async function publishAutomatic(directory: string, now = new Date(), opti
   });
 }
 
+/**
+ * Publish an authored JSON passage for a listed, closed day with the author's
+ * attribution. Preserve any accepted entry and leave paid-attempt records untouched.
+ */
 export async function publishManual(directory: string, day: string, file: string, author: string, now = new Date(), options: Options = {}) {
   return locked(directory, async () => {
     const data = await readNarrationFiles(directory, options);
@@ -389,6 +428,10 @@ export async function publishManual(directory: string, day: string, file: string
   });
 }
 
+/**
+ * Publish the exact saved draft identified by a reviewer's supplied fingerprint.
+ * This supports explicit reviews; daily publication uses publishAutomatic instead.
+ */
 export async function acceptDraft(directory: string, day: string, expectedHash: string, reviewer: string, now = new Date(), options: Options = {}) {
   return locked(directory, async () => {
     const data = await readNarrationFiles(directory, options);

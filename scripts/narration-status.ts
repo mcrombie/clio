@@ -11,6 +11,10 @@
 import { readNarrationFiles } from './narration-store.ts';
 import type { NarrationDayStatus } from '../src/literary.ts';
 
+/**
+ * Return only the day/status labels needed by the website, keeping drafts out of
+ * the public snapshot. Report a conflict when the saved narration cannot be validated.
+ */
 export async function publicNarrationStatus(directory: string): Promise<{ conflict: boolean; days: NarrationDayStatus[] }> {
   try {
     const data = await readNarrationFiles(directory);

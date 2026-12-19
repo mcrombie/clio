@@ -21,12 +21,17 @@ import { escapeHtml, renderChroniclePairs } from '../src/chronicle-view.ts';
 
 const directory = dirname(dirname(fileURLToPath(import.meta.url)));
 
+/** Collect verified facts for inspection, optionally including open days, without saving or spending. */
 export async function dryRun(root: string, includeOpen = false) {
   const { world, chronicle } = readWorldFiles(root);
   return { paid_api_calls: 0, canonical_writes: 0,
     packets: (await factPackets(world, chronicle)).filter(packet => packet.complete || includeOpen) };
 }
 
+/**
+ * Write an isolated HTML preview pairing Day Zero's technical history with the
+ * authored prose source. Only the preview file is written; no narration is purchased.
+ */
 export async function previewDayZero(root: string): Promise<string> {
   const output = join(root, '.clio-preview/day-zero.html');
   const { world, chronicle } = readWorldFiles(root);
@@ -46,6 +51,7 @@ export async function previewDayZero(root: string): Promise<string> {
   return output;
 }
 
+/** Dispatch the requested narration command, checking the Actions identity before paid work. */
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args[0] === '--dry-run' && args.slice(1).every(arg => arg === '--include-open')) {

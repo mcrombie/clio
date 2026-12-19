@@ -16,7 +16,9 @@ const statusModule = 'virtual:clio-narration-status';
 
 export default defineConfig({ base: './', plugins: [{
   name: 'clio-narration-status',
+  /** Recognize the generated status import so Vite treats it as a module without a source file. */
   resolveId(id) { if (id === statusModule) return '\0' + statusModule; },
+  /** Watch the listed records and supply the website's small narration-status module. */
   async load(id) {
     if (id !== '\0' + statusModule) return;
     for (const file of ['data/world.json', 'CHRONICLE.md', 'LITERARY_CHRONICLE.md', 'data/narration-state.json']) this.addWatchFile(join(root, file));

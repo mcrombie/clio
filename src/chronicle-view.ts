@@ -13,10 +13,15 @@ import { dayId } from './literary.ts';
 import type { LiteraryEntry, Narration, NarrationDayStatus } from './literary.ts';
 import type { World } from './world.ts';
 
+/** Escape special characters so supplied text is displayed instead of run as HTML. */
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!);
 }
 
+/**
+ * Match recent technical days with their accepted prose by date, newest first.
+ * Keep open days visible; they do not receive accepted prose until they close.
+ */
 export function pairedDays(world: World, technical: string, literary: LiteraryEntry[], limit = 5) {
   const byId = new Map(literary.map(entry => [entry.day_id, entry]));
   return readChronicle(world, technical).days.slice(-limit).reverse().map(day => ({
@@ -27,6 +32,10 @@ export function pairedDays(world: World, technical: string, literary: LiteraryEn
   }));
 }
 
+/**
+ * Build the paired Chronicle HTML, using published prose or the appropriate
+ * pending/lost notice. An explicitly supplied preview is labeled as a preview.
+ */
 export function renderChroniclePairs(world: World, technical: string, literary: LiteraryEntry[], preview?: Narration, statuses: NarrationDayStatus[] = []): string {
   const byId = new Map(statuses.map(status => [status.day_id, status.status]));
   return pairedDays(world, technical, literary).map(day => {

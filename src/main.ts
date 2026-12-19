@@ -22,12 +22,17 @@ import { factPackets, validatedLiterary } from './literary.ts';
 import type { LiteraryEntry } from './literary.ts';
 import { renderChroniclePairs } from './chronicle-view.ts';
 
+/** Find a required page element, or stop with its ID if the HTML is missing it. */
 function element(id: string): HTMLElement {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Missing page element: ${id}`);
   return node;
 }
 
+/**
+ * Read the bundled snapshot and fill the map, counters and paired Chronicles.
+ * Report invalid data on the page; displaying it never advances or saves a turn.
+ */
 async function displayWorld(): Promise<void> {
   try {
     const savedWorld: unknown = worldData;

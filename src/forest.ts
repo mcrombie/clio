@@ -15,6 +15,10 @@ import { nextRandom } from './random.ts';
 export const GROWTH_PROBABILITY = 0.1;
 const directions: Coordinate[] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
+/**
+ * List the bare land directly touching the forest, with each candidate listed
+ * once. Keep a stable order so saved random choices remain reproducible.
+ */
 export function forestFrontier(world: Pick<World, 'grid' | 'forest'>): Coordinate[] {
   const seen = new Set(world.forest.map(at => at.join(',')));
   const frontier: Coordinate[] = [];
@@ -31,6 +35,10 @@ export function forestFrontier(world: Pick<World, 'grid' | 'forest'>): Coordinat
   return frontier;
 }
 
+/**
+ * Try a 10% growth check when adjacent bare land exists, updating the caller's
+ * world copy and random state. Return a growth event if a tile is added, or nothing.
+ */
 export function growForest(world: World): WorldEvent | undefined {
   const frontier = forestFrontier(world);
   if (frontier.length === 0) return; // A full island consumes no random draws.

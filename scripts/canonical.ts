@@ -16,7 +16,12 @@ import type { World } from '../src/world.ts';
 import { readChronicle } from '../src/chronicle.ts';
 import { advanceWorld } from '../src/simulation.ts';
 
+/**
+ * Check that a proposed saved world follows the earlier one under the same
+ * rules, preserving its recorded outcomes, geography and completed daily text.
+ */
 export function assertHistoryContinues(before: World, beforeText: string, after: World, afterText: string): void {
+  /** Stop all failed continuity checks with the same recovery instruction. */
   const fail = () => { throw new Error('Iron Man check failed: canonical history changed or rewound. Stop for explicit review; never reset or reroll.'); };
   if (after.turn < before.turn || after.scheduledTurns < before.scheduledTurns ||
       after.scheduledTurns - before.scheduledTurns > after.turn - before.turn ||
@@ -31,6 +36,7 @@ export function assertHistoryContinues(before: World, beforeText: string, after:
   const replay = advanceWorld(before, after.turn - before.turn);
   if (!isDeepStrictEqual(replay.world.forest, after.forest) || !isDeepStrictEqual(replay.world.rng, after.rng) ||
       !isDeepStrictEqual([...oldHistory.events, ...replay.events], newHistory.events)) fail();
+  /** Separate authored paragraphs from the daily fields managed by the updater. */
   const story = (text: string) => text.split('\n').filter(line => !/^(?:Status:|Turns:|Summary:|Turn:|Event:)/.test(line)).join('\n').trimEnd();
   for (const oldDay of oldHistory.days) {
     const next = newHistory.days[oldDay.day];
@@ -44,7 +50,12 @@ export function assertHistoryContinues(before: World, beforeText: string, after:
   }
 }
 
+/**
+ * Read a world and Chronicle from a Git revision for comparison with today's
+ * files. Allow a missing earlier world only when the caller marks it optional.
+ */
 function committedPair(directory: string, revision: string, optional = false) {
+  /** Read one file from the chosen commit without changing the working checkout. */
   const git = (path: string) => execFileSync('git', ['show', `${revision}:${path}`], {
     cwd: directory, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -63,6 +74,10 @@ function committedPair(directory: string, revision: string, optional = false) {
   return { world, chronicle, legacy };
 }
 
+/**
+ * Compare the working pair with Git's saved history and available parent.
+ * Before another write, require the previous world result to be committed.
+ */
 export function checkCommittedHistory(directory: string, world: World, chronicle: string, writing = false): void {
   const head = committedPair(directory, 'HEAD')!;
   // A version-2 commit must also continue its parent; the version-1 migration is

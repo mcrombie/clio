@@ -24,6 +24,10 @@ type Advancement = { mode: 'manual'; turns: number; expectedTurn: number }
   | { mode: 'automatic' } | { mode: 'chronicle' } | { mode: 'migrate' }
   | { mode: 'activate'; expectedTurn: number };
 
+/**
+ * Load the saved world and technical Chronicle as a validated pair. Stop when
+ * an unfinished save or disagreement between the files needs investigation.
+ */
 export function readWorldFiles(directory: string, options: { migrate?: boolean; ownsLock?: boolean } = {}) {
   if ((!options.ownsLock && existsSync(join(directory, '.clio-advance.lock'))) ||
       existsSync(join(directory, 'data/world.json.tmp')) || existsSync(join(directory, 'CHRONICLE.md.tmp'))) {
@@ -40,8 +44,11 @@ export function readWorldFiles(directory: string, options: { migrate?: boolean; 
   return { world, worldText, chronicle };
 }
 
-// Local commands use one lock. GitHub additionally serializes all main-branch
-// writers and publishes these two files in one Git commit.
+/**
+ * Carry out a requested advancement or history refresh, then save the checked
+ * world/Chronicle pair. Return the number of turns added. A local lock prevents
+ * overlapping writes; GitHub also serializes jobs and commits the pair together.
+ */
 export function advanceFiles(directory: string, request: Advancement, now = new Date(), options: { canonical?: boolean } = {}): number {
   const lockPath = join(directory, '.clio-advance.lock');
   let lock: number;
@@ -128,6 +135,7 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
   }
 }
 
+/** Read the command-line request, run its canonical checks or writes, and report the result. */
 function main(): void {
   const directory = dirname(dirname(fileURLToPath(import.meta.url)));
   const args = process.argv.slice(2);

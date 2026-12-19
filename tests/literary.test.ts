@@ -29,6 +29,7 @@ import { pairedDays, renderChroniclePairs } from '../src/chronicle-view.ts';
 const nextMorning = new Date('2026-12-18T15:00:00Z');
 const config = narratorConfig({ CLIO_NARRATION_ENABLED: 'enabled', OPENAI_API_KEY: 'fixture-key-never-sent' });
 
+/** Create an isolated Turn 1 world, optionally close Day Zero, and arrange cleanup after the test. */
 function fixture(t: TestContext, closed = true): string {
   const directory = mkdtempSync(join(tmpdir(), 'clio-literary-'));
   mkdirSync(join(directory, 'data'));
@@ -51,16 +52,19 @@ function fixture(t: TestContext, closed = true): string {
   return directory;
 }
 
+/** Capture the technical files as text so narration tests can prove they stayed unchanged. */
 function technicalBytes(directory: string) {
   return ['data/world.json', 'CHRONICLE.md'].map(path => readFileSync(join(directory, path), 'utf8'));
 }
 
+/** Make a mock First Planting response using the supplied day's identity and event references. */
 function prose(packet: FactPacket): Narration {
   return { day_id: packet.day_id, title: 'The First Planting',
     prose: 'The First God planted the First Forest upon a single patch of land. The three islands and their surrounding waters remained unchanged.',
     cited_event_ids: packet.events.map(event => event.id) };
 }
 
+/** Prepare and save a mock draft through the real storage functions, then return its attempt record. */
 async function draft(directory: string) {
   const preparation = await prepareNarration(directory, config, 'fixture/1', nextMorning);
   assert.ok(preparation.reservation);
@@ -71,9 +75,11 @@ async function draft(directory: string) {
   return attempt;
 }
 
+/** Run Git in the fixture with a test identity and return the command's output. */
 function git(directory: string, ...args: string[]) {
   return execFileSync('git', ['-c', 'user.name=Clio tests', '-c', 'user.email=clio-tests@example.invalid', ...args], { cwd: directory, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
+/** Commit the fixture's files so publication tests can enforce the normal Git checks. */
 function commit(directory: string) { git(directory, 'add', '.'); git(directory, 'commit', '-m', 'Save isolated literary fixture'); }
 
 test('fact packets contain only verified planting facts and keep a closed source hash stable', async t => {

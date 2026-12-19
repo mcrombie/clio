@@ -31,13 +31,17 @@ export interface World {
   automationStartedAt: string | null;
 }
 
+/** Check that a value is a real date written in the exact UTC format Clio saves. */
 export function isTimestamp(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const date = new Date(value);
   return Number.isFinite(date.getTime()) && date.toISOString() === value;
 }
 
-// JSON is untyped input. Validate it at the file/browser boundary before use.
+/**
+ * Check loaded JSON before treating it as a world. Stop on invalid geography,
+ * forest positions, counters or dates instead of letting bad data reach a turn.
+ */
 export function validateWorld(value: unknown): asserts value is World {
   if (typeof value !== 'object' || value === null) {
     throw new Error('World state must be an object.');
@@ -97,6 +101,10 @@ export function validateWorld(value: unknown): asserts value is World {
 }
 
 // This migration changes the representation, never the turn, map or founding date.
+/**
+ * Return a valid current-format world, upgrading an untouched old Day Zero if
+ * needed. Refuse an advanced old world rather than inventing its missing history.
+ */
 export function migrateDayZero(value: unknown): World {
   if (typeof value !== 'object' || value === null) throw new Error('Invalid migration input.');
   const old = value as Record<string, unknown>;

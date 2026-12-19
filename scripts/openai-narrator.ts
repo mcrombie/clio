@@ -25,6 +25,7 @@ export class NarratorApiError extends Error {}
 
 export class NarratorDraftError extends NarratorApiError {
   candidate: Narration;
+  /** Keep rejected structured prose with a fixed error message for later diagnosis. */
   constructor(candidate: Narration) {
     super('The narrator draft failed the factual check. Its bounded candidate was retained for review, not publication.');
     this.candidate = candidate;
@@ -40,9 +41,14 @@ export interface NarratorConfig {
   monthlyUsd: number;
 }
 
+/**
+ * Read the narrator's model, credentials and spending settings from the
+ * environment, checking numeric values and applying the configured limits.
+ */
 export function narratorConfig(env: NodeJS.ProcessEnv): NarratorConfig {
   const model = env.CLIO_NARRATOR_MODEL || VERIFIED_MODEL;
   const verified = model === VERIFIED_MODEL;
+  /** Use a default for an unset number, then reject missing or nonpositive values. */
   const positive = (value: string | undefined, fallback: number, name: string) => {
     const number = value === undefined || value === '' ? fallback : Number(value);
     if (!Number.isFinite(number) || number <= 0) throw new Error(`Configure a positive ${name} before enabling the narrator.`);
@@ -57,6 +63,7 @@ export function narratorConfig(env: NodeJS.ProcessEnv): NarratorConfig {
   };
 }
 
+/** Build the API request body from the writing guide and verified facts, without sending it. */
 export function responseRequest(packet: FactPacket, skill: string, model: string, mode: NarrationMode = 'complete') {
   return {
     model, store: false, background: false, service_tier: 'default', max_output_tokens: MAX_OUTPUT_TOKENS,
@@ -80,6 +87,10 @@ export function responseRequest(packet: FactPacket, skill: string, model: string
   };
 }
 
+/**
+ * Estimate the request's conservative dollar cost and reject ineligible days,
+ * oversized inputs or estimates above the per-request limit before spending.
+ */
 export function requestCostCeiling(packet: FactPacket, skill: string, config: NarratorConfig, mode: NarrationMode = 'complete'): number {
   if (packet.events.length === 0 || (mode === 'complete' ? !packet.complete : packet.complete || packet.day !== 0)) {
     throw new Error('Only a completed eventful day or an explicit open Day Zero preview can reserve a paid request.');
@@ -93,6 +104,11 @@ export function requestCostCeiling(packet: FactPacket, skill: string, config: Na
   return ceiling;
 }
 
+/**
+ * Send one narration request and return its validated structured prose.
+ * Reject failed, refused or malformed responses through controlled errors;
+ * tests can supply a fake fetcher to exercise this path without an API call.
+ */
 export async function requestNarration(packet: FactPacket, skill: string, config: NarratorConfig, fetcher: typeof fetch = fetch, mode: NarrationMode = 'complete'): Promise<Narration> {
   if (!config.enabled || !config.apiKey) throw new Error('Paid narration is disabled or OPENAI_API_KEY is missing.');
   requestCostCeiling(packet, skill, config, mode);

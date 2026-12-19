@@ -13,6 +13,10 @@ import type { World, WorldEvent } from './world.ts';
 import { growForest } from './forest.ts';
 import { calendarDay } from './chronicle.ts';
 
+/**
+ * Calculate the requested turns on a copy: plant at Turn 1, then try natural
+ * growth on later turns. Return the new world and events without saving files.
+ */
 export function advanceWorld(world: World, turns: number): { world: World; events: WorldEvent[] } {
   if (!Number.isSafeInteger(turns) || turns < 0 || !Number.isSafeInteger(world.turn + turns)) {
     throw new Error('Turns must be a nonnegative safe integer without overflowing the total.');
@@ -35,7 +39,10 @@ export function advanceWorld(world: World, turns: number): { world: World; event
   return { world: next, events };
 }
 
-// This is an operational cadence, not the fictional duration of a turn.
+/**
+ * Count calendar dates since activation and subtract automatic turns already
+ * recorded. This schedules real-world runs; it assigns no fictional length to a turn.
+ */
 export function pendingScheduledTurns(world: World, now: Date): number {
   if (!Number.isFinite(now.getTime())) throw new Error('Cannot calculate the schedule with an invalid timestamp.');
   if (world.automationStartedAt === null) return 0;

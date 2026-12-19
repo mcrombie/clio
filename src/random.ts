@@ -8,10 +8,15 @@
  * returns the next state and a value in [0, 1); no globals, I/O or Math.random.
  * This small simulation generator is not suitable for security or cryptography.
  */
+/** Check that the saved random state is a whole number in the allowed range. */
 export function isRandomState(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0 && (value as number) <= 0xffff_ffff;
 }
 
+/**
+ * Produce the next random choice and the state to save for the following draw.
+ * The same input state always produces the same result; this function saves nothing.
+ */
 export function nextRandom(state: number): { state: number; value: number } {
   if (!isRandomState(state)) throw new Error('Random seed/state must be an integer from 1 to 4294967295.');
   state ^= state << 13;

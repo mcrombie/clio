@@ -57,18 +57,25 @@ export interface LiteraryEntry extends Narration {
   draft_hash: string;
 }
 
+/** Use the same line endings on Windows and GitHub so text comparisons agree. */
 export function normalized(text: string): string { return text.replace(/\r\n/g, '\n'); }
 
+/** Create a fingerprint of text so later checks can detect changes. */
 export async function sha256(text: string): Promise<string> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, '0')).join('');
 }
 
+/** Identify a day by its calendar date and timezone, independently of its turn count. */
 export function dayId(world: World, day: number): string {
   const date = new Date(Date.parse(`${world.calendar.dayZero}T00:00:00Z`) + day * 86_400_000);
   return `${date.toISOString().slice(0, 10)}@${world.calendar.timeZone}`;
 }
 
+/**
+ * Turn verified daily history into small fact packets for narration. Include
+ * events, counts and source fingerprints, while leaving out the saved random state.
+ */
 export async function factPackets(world: World, chronicle: string): Promise<FactPacket[]> {
   const { days } = readChronicle(world, chronicle);
   let occupied = 0;
@@ -95,13 +102,16 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
   return packets;
 }
 
+/** Check text length, surrounding whitespace and forbidden control/markup characters. */
 function plain(value: unknown, min: number, max: number): value is string {
   return typeof value === 'string' && value.length >= min && value.length <= max &&
     value.trim() === value && !/[\u0000-\u0008\u000b-\u001f\u007f<>`]/.test(value);
 }
 
-// Shape-only validation also bounds a rejected candidate kept for diagnosis.
-// Acceptance and ordinary drafts must still pass validateNarration below.
+/**
+ * Check output fields, text limits, day identity and exact event references.
+ * This also bounds rejected text kept for diagnosis; it does not check its claims.
+ */
 export function validateNarrationShape(value: unknown, packet: FactPacket): asserts value is Narration {
   if (!value || typeof value !== 'object') throw new Error('Malformed narrator output.');
   const result = value as Record<string, unknown>;
@@ -116,6 +126,7 @@ export function validateNarrationShape(value: unknown, packet: FactPacket): asse
   }
 }
 
+/** Check output structure and reject obvious claims that the supplied events do not support. */
 export function validateNarration(value: unknown, packet: FactPacket): asserts value is Narration {
   validateNarrationShape(value, packet);
   // These catch obvious unsupported claims, not every possible factual error.
@@ -130,6 +141,7 @@ export function validateNarration(value: unknown, packet: FactPacket): asserts v
   }
 }
 
+/** Return free, fixed wording for a closed day with no planting or growth events. */
 export function quietNarration(packet: FactPacket): Narration {
   if (!packet.complete || packet.events.length) throw new Error('Only a completed event-free day has a quiet formulation.');
   const prose = packet.start_turn === packet.end_turn
@@ -140,20 +152,27 @@ export function quietNarration(packet: FactPacket): Narration {
   return { day_id: packet.day_id, title: 'The Unchanged Bounds', prose, cited_event_ids: [] };
 }
 
+/** Keep just the day, title, prose and event references from a published entry. */
 export function narrationOf(entry: LiteraryEntry): Narration {
   return { day_id: entry.day_id, title: entry.title, prose: entry.prose, cited_event_ids: entry.cited_event_ids };
 }
 
+/** Fingerprint a passage together with the facts, writing guide and model behind it. */
 export async function narrationHash(packet: FactPacket, skillHash: string, model: string, result: Narration): Promise<string> {
   return sha256(JSON.stringify({ source_hash: packet.source_hash, skill_hash: skillHash, model,
     day_id: result.day_id, title: result.title, prose: result.prose, cited_event_ids: [...result.cited_event_ids].sort() }));
 }
 
+/** Format one literary entry as Markdown with its source and publication metadata. */
 export function entryBlock(entry: LiteraryEntry): string {
   const { title, prose, ...metadata } = entry;
   return `## ${entry.day_id}\n\n\`\`\`json\n${JSON.stringify(metadata, null, 2)}\n\`\`\`\n\n### ${title}\n\n${prose}\n`;
 }
 
+/**
+ * Parse the literary file and check each entry against a unique, closed technical
+ * day. Fingerprint recalculation is handled separately by validatedLiterary.
+ */
 export function readLiterary(markdown: string, packets: FactPacket[]): LiteraryEntry[] {
   const [intro, ...blocks] = normalized(markdown).trimEnd().split(/^## /m);
   if (![LITERARY_HEADER, LEGACY_LITERARY_HEADER].some(header => intro.trimEnd() === header.trimEnd())) throw new Error('Invalid Literary Chronicle header.');
@@ -186,6 +205,10 @@ export function readLiterary(markdown: string, packets: FactPacket[]): LiteraryE
   });
 }
 
+/**
+ * Return Markdown with one entry added. Reuse an identical existing entry and
+ * reject replacements; this function returns text without writing a file.
+ */
 export function appendEntry(markdown: string, entry: LiteraryEntry, packets: FactPacket[]): string {
   const existing = readLiterary(markdown, packets);
   const saved = existing.find(value => value.day_id === entry.day_id);
@@ -198,6 +221,7 @@ export function appendEntry(markdown: string, entry: LiteraryEntry, packets: Fac
   return next;
 }
 
+/** Read accepted entries and also verify that their saved prose fingerprints match. */
 export async function validatedLiterary(markdown: string, packets: FactPacket[]): Promise<LiteraryEntry[]> {
   const entries = readLiterary(markdown, packets);
   for (const entry of entries) {
@@ -207,8 +231,10 @@ export async function validatedLiterary(markdown: string, packets: FactPacket[])
   return entries;
 }
 
-// The creator changed the publication policy on December 18. Normalize only
-// its fixed introductory wording; every previously accepted entry stays exact.
+/**
+ * Apply the December 18 publication-policy header when comparing or extending
+ * older files. Normalize only that introductory wording, leaving entry text alone.
+ */
 function currentHeader(markdown: string): string {
   const text = normalized(markdown).trimEnd();
   const legacy = LEGACY_LITERARY_HEADER.trimEnd();
@@ -216,6 +242,7 @@ function currentHeader(markdown: string): string {
     ? LITERARY_HEADER.trimEnd() + text.slice(legacy.length) : text;
 }
 
+/** Require new records to retain the saved text at the start, allowing the known header update. */
 export function assertLiteraryContinues(before: string, after: string): void {
   if (!currentHeader(after).startsWith(currentHeader(before))) {
     throw new Error('Accepted literary history changed. An explicit editorial review is required; no automatic rewrite is allowed.');

@@ -17,6 +17,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const turnLine = /^Turns: (\d+) → (\d+) \((\d+) manual, (\d+) automatic\)\.$/m;
 const eventLine = /^Event: (creator intervention|natural growth); turn (\d+); cell \((\d+), (\d+)\)\. .+$/;
 
+/** Turn a planting or growth event into the exact line saved in the Chronicle. */
 export function eventText(event: WorldEvent): string {
   const kind = event.kind === 'planting' ? 'creator intervention' : 'natural growth';
   const story = event.kind === 'planting'
@@ -25,23 +26,33 @@ export function eventText(event: WorldEvent): string {
   return `Event: ${kind}; turn ${event.turn}; cell (${event.at[0]}, ${event.at[1]}). ${story}`;
 }
 
+/**
+ * Find which numbered day an instant belongs to in the world's timezone.
+ * Count calendar dates from Day Zero, including daylight-saving date boundaries.
+ */
 export function calendarDay(world: World, now: Date): number {
   if (!Number.isFinite(now.getTime())) throw new Error('Invalid Chronicle timestamp.');
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: world.calendar.timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(now);
+  /** Pick the year, month or day from the timezone-adjusted date parts. */
   const part = (type: string) => parts.find(value => value.type === type)!.value;
   const date = `${part('year')}-${part('month')}-${part('day')}`;
   // Subtract calendar dates in UTC, so a daylight-saving day need not be 24 hours.
   return (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${world.calendar.dayZero}T00:00:00Z`)) / DAY_MS;
 }
 
+/** Make the readable heading for a numbered day, including its calendar date. */
 export function dayHeading(world: World, day: number): string {
   const date = new Date(Date.parse(`${world.calendar.dayZero}T00:00:00Z`) + day * DAY_MS);
   const label = date.toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
   return `Day ${day === 0 ? 'Zero' : day} — ${label}`;
 }
 
+/**
+ * Read daily entries and events from Markdown, then check that their dates,
+ * turn totals and reconstructed forest agree with the supplied world.
+ */
 export function readChronicle(world: World, markdown: string) {
   const [introduction, ...sections] = markdown.replace(/\r\n/g, '\n').trimEnd().split(/^## /m);
   if (sections.length === 0) throw new Error('The Chronicle needs a Day Zero entry.');
@@ -98,6 +109,11 @@ export function readChronicle(world: World, markdown: string) {
   return { introduction, days, events };
 }
 
+/**
+ * Return updated Chronicle text for this date and the supplied turn results.
+ * Close earlier days, fill missing dates and preserve existing story and events;
+ * the caller remains responsible for saving the returned text.
+ */
 export function updateChronicle(
   world: World,
   markdown: string,

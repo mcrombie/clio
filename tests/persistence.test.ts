@@ -23,6 +23,7 @@ import { calendarDay, readChronicle, updateChronicle } from '../src/chronicle.ts
 import { advanceWorld } from '../src/simulation.ts';
 import { assertHistoryContinues, checkCommittedHistory } from '../scripts/canonical.ts';
 
+/** Create a disposable Day Zero world in the requested timezone and arrange cleanup after the test. */
 function fixture(t: TestContext, timeZone = 'UTC'): string {
   const directory = mkdtempSync(join(tmpdir(), 'clio-day-zero-'));
   mkdirSync(join(directory, 'data'));
@@ -52,15 +53,18 @@ Turn: 0.
   return directory;
 }
 
+/** Read both technical files exactly as text so a test can detect unintended changes. */
 function bytes(directory: string): string[] {
   return ['data/world.json', 'CHRONICLE.md'].map(path => readFileSync(join(directory, path), 'utf8'));
 }
 
+/** Run Git inside a test fixture with a test identity, failing the test if the command fails. */
 function git(directory: string, ...args: string[]): void {
   const result = spawnSync('git', ['-c', 'user.name=Clio tests', '-c', 'user.email=clio-tests@example.invalid', ...args], { cwd: directory, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
 }
 
+/** Commit the fixture's world and Chronicle so continuity checks have saved history to compare. */
 function commitFixture(directory: string): void {
   git(directory, 'add', '--', 'data/world.json', 'CHRONICLE.md');
   git(directory, 'commit', '-m', 'Save isolated test world');

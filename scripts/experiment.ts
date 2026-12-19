@@ -15,6 +15,10 @@ import { isRandomState } from '../src/random.ts';
 import { advanceWorld } from '../src/simulation.ts';
 import { readWorldFiles } from './advance.ts';
 
+/**
+ * Simulate turns on a copy, optionally giving that copy its own random seed.
+ * Return the result and coverage summary without saving or changing the input.
+ */
 export function runExperiment(world: World, turns: number, seed?: number) {
   const copy = structuredClone(world);
   if (seed !== undefined) {
@@ -34,6 +38,7 @@ export function runExperiment(world: World, turns: number, seed?: number) {
   };
 }
 
+/** Parse the experiment arguments, read the saved world and print the copy's results. */
 function main(): void {
   const args = process.argv.slice(2);
   if ((args.length !== 1 && !(args.length === 3 && args[1] === '--seed' && /^[1-9]\d*$/.test(args[2]))) || !/^(0|[1-9]\d*)$/.test(args[0])) {
