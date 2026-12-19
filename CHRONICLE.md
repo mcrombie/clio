@@ -15,7 +15,14 @@ Event: creator intervention; turn 1; cell (3, 3). The First Planting: the First 
 
 ## Day 1 — December 18, 2026
 
-Status: In progress.
+Status: Complete.
 Turns: 1 → 2 (0 manual, 1 automatic).
-Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Summary: 1 turn passed. The land and ocean remained unchanged. No forest expansion was recorded.
 Turn: 2.
+
+## Day 2 — December 19, 2026
+
+Status: In progress.
+Turns: 2 → 3 (0 manual, 1 automatic).
+Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Turn: 3.
