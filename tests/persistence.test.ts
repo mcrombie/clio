@@ -19,7 +19,7 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import type { TestContext } from 'node:test';
 import { advanceFiles, readWorldFiles } from '../scripts/advance.ts';
-import { calendarDay, readChronicle, updateChronicle } from '../src/chronicle.ts';
+import { calendarDay, readChronicle, updateChronicle } from '../src/technical-chronicle.ts';
 import { advanceWorld } from '../src/simulation.ts';
 import { assertHistoryContinues, checkCommittedHistory } from '../scripts/canonical.ts';
 
@@ -375,7 +375,7 @@ test('the real CLI advances a saved world and reports invalid arguments with a n
   const directory = fixture(t);
   mkdirSync(join(directory, 'src'));
   mkdirSync(join(directory, 'scripts'));
-  for (const path of ['src/world.ts', 'src/worldcraft.ts', 'src/simulation.ts', 'src/chronicle.ts', 'src/forest.ts', 'src/random.ts', 'scripts/advance.ts', 'scripts/canonical.ts']) {
+  for (const path of ['src/world.ts', 'src/worldcraft.ts', 'src/simulation.ts', 'src/technical-chronicle.ts', 'src/forest.ts', 'src/random.ts', 'scripts/advance.ts', 'scripts/canonical.ts']) {
     copyFileSync(new URL(`../${path}`, import.meta.url), join(directory, path));
   }
   writeFileSync(join(directory, 'package.json'), '{"type":"module"}');

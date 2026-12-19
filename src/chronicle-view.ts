@@ -8,9 +8,9 @@
  * Join by stable day ID and produce escaped, read-only HTML for the browser and
  * an isolated preview. No Markdown HTML is interpreted and no API is imported.
  */
-import { readChronicle } from './chronicle.ts';
-import { dayId } from './literary.ts';
-import type { LiteraryEntry, Narration, NarrationDayStatus } from './literary.ts';
+import { readChronicle } from './technical-chronicle.ts';
+import { dayId } from './literary-chronicle.ts';
+import type { LiteraryEntry, Narration, NarrationDayStatus } from './literary-chronicle.ts';
 import type { World } from './world.ts';
 
 /** Escape special characters so supplied text is displayed instead of run as HTML. */

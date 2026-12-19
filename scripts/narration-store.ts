@@ -19,10 +19,10 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readWorldFiles } from './advance.ts';
 import { checkCommittedHistory } from './canonical.ts';
-import { calendarDay } from '../src/chronicle.ts';
+import { calendarDay } from '../src/technical-chronicle.ts';
 import { validateWorld } from '../src/world.ts';
-import { appendEntry, assertLiteraryContinues, dayId, factPackets, HASH, narrationHash as draftHash, normalized, quietNarration, sha256, validatedLiterary, validateNarration, validateNarrationShape } from '../src/literary.ts';
-import type { FactPacket, LiteraryEntry, Narration } from '../src/literary.ts';
+import { appendEntry, assertLiteraryContinues, dayId, factPackets, HASH, narrationHash as draftHash, normalized, quietNarration, sha256, validatedLiterary, validateNarration, validateNarrationShape } from '../src/literary-chronicle.ts';
+import type { FactPacket, LiteraryEntry, Narration } from '../src/literary-chronicle.ts';
 import { MAX_REQUEST_USD, MONTHLY_REQUEST_LIMIT, NarratorApiError, NarratorDraftError, requestCostCeiling, requestNarration } from './openai-narrator.ts';
 import type { NarratorConfig } from './openai-narrator.ts';
 

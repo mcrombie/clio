@@ -42,7 +42,7 @@ On screens wider than 700px, each shared date heads two columns: technical left,
 | `LITERARY_CHRONICLE.md` | Append-only accepted passages and provenance. Initially contains no accepted days. |
 | `data/narration-state.json` | Durable ledger of spending reservations, failed attempts, saved completed-day prose and explicitly noncanonical previews. Not imported by the website. |
 | `data/narration-editorial.json` | Auditable editorial policy listing manually authored days by stable day ID. No prose or credentials; prevents automated requests and false failure notices for those days. |
-| `src/literary.ts` | Stable day/event IDs, source hashes, structured-output and Markdown validation, quiet-day formulations. |
+| `src/literary-chronicle.ts` | Stable day/event IDs, source hashes, structured-output and Markdown validation, quiet-day formulations. |
 | `src/chronicle-view.ts` | Escaped paired presentation shared by the site and preview. |
 | `scripts/openai-narrator.ts` | Server-only Responses API adapter and bounded request configuration. |
 | `scripts/narration-store.ts` | Locks, atomic derived-file writes, source/Git continuity, budget reservations, automatic publication and creator-authored imports. |

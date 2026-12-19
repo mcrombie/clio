@@ -22,8 +22,8 @@ import { acceptDraft, EDITORIAL_PATH, generateReserved, LITERARY_PATH, prepareNa
 import { publicNarrationStatus } from '../scripts/narration-status.ts';
 import { dryRun, previewDayZero } from '../scripts/narrate.ts';
 import { MAX_OUTPUT_TOKENS, NarratorDraftError, narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
-import { appendEntry, assertLiteraryContinues, factPackets, LEGACY_LITERARY_HEADER, LITERARY_HEADER, quietNarration, readLiterary, validateNarration } from '../src/literary.ts';
-import type { FactPacket, Narration } from '../src/literary.ts';
+import { appendEntry, assertLiteraryContinues, factPackets, LEGACY_LITERARY_HEADER, LITERARY_HEADER, quietNarration, readLiterary, validateNarration } from '../src/literary-chronicle.ts';
+import type { FactPacket, Narration } from '../src/literary-chronicle.ts';
 import { pairedDays, renderChroniclePairs } from '../src/chronicle-view.ts';
 
 const nextMorning = new Date('2026-12-18T15:00:00Z');

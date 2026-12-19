@@ -8,8 +8,8 @@
  * storage, a timeout, fixed output limits and an injectable fetch for tests.
  * Bound requests and estimated cost before sending; never log keys or bodies.
  */
-import { validateNarration, validateNarrationShape } from '../src/literary.ts';
-import type { FactPacket, Narration } from '../src/literary.ts';
+import { validateNarration, validateNarrationShape } from '../src/literary-chronicle.ts';
+import type { FactPacket, Narration } from '../src/literary-chronicle.ts';
 
 // Official model catalog and standard prices verified December 17, 2026.
 export const VERIFIED_MODEL = 'gpt-6.3-astra';

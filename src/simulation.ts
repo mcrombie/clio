@@ -11,7 +11,7 @@
 import { FIRST_FOREST_TILE, validateWorld } from './world.ts';
 import type { World, WorldEvent } from './world.ts';
 import { growForest } from './forest.ts';
-import { calendarDay } from './chronicle.ts';
+import { calendarDay } from './technical-chronicle.ts';
 
 /**
  * Calculate the requested turns on a copy: plant at Turn 1, then try natural

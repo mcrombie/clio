@@ -9,7 +9,7 @@
  * server ledger, draft prose, credentials, API responses or generation code.
  */
 import { readNarrationFiles } from './narration-store.ts';
-import type { NarrationDayStatus } from '../src/literary.ts';
+import type { NarrationDayStatus } from '../src/literary-chronicle.ts';
 
 /**
  * Return only the day/status labels needed by the website, keeping drafts out of

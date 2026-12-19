@@ -15,8 +15,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readWorldFiles } from './advance.ts';
 import { acceptDraft, generateReserved, prepareNarration, publishAutomatic, publishManual, readNarrationFiles, recordNarrationFailure } from './narration-store.ts';
 import { narratorConfig } from './openai-narrator.ts';
-import { factPackets, validateNarration } from '../src/literary.ts';
-import type { Narration } from '../src/literary.ts';
+import { factPackets, validateNarration } from '../src/literary-chronicle.ts';
+import type { Narration } from '../src/literary-chronicle.ts';
 import { escapeHtml, renderChroniclePairs } from '../src/chronicle-view.ts';
 
 const directory = dirname(dirname(fileURLToPath(import.meta.url)));

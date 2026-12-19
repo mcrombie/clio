@@ -16,10 +16,10 @@ import literary from '../LITERARY_CHRONICLE.md?raw';
 import narrationStatus from 'virtual:clio-narration-status';
 import { validateWorld } from './world.ts';
 import { countIslands } from './worldcraft.ts';
-import { calendarDay, dayHeading, readChronicle } from './chronicle.ts';
+import { calendarDay, dayHeading, readChronicle } from './technical-chronicle.ts';
 import { pendingScheduledTurns } from './simulation.ts';
-import { factPackets, validatedLiterary } from './literary.ts';
-import type { LiteraryEntry } from './literary.ts';
+import { factPackets, validatedLiterary } from './literary-chronicle.ts';
+import type { LiteraryEntry } from './literary-chronicle.ts';
 import { renderChroniclePairs } from './chronicle-view.ts';
 
 /** Find a required page element, or stop with its ID if the HTML is missing it. */

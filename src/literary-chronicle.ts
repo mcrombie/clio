@@ -8,7 +8,7 @@
  * sources, and validate a strict Markdown envelope. Browser and server share
  * these pure operations. No file writes, API calls, RNG draws or advancement.
  */
-import { readChronicle, dayHeading } from './chronicle.ts';
+import { readChronicle, dayHeading } from './technical-chronicle.ts';
 import type { World } from './world.ts';
 import { countIslands } from './worldcraft.ts';
 

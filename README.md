@@ -34,7 +34,7 @@ The CLI checks continuity against Git, verifies forward outcomes with the saved 
 | [src/random.ts](src/random.ts) | Deterministic xorshift32 draws from persisted state. |
 | [src/forest.ts](src/forest.ts) | Cardinal growth frontier, 10% growth chance and candidate selection. |
 | [src/simulation.ts](src/simulation.ts) | Copied per-turn advancement returning `{ world, events }`; activation-based scheduled catch-up. |
-| [src/chronicle.ts](src/chronicle.ts) | Daily totals, exact forest event records, validation and preservation of authored story text. |
+| [src/technical-chronicle.ts](src/technical-chronicle.ts) | Daily totals, exact forest event records, validation and preservation of authored story text. |
 | [scripts/canonical.ts](scripts/canonical.ts) | Compare committed history and verify continued outcomes without accepting rewinds or rerolls. |
 | [scripts/advance.ts](scripts/advance.ts) | Intentional canonical commands, lock, validation and paired saving. |
 | [scripts/experiment.ts](scripts/experiment.ts) | Read a copy, optionally use an independent seed, and print results without saving. |

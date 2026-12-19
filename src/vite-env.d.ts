@@ -6,6 +6,6 @@
  * Type Vite's generated module without importing server code into the client.
  */
 declare module 'virtual:clio-narration-status' {
-  const status: { conflict: boolean; days: import('./literary.ts').NarrationDayStatus[] };
+  const status: { conflict: boolean; days: import('./literary-chronicle.ts').NarrationDayStatus[] };
   export default status;
 }

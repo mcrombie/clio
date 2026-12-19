@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import { migrateDayZero } from '../src/world.ts';
 import type { World } from '../src/world.ts';
-import { readChronicle } from '../src/chronicle.ts';
+import { readChronicle } from '../src/technical-chronicle.ts';
 import { advanceWorld } from '../src/simulation.ts';
 
 /**

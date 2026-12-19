@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { advanceWorld, pendingScheduledTurns } from '../src/simulation.ts';
 import { migrateDayZero, validateWorld } from '../src/world.ts';
 import { countIslands } from '../src/worldcraft.ts';
-import { readChronicle, updateChronicle } from '../src/chronicle.ts';
+import { readChronicle, updateChronicle } from '../src/technical-chronicle.ts';
 import { assertHistoryContinues, checkCommittedHistory } from './canonical.ts';
 
 type Advancement = { mode: 'manual'; turns: number; expectedTurn: number }
