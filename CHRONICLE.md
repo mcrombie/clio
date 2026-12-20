@@ -30,6 +30,8 @@ Turn: 3.
 ## Day 3 — December 20, 2026
 
 Status: In progress.
-Turns: 3 → 7 (3 manual, 1 automatic).
-Summary: 4 turns recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
-Turn: 7.
+Turns: 3 → 8 (4 manual, 1 automatic).
+Summary: 5 turns recorded so far. The land and ocean are unchanged. 1 natural expansions recorded.
+Turn: 8.
+
+Event: natural growth; turn 8; cell (2, 3). The First Forest expanded onto new land.
