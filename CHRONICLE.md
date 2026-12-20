@@ -30,6 +30,6 @@ Turn: 3.
 ## Day 3 — December 20, 2026
 
 Status: In progress.
-Turns: 3 → 6 (2 manual, 1 automatic).
-Summary: 3 turns recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
-Turn: 6.
+Turns: 3 → 7 (3 manual, 1 automatic).
+Summary: 4 turns recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Turn: 7.
