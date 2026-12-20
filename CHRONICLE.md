@@ -22,7 +22,14 @@ Turn: 2.
 
 ## Day 2 — December 19, 2026
 
-Status: In progress.
+Status: Complete.
 Turns: 2 → 3 (0 manual, 1 automatic).
-Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Summary: 1 turn passed. The land and ocean remained unchanged. No forest expansion was recorded.
 Turn: 3.
+
+## Day 3 — December 20, 2026
+
+Status: In progress.
+Turns: 3 → 4 (0 manual, 1 automatic).
+Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Turn: 4.
