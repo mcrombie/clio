@@ -39,6 +39,6 @@ Event: natural growth; turn 8; cell (2, 3). The First Forest expanded onto new l
 ## Day 4 — December 21, 2026
 
 Status: In progress.
-Turns: 8 → 15 (6 manual, 1 automatic).
-Summary: 7 turns recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
-Turn: 15.
+Turns: 8 → 16 (7 manual, 1 automatic).
+Summary: 8 turns recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Turn: 16.
