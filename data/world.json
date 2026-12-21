@@ -1,9 +1,9 @@
 {
   "version": 2,
   "createdAt": "2026-12-17T00:00:00.000Z",
-  "turn": 9,
+  "turn": 10,
   "scheduledTurns": 4,
-  "lastAdvancedAt": "2026-12-21T08:54:44.583Z",
+  "lastAdvancedAt": "2026-12-21T15:19:51.708Z",
   "calendar": {
     "dayZero": "2026-12-17",
     "timeZone": "America/New_York"
@@ -386,7 +386,7 @@
   ],
   "rng": {
     "seed": 20261217,
-    "state": 2202572488
+    "state": 2745835008
   },
   "automationStartedAt": "2026-12-17T20:34:05.466Z"
 }
