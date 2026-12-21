@@ -1,16 +1,31 @@
 /*
  * Plain language:
- * Make Clio's water, bare land, forest and history readable on all screen sizes.
+ * Give Clio a dark palette, keeping its map and history readable on all screens.
  *
  * Technical role:
- * Style square map cells and paired Chronicle columns. Below 700px the pairs
- * stack in document order, technical first. Water is blue; green forest sits
+ * Share dark-theme colors across square map cells and paired Chronicle columns.
+ * Below 700px the pairs stack in document order, technical first.
+ * Water is blue; green forest sits
  * over a tan land tile. Keep long records from widening the viewport.
  */
 :root {
+  color-scheme: dark;
+  --page-background: #101820;
+  --text: #e4edf2;
+  --muted: #a9bbc7;
+  --border: #3c5363;
+  --grid: #38586a;
+  --water: #204c65;
+  --land: #c7a771;
+  --forest: #235b36;
+  --link: #89c8ff;
+  --link-hover: #badaff;
+  --warning-background: #3b3020;
+  --warning-text: #f3d18f;
+  --error: #ffa497;
   font-family: system-ui, sans-serif;
-  color: #24343d;
-  background: #fafbf9;
+  color: var(--text);
+  background: var(--page-background);
   font-synthesis: none;
   line-height: 1.55;
 }
@@ -21,35 +36,37 @@ header { margin-bottom: 28px; }
 h1 { font-size: 2.5rem; line-height: 1.1; margin: 8px 0 12px; }
 h2 { font-size: 1.4rem; margin-top: 32px; }
 h3 { font-size: 1rem; }
-.eyebrow, dt, figcaption, footer { color: #4f626b; font-size: 0.9rem; }
+.eyebrow, dt, figcaption, footer { color: var(--muted); font-size: 0.9rem; }
 .status { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 0 0 22px; }
 dd { font-weight: 600; margin: 2px 0 0; }
 figure { margin: 0; max-width: 860px; }
-#world-grid { display: grid; gap: 1px; padding: 1px; background: #b4c4c7; }
+#world-grid { display: grid; gap: 1px; padding: 1px; background: var(--grid); }
 #world-grid > span { aspect-ratio: 1; }
-.water { background: #a9d2e2; }
-.land { background: #bb9969; }
+.water { background: var(--water); }
+.land { background: var(--land); }
 .forest { position: relative; }
-.forest::after { content: ''; position: absolute; inset: 16%; background: #226632; }
+.forest::after { content: ''; position: absolute; inset: 16%; background: var(--forest); }
 figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-top: 10px; }
 figcaption > span { display: inline-flex; align-items: center; gap: 7px; }
-.swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #71848b; }
-article { border-top: 1px solid #d6dfdf; padding: 4px 0 12px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--border); }
+article { border-top: 1px solid var(--border); padding: 4px 0 12px; }
 .entry-body { white-space: pre-line; overflow-wrap: anywhere; }
 .chronicle-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
 .chronicle-pair > section { min-width: 0; overflow-wrap: anywhere; }
 .chronicle-pair h4 { margin: 8px 0; }
 .technical-chronicle .entry-body { font-size: 0.9rem; }
-.literary-chronicle { border-left: 1px solid #d6dfdf; padding-left: 28px; }
+.literary-chronicle { border-left: 1px solid var(--border); padding-left: 28px; }
 .literary-prose { font-family: Georgia, serif; font-size: 1.08rem; line-height: 1.8; white-space: pre-line; }
-.pending { font-weight: 600; color: #4f626b; }
-.preview-label, #literary-warning { padding: 8px 12px; background: #f4edda; }
-footer { border-top: 1px solid #d6dfdf; margin-top: 24px; padding-top: 12px; }
-a { color: #20556c; text-underline-offset: 3px; }
-#error { color: #9b241d; }
+.pending { font-weight: 600; color: var(--muted); }
+.preview-label, #literary-warning { padding: 8px 12px; color: var(--warning-text); background: var(--warning-background); }
+footer { border-top: 1px solid var(--border); margin-top: 24px; padding-top: 12px; }
+a { color: var(--link); text-underline-offset: 3px; }
+a:hover { color: var(--link-hover); }
+a:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; }
+#error { color: var(--error); }
 @media (max-width: 700px) {
   .chronicle-pair { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .literary-chronicle { border-left: 0; border-top: 1px solid #d6dfdf; padding: 12px 0 0; }
+  .literary-chronicle { border-left: 0; border-top: 1px solid var(--border); padding: 12px 0 0; }
 }
 @media (max-width: 480px) {
   main { padding: 20px 12px 32px; }
