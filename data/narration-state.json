@@ -127,9 +127,16 @@
       "skill_hash": "cee3c8df265654f4fe75fef0e6f8d79f0434fa45857b94c807aa04ce188f2ed6",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.82528,
-      "status": "reserved",
-      "draft": null,
-      "draft_hash": null
+      "status": "draft",
+      "draft": {
+        "day_id": "2026-12-20@America/New_York",
+        "title": "The Bounds of the First Forest",
+        "prose": "The three islands of Clio kept their former bounds. For four more turns the First Forest kept its own, occupying a single patch of land. Then, in the eighth turn, the forest spread to a second.",
+        "cited_event_ids": [
+          "event-19bb335aac42292b06e4dbabe4db7dcb1fad502549de6af6f05c784550b99cfe"
+        ]
+      },
+      "draft_hash": "c0c7685c137b7c9bf6ac49f07ff6831e7b26b707212b273b96e867e98c36d6c3"
     }
   ]
 }
