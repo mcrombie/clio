@@ -219,7 +219,7 @@
       "skill_hash": "cee3c8df265654f4fe75fef0e6f8d79f0434fa45857b94c807aa04ce188f2ed6",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.83348,
-      "status": "draft",
+      "status": "accepted",
       "draft": {
         "day_id": "2026-12-21@America/New_York",
         "title": "The Bounds of the First Forest",
