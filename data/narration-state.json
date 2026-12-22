@@ -137,6 +137,91 @@
         ]
       },
       "draft_hash": "c0c7685c137b7c9bf6ac49f07ff6831e7b26b707212b273b96e867e98c36d6c3"
+    },
+    {
+      "id": "e8defe3b-e25b-4f29-89ae-94f46886e0ff",
+      "run_scope": "51015762976/1",
+      "budget_date": "2026-12-22",
+      "packet": {
+        "version": 1,
+        "day_id": "2026-12-21@America/New_York",
+        "day": 4,
+        "heading": "Day 4 — December 21, 2026",
+        "complete": true,
+        "start_turn": 8,
+        "end_turn": 102,
+        "manual_turns": 93,
+        "automatic_turns": 1,
+        "geography": {
+          "islands": 3,
+          "fixed": true
+        },
+        "forest_before": 2,
+        "forest_after": 8,
+        "events": [
+          {
+            "id": "event-3b360d1c2d22e7acc4e8627d33b2b7eb1981da00c422fbed5b6eabc817d9787f",
+            "kind": "growth",
+            "turn": 17,
+            "cell": [
+              3,
+              2
+            ]
+          },
+          {
+            "id": "event-932b7d164be7b0e46ba03ce065a82bbca40c206e347674d4c397223a9ea7530a",
+            "kind": "growth",
+            "turn": 33,
+            "cell": [
+              3,
+              4
+            ]
+          },
+          {
+            "id": "event-e9d73da21b3ccc28212a45d43f57e05480e4561a2e0d7874cf529232faa3122a",
+            "kind": "growth",
+            "turn": 42,
+            "cell": [
+              4,
+              3
+            ]
+          },
+          {
+            "id": "event-30f1e1d3331e3c06eeef6b184c9a5510ba72d650ecf9d11fdaf3807011ac307d",
+            "kind": "growth",
+            "turn": 45,
+            "cell": [
+              2,
+              4
+            ]
+          },
+          {
+            "id": "event-faeef736621419aab4cc5de26564be75ba3faca7fbb7a797ab64734cdbb1cd7c",
+            "kind": "growth",
+            "turn": 46,
+            "cell": [
+              4,
+              4
+            ]
+          },
+          {
+            "id": "event-d0210a9d19bdd9bff1438a3ec9db0f2af9eb10bf236df029e1ff13955ee2434c",
+            "kind": "growth",
+            "turn": 102,
+            "cell": [
+              3,
+              5
+            ]
+          }
+        ],
+        "source_hash": "f845991ff04e8c3e778384dec0308effb0ea31d376edfde8a8ed7dc02ae2c256"
+      },
+      "skill_hash": "cee3c8df265654f4fe75fef0e6f8d79f0434fa45857b94c807aa04ce188f2ed6",
+      "model": "gpt-6.3-astra",
+      "cost_ceiling_usd": 0.83348,
+      "status": "reserved",
+      "draft": null,
+      "draft_hash": null
     }
   ]
 }
