@@ -59,5 +59,7 @@ Event: natural growth; turn 102; cell (3, 5). The First Forest expanded onto new
 
 Status: In progress.
 Turns: 102 → 103 (0 manual, 1 automatic).
-Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded. Simple tectonics was activated.
 Turn: 103.
+
+Tectonics activated: after turn 103; at 2026-12-22T15:44:32.486Z; model rigid-plates-v1. Three rigid plates carry land, forest and seafloor; each attempts one cell every 20 turns.
