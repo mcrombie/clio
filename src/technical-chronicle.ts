@@ -1,17 +1,20 @@
 /*
  * Plain language:
  * Keep one factual Chronicle entry for each real calendar day. Add together the
- * turns and actual forest events, keep its story text, and fill quiet days.
+ * turns, forest events and plate movements, keep its story text, and fill quiet days.
  *
  * Technical role:
  * Convert an instant to the world's calendar date, independently of turn counts.
- * Validate daily counters and exact event turns/coordinates against the forest.
+ * Replay geography from the preserved pre-tectonic map and verify forest positions.
+ * Retain daily map snapshots for stable literary source fingerprints.
  * Append events and update owned Status, Turns, Summary and Turn lines. The CLI
  * saves the output; this module neither writes files nor advances the world.
  */
 import { FIRST_FOREST_TILE } from './world.ts';
-import type { Coordinate, World, WorldEvent } from './world.ts';
+import type { Cell, World, WorldEvent } from './world.ts';
 import { forestFrontier } from './forest.ts';
+import { activateTectonics, movePlates, plateDirection } from './tectonics.ts';
+import type { PlateEvent } from './tectonics.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const turnLine = /^Turns: (\d+) → (\d+) \((\d+) manual, (\d+) automatic\)\.$/m;
@@ -24,6 +27,37 @@ export function eventText(event: WorldEvent): string {
     ? 'The First Planting: the First God planted the First Forest. Life entered the world for the first time.'
     : 'The First Forest expanded onto new land.';
   return `Event: ${kind}; turn ${event.turn}; cell (${event.at[0]}, ${event.at[1]}). ${story}`;
+}
+
+/** Describe a whole-plate move or a blocked attempt without calling it growth. */
+export function plateEventText(world: World, event: PlateEvent): string {
+  const plate = world.tectonics!.plates.find(value => value.id === event.plate)!;
+  const result = event.outcome === 'moved' ? `moved one cell ${plateDirection(plate.direction).split(' ')[0]}`
+    : event.outcome === 'blocked-edge' ? 'stopped at the map edge' : 'stopped at a land collision';
+  return `Tectonics: turn ${event.turn}; plate ${event.plate + 1}; ${result}.`;
+}
+
+/** Record the new law at its actual activation time without inventing a turn. */
+export function tectonicActivationText(world: World): string {
+  const state = world.tectonics!;
+  return `Tectonics activated: after turn ${state.origin.turn}; at ${state.activatedAt}; model ${state.model}. Three rigid plates carry land, forest and seafloor; each attempts one cell every 20 turns.`;
+}
+
+interface ChronicleDay {
+  day: number;
+  text: string;
+  start: number;
+  end: number;
+  manual: number;
+  automatic: number;
+  events: WorldEvent[];
+  plateEvents: PlateEvent[];
+  gridBefore: Cell[][];
+  gridAfter: Cell[][];
+  forestBefore: number;
+  forestAfter: number;
+  tectonicsActive: boolean;
+  activation: boolean;
 }
 
 /**
@@ -59,8 +93,15 @@ export function readChronicle(world: World, markdown: string) {
   let previousTurn = 0;
   let automaticTotal = 0;
   const events: WorldEvent[] = [];
-  const recordedForest: Coordinate[] = [];
-  const days = sections.map((text, day) => {
+  const origin = world.tectonics?.origin ?? world;
+  const replay = structuredClone(origin);
+  replay.turn = 0;
+  replay.forest = [];
+  // Plate history is replayed from its immutable starting map, not today's grid.
+  if (world.tectonics) replay.tectonics = activateTectonics(origin, world.tectonics.activatedAt).tectonics;
+  const activationDay = world.tectonics ? calendarDay(world, new Date(world.tectonics.activatedAt)) : Infinity;
+  const allPlateEvents: PlateEvent[] = [];
+  const days: ChronicleDay[] = sections.map((text, day) => {
     if (text.split('\n')[0] !== dayHeading(world, day)) {
       throw new Error('Chronicle days must be consecutive, starting with Day Zero.');
     }
@@ -89,24 +130,52 @@ export function readChronicle(world: World, markdown: string) {
       if (!Number.isSafeInteger(event.turn) || event.turn <= start || event.turn > end || event.turn <= (events.at(-1)?.turn ?? 0)) {
         throw new Error('Chronicle events must occur once, in order, within their recorded day.');
       }
-      if (events.length === 0) {
-        if (event.kind !== 'planting' || event.turn !== 1 || event.at.join(',') !== FIRST_FOREST_TILE.join(',')) {
-          throw new Error('The first biological event must be the First Planting at Turn 1.');
-        }
-      } else if (event.kind !== 'growth' || !forestFrontier({ grid: world.grid, forest: recordedForest }).some(at => at.join(',') === event.at.join(','))) {
-        throw new Error('Growth history must add one new adjacent land cell.');
-      }
-      recordedForest.push(event.at);
       events.push(event);
       return event;
     });
-    return { day, text, start, end, manual, automatic, events: dayEvents };
+    const gridBefore = structuredClone(replay.grid);
+    const forestBefore = replay.forest.length;
+    const plateEvents: PlateEvent[] = [];
+    const byTurn = new Map(dayEvents.map(event => [event.turn, event]));
+    while (replay.turn < end) {
+      replay.turn++;
+      if (replay.tectonics && replay.turn > origin.turn) plateEvents.push(...movePlates(replay));
+      const event = byTurn.get(replay.turn);
+      if (event) {
+        if (replay.forest.length === 0) {
+          if (event.kind !== 'planting' || event.turn !== 1 || event.at.join(',') !== FIRST_FOREST_TILE.join(',') ||
+              replay.grid[event.at[0]]?.[event.at[1]] !== 1) throw new Error('The first biological event must be the First Planting at Turn 1.');
+        } else if (event.kind !== 'growth' || !forestFrontier(replay).some(at => at.join(',') === event.at.join(','))) {
+          throw new Error('Growth history must add one new adjacent land cell.');
+        }
+        replay.forest.push([...event.at]);
+      }
+      if (world.tectonics && replay.turn === origin.turn && JSON.stringify(replay.forest) !== JSON.stringify(origin.forest)) {
+        throw new Error('The plate origin disagrees with the earlier biological history.');
+      }
+    }
+    const activation = day === activationDay;
+    if ((day < activationDay && end > (world.tectonics?.origin.turn ?? Infinity)) ||
+        (activation && (origin.turn < start || origin.turn > end))) throw new Error('Plate activation is outside its recorded day.');
+    const lines = text.split('\n');
+    if (JSON.stringify(lines.filter(line => line.startsWith('Tectonics:'))) !==
+        JSON.stringify(plateEvents.map(event => plateEventText(world, event))) ||
+        JSON.stringify(lines.filter(line => line.startsWith('Tectonics activated:'))) !==
+        JSON.stringify(activation ? [tectonicActivationText(world)] : [])) throw new Error('Tectonic events and the saved plate history disagree.');
+    allPlateEvents.push(...plateEvents);
+    return { day, text, start, end, manual, automatic, events: dayEvents, plateEvents, gridBefore,
+      gridAfter: structuredClone(replay.grid), forestBefore, forestAfter: replay.forest.length,
+      tectonicsActive: day >= activationDay, activation };
   });
   if (previousTurn !== world.turn || automaticTotal !== world.scheduledTurns) {
     throw new Error('World and Chronicle disagree. Stop and review the last committed canonical state; do not rewind outcomes.');
   }
-  if (JSON.stringify(recordedForest) !== JSON.stringify(world.forest)) throw new Error('Forest and Chronicle events disagree. Review canonical history.');
-  return { introduction, days, events };
+  if (JSON.stringify(replay.forest) !== JSON.stringify(world.forest)) throw new Error('Forest and Chronicle events disagree. Review canonical history.');
+  if (JSON.stringify(replay.grid) !== JSON.stringify(world.grid) || (world.tectonics &&
+      (activationDay >= days.length || JSON.stringify(replay.tectonics) !== JSON.stringify(world.tectonics)))) {
+    throw new Error('Geography and Chronicle events disagree. Review canonical history.');
+  }
+  return { introduction, days, events, plateEvents: allPlateEvents };
 }
 
 /**
@@ -120,6 +189,7 @@ export function updateChronicle(
   now: Date,
   advancement: { mode: 'manual' | 'automatic'; turns: number } = { mode: 'manual', turns: 0 },
   events: WorldEvent[] = [],
+  geology: { plateEvents?: PlateEvent[]; activated?: World } = {},
 ): string {
   const { introduction, days } = readChronicle(world, markdown);
   const today = calendarDay(world, now);
@@ -133,7 +203,9 @@ export function updateChronicle(
   for (let day = days.length; day <= today; day++) {
     const start = days.at(-1)!.end;
     days.push({
-      day, start, end: start, manual: 0, automatic: 0, events: [],
+      day, start, end: start, manual: 0, automatic: 0, events: [], plateEvents: [],
+      gridBefore: world.grid, gridAfter: world.grid, forestBefore: world.forest.length, forestAfter: world.forest.length,
+      tectonicsActive: !!world.tectonics, activation: false,
       text: `${dayHeading(world, day)}\n\nStatus: In progress.\nTurns: ${start} → ${start} (0 manual, 0 automatic).\nSummary: No turns recorded so far. The land and ocean are unchanged.\nTurn: ${start}.\n`,
     });
   }
@@ -141,7 +213,14 @@ export function updateChronicle(
   current[advancement.mode] += advancement.turns;
   current.end += advancement.turns;
   current.events.push(...events);
+  current.plateEvents.push(...(geology.plateEvents ?? []));
   if (events.length) current.text = current.text.trimEnd() + '\n\n' + events.map(eventText).join('\n') + '\n';
+  if (geology.plateEvents?.length) current.text = current.text.trimEnd() + '\n\n' + geology.plateEvents.map(event => plateEventText(world, event)).join('\n') + '\n';
+  if (geology.activated) {
+    current.activation = true;
+    current.tectonicsActive = true;
+    current.text = current.text.trimEnd() + '\n\n' + tectonicActivationText(geology.activated) + '\n';
+  }
   const entries = days.map(entry => {
     const complete = entry.day < today;
     // Once closed, a past entry's words and outcomes are never regenerated.
@@ -153,11 +232,15 @@ export function updateChronicle(
     const growth = entry.events.filter(event => event.kind === 'growth').length;
     const life = entry.events.length === 0 ? (entry.end > 0 ? ' No forest expansion was recorded.' : '')
       : ` ${entry.events.some(event => event.kind === 'planting') ? 'The First God planted one forest tile. ' : ''}${growth} natural expansions recorded.`;
+    const moved = entry.plateEvents.filter(event => event.outcome === 'moved').length;
+    const geography = moved ? `${moved} plate movements recorded; forests traveled with their land.`
+      : `The land and ocean ${complete ? 'remained' : 'are'} unchanged.`;
+    const geologySummary = `${entry.activation ? ' Simple tectonics was activated.' : ''}${entry.plateEvents.length > moved ? ` ${entry.plateEvents.length - moved} plate moves were blocked.` : ''}`;
     // Keep authored story paragraphs and event lines intact.
     return '## ' + entry.text.trimEnd()
       .replace(/^Status: .+$/m, `Status: ${complete ? 'Complete' : 'In progress'}.`)
       .replace(turnLine, `Turns: ${entry.start} → ${entry.end} (${entry.manual} manual, ${entry.automatic} automatic).`)
-      .replace(/^Summary: .+$/m, `Summary: ${passage} The land and ocean ${complete ? 'remained' : 'are'} unchanged.${life}`)
+      .replace(/^Summary: .+$/m, `Summary: ${passage} ${geography}${life}${geologySummary}`)
       .replace(/^Turn: \d+\.$/m, `Turn: ${entry.end}.`);
   });
   return introduction.trimEnd() + '\n\n' + entries.join('\n\n') + '\n';

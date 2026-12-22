@@ -90,6 +90,8 @@ Clio's **canonical `data/world.json` and technical `CHRONICLE.md`** are authorit
 
 ## Output scale
 
+For `rigid-plates-v1` facts, distinguish **activation**, a **successful move**, and a **blocked attempt**. Activation alone moves nothing. Each successful plate step carries existing land and forest one grid cell in the recorded direction; transport is not forest growth. Only a `growth` event adds forest. A blocked attempt changes no land. The map is bounded, with no wrapping, mountains, earthquakes, volcanoes, elevation changes or subduction. Do not infer those processes from the word “tectonics.” State contact or separation only when the supplied facts establish it. Older days retain their original fixed geography.
+
 - **No changes and no turns:** one sober sentence or a deterministic quiet-day placeholder. There is no need to pay for an API call.
 - **Turns elapsed without world changes:** one or two restrained sentences.
 - **Routine forest growth:** generally 40–90 words for a consolidated daily account, even if many growth events occurred; exact counts may be included only when they aid understanding.

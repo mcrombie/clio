@@ -18,7 +18,8 @@ import { countIslands } from '../src/worldcraft.ts';
 
 const saved: unknown = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
 validateWorld(saved);
-const initial: World = { ...saved, turn: 0, scheduledTurns: 0, lastAdvancedAt: null,
+const founding = saved.tectonics?.origin ?? saved;
+const initial: World = { ...founding, turn: 0, scheduledTurns: 0, lastAdvancedAt: null,
   forest: [], rng: { seed: saved.rng.seed, state: saved.rng.seed }, automationStartedAt: null };
 
 const cases: [string, Cell[][], number][] = [
@@ -40,13 +41,13 @@ for (const [name, grid, expected] of cases) {
   });
 }
 
-test('the authoritative geography is a 24 × 14 ocean with exactly three islands', () => {
-  assert.equal(saved.grid.length, 14);
-  assert.equal(saved.grid[0].length, 24);
-  assert.equal(countIslands(saved), 3);
-  assert.ok(saved.grid[0].every(cell => cell === 0));
-  assert.ok(saved.grid.at(-1)!.every(cell => cell === 0));
-  assert.ok(saved.grid.every(row => row[0] === 0 && row.at(-1) === 0));
+test('the preserved founding geography is a 24 × 14 ocean with exactly three islands', () => {
+  assert.equal(founding.grid.length, 14);
+  assert.equal(founding.grid[0].length, 24);
+  assert.equal(countIslands(founding), 3);
+  assert.ok(founding.grid[0].every(cell => cell === 0));
+  assert.ok(founding.grid.at(-1)!.every(cell => cell === 0));
+  assert.ok(founding.grid.every(row => row[0] === 0 && row.at(-1) === 0));
 });
 
 for (const turns of [1, 1000]) {

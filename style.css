@@ -41,11 +41,29 @@ h3 { font-size: 1rem; }
 dd { font-weight: 600; margin: 2px 0 0; }
 figure { margin: 0; max-width: 860px; }
 #world-grid { display: grid; gap: 1px; padding: 1px; background: var(--grid); }
-#world-grid > span { aspect-ratio: 1; }
+#world-grid > span { aspect-ratio: 1; position: relative; }
 .water { background: var(--water); }
 .land { background: var(--land); }
 .forest { position: relative; }
 .forest::after { content: ''; position: absolute; inset: 16%; background: var(--forest); }
+.show-plates > span::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border: 0 solid var(--plate-color); }
+.show-plates > .plate-top::before { border-top-width: 2px; }
+.show-plates > .plate-bottom::before { border-bottom-width: 2px; }
+.show-plates > .plate-left::before { border-left-width: 2px; }
+.show-plates > .plate-right::before { border-right-width: 2px; }
+.plate-marker { display: none; position: absolute; inset: 0; z-index: 3; place-items: center; color: var(--text); background: #101820; font-size: clamp(0.5rem, 1.5vw, 0.95rem); line-height: 1; }
+.show-plates .plate-marker { display: grid; }
+#plate-panel { max-width: 860px; }
+.plate-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin-top: 20px; }
+.plate-heading h2 { margin: 0; }
+.plate-heading label { font-size: 0.9rem; cursor: pointer; }
+#plate-toggle { accent-color: var(--link); }
+#plate-toggle:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.plate-summary { color: var(--muted); font-size: 0.9rem; }
+.plate-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.plate-card { border: 1px solid var(--border); border-top: 3px solid var(--plate-color); border-radius: 4px; padding: 12px; display: grid; gap: 8px; font-size: 0.9rem; }
+.plate-card span { color: var(--muted); font-size: 0.85rem; }
+.plate-card progress { width: 100%; height: 8px; accent-color: var(--plate-color); }
 figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-top: 10px; }
 figcaption > span { display: inline-flex; align-items: center; gap: 7px; }
 .swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--border); }
@@ -69,6 +87,7 @@ a:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; }
   .literary-chronicle { border-left: 0; border-top: 1px solid var(--border); padding: 12px 0 0; }
 }
 @media (max-width: 480px) {
+  .plate-cards { grid-template-columns: 1fr; }
   main { padding: 20px 12px 32px; }
   .status { gap: 12px 28px; }
   .status > div:last-child { flex-basis: 100%; }

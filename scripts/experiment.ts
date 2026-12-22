@@ -24,6 +24,9 @@ export function runExperiment(world: World, turns: number, seed?: number) {
   if (seed !== undefined) {
     if (!isRandomState(seed)) throw new Error('Experimental seed must be an integer from 1 to 4294967295.');
     copy.rng = { seed, state: seed };
+    // This is a synthetic fork, never a canonical migration or historical source.
+    // Keep the copy's origin seed consistent with its experimental seed too.
+    if (copy.tectonics) copy.tectonics.origin.rng.seed = seed;
   }
   const result = advanceWorld(copy, turns);
   const landTiles = copy.grid.reduce((sum, row) => sum + row.filter(cell => cell === 1).length, 0);
@@ -34,6 +37,7 @@ export function runExperiment(world: World, turns: number, seed?: number) {
       seed: copy.rng.seed, forestTiles: result.world.forest.length, landTiles,
       landCoveragePercent: Number((100 * result.world.forest.length / landTiles).toFixed(2)),
       events: result.events,
+      ...(result.plateEvents ? { plateEvents: result.plateEvents } : {}),
     },
   };
 }

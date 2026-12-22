@@ -21,7 +21,7 @@ import { advanceWorld } from '../src/simulation.ts';
 import { runExperiment } from '../scripts/experiment.ts';
 
 const saved = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
-const initial: World = { ...saved, turn: 0, scheduledTurns: 0, lastAdvancedAt: null, automationStartedAt: null,
+const initial: World = { ...(saved.tectonics?.origin ?? saved), turn: 0, scheduledTurns: 0, lastAdvancedAt: null, automationStartedAt: null,
   forest: [], rng: { seed: FOUNDING_SEED, state: FOUNDING_SEED } };
 
 test('Turn 0 is lifeless; Turn 1 plants exactly once on deliberate land without growth or random draws', () => {

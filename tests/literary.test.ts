@@ -34,7 +34,8 @@ function fixture(t: TestContext, closed = true): string {
   const directory = mkdtempSync(join(tmpdir(), 'clio-literary-'));
   mkdirSync(join(directory, 'data'));
   mkdirSync(join(directory, 'skills/clio-chronicler'), { recursive: true });
-  const world = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
+  const saved = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
+  const world = saved.tectonics?.origin ?? saved;
   Object.assign(world, { turn: 1, scheduledTurns: 0, forest: [[3, 3]],
     lastAdvancedAt: '2026-12-17T20:00:00.000Z', automationStartedAt: '2026-12-17T20:01:00.000Z',
     calendar: { dayZero: '2026-12-17', timeZone: 'America/New_York' }, rng: { seed: world.rng.seed, state: world.rng.seed } });

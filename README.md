@@ -4,7 +4,7 @@
 
 Clio is a persistent world simulation and a personal computer science learning project. Its creator establishes the initial conditions and laws, then lets time pass. Complexity should grow alongside the creator's understanding of the code.
 
-On Day Zero, December 17, 2026, the **First God** created a lifeless ocean world with three small islands. At Turn 1, the First God planted the **First Forest**. Later turns can expand it onto neighboring land. Geography remains fixed; there is no weather, death, animal life, economy, civilization or autonomous agent.
+On Day Zero, December 17, 2026, the **First God** created a lifeless ocean world with three small islands. At Turn 1, the First God planted the **First Forest**. Later turns can expand it onto neighboring land. Simple tectonics now lets three rigid plates carry islands and seafloor. There is no weather, death, animal life, economy, civilization or autonomous agent.
 
 The approved launch recorded **Turn 1, with one forest tile**, on December 17, 2026. The first automatic run recorded **Turn 2 on December 18**, with no forest expansion. The creator's title is a correction to founding lore, not an additional simulated event.
 
@@ -22,7 +22,7 @@ Clio has one continuous canonical timeline. The First God may establish laws or 
 
 Experiments explore copies and never become canonical history. A failed write or interrupted Action is a technical failure, not a simulated disaster. Recovery must preserve the last successfully committed canonical state and any successfully saved outcomes; it must never silently select an older, more favorable world. If recovery would change committed events, stop for explicit review.
 
-The CLI checks continuity against Git, verifies forward outcomes with the saved RNG, requires an expected current turn for manual batches, and requires a successful world save to be committed before another canonical command. It also checks its committed parent when both use version 2. These are safeguards against accidents, not a claim that Git or editable files are immutable. Deliberately rewriting Git history or bypassing the CLI is outside their protection.
+The CLI checks continuity against Git, verifies forward outcomes with the saved RNG, requires an expected current turn for manual batches, and requires a successful world save to be committed before another canonical command. It also checks its committed parent, including the explicit version-2 to version-3 plate activation. These are safeguards against accidents, not a claim that Git or editable files are immutable. Deliberately rewriting Git history or bypassing the CLI is outside their protection.
 
 ## Read the code in this order
 
@@ -33,22 +33,25 @@ The CLI checks continuity against Git, verifies forward outcomes with the saved 
 | [src/worldcraft.ts](src/worldcraft.ts) | `countIslands(world)`, using recursive DFS and a visited `Set`. |
 | [src/random.ts](src/random.ts) | Deterministic xorshift32 draws from persisted state. |
 | [src/forest.ts](src/forest.ts) | Cardinal growth frontier, 10% growth chance and candidate selection. |
-| [src/simulation.ts](src/simulation.ts) | Copied per-turn advancement returning `{ world, events }`; activation-based scheduled catch-up. |
-| [src/technical-chronicle.ts](src/technical-chronicle.ts) | Daily totals, exact forest event records, validation and preservation of authored story text. |
+| [src/tectonics.ts](src/tectonics.ts) | Plate activation, seafloor ownership, slow simultaneous movement and collision rules. |
+| [src/simulation.ts](src/simulation.ts) | Copied per-turn advancement, separate biological/plate events and scheduled catch-up. |
+| [src/technical-chronicle.ts](src/technical-chronicle.ts) | Daily totals, forest and plate records, historical map replay and preserved authored text. |
 | [scripts/canonical.ts](scripts/canonical.ts) | Compare committed history and verify continued outcomes without accepting rewinds or rerolls. |
 | [scripts/advance.ts](scripts/advance.ts) | Intentional canonical commands, lock, validation and paired saving. |
 | [scripts/experiment.ts](scripts/experiment.ts) | Read a copy, optionally use an independent seed, and print results without saving. |
 | [src/main.ts](src/main.ts) | Read the published pair; show calendar day, islands, forest coverage and five daily entries. |
+| [src/plate-view.ts](src/plate-view.ts) | Read-only plate boundaries, direction arrows and movement progress. |
 | [index.html](index.html), [style.css](style.css) | Plain page structure and responsive styling. |
 | [CHRONICLE.md](CHRONICLE.md) | The history of the simulated world. Git separately records software development. |
 | [.github/workflows/advance.yml](.github/workflows/advance.yml) | Development checks; main-only history/Pages publication after review, with separate opt-in automatic turns. |
 | [tests/world.test.ts](tests/world.test.ts), [tests/forest.test.ts](tests/forest.test.ts), [tests/persistence.test.ts](tests/persistence.test.ts) | Node tests for DFS, life, RNG, calendar boundaries, experiments, files, committed history and CLI behavior. |
+| [tests/tectonics.test.ts](tests/tectonics.test.ts) | Simultaneous movement, collisions, activation, daily retries and literary source compatibility. |
 
 `vite.config.ts` uses relative asset paths so the output works under GitHub Pages' `/clio/` path. `tsconfig.json` enables strict type checking. `package-lock.json` fixes dependency versions. There are no runtime packages or extra testing frameworks: the development dependencies are Vite, TypeScript and Node's type definitions.
 
 ## The saved world
 
-The grid is an explicitly written 2D array: **14 rows × 24 columns**, or 336 cells. `grid[row][column]` is `0` for water and `1` for land. The outer edge is ocean. The grid is finite and does not wrap around.
+The grid is a 2D array: **14 rows × 24 columns**, or 336 cells. `grid[row][column]` is `0` for water and `1` for land. The founding outer edge is ocean; drifting land may reach the boundary but cannot move beyond it. The grid is finite and does not wrap around.
 
 An array makes indexed cell access and neighbor traversal easy to see. There is no procedural generation, sparse-world abstraction or hidden terrain system.
 
@@ -56,7 +59,7 @@ The other fields are:
 
 | Field | Meaning |
 | --- | --- |
-| `version` | JSON format version `2`, introduced by explicit migration without advancing time. |
+| `version` | `2` for fixed geography; `3` after explicit plate activation without advancing time. |
 | `createdAt` | Preserved founding timestamp, `2026-12-17T00:00:00.000Z`; it is no longer an automatic-turn anchor. |
 | `turn` | Total simulation turns, including manual and automatic advancement. Initially `0`. |
 | `scheduledTurns` | Turns applied by the optional `--scheduled` command. Initially `0`; manual batches and Chronicle refreshes leave it alone. |
@@ -66,10 +69,25 @@ The other fields are:
 | `forest` | Array of `[row, column]` land coordinates, in order of occupation. Empty at Turn 0. |
 | `rng.seed`, `rng.state` | Original seed and current nonzero 32-bit xorshift state. Both begin at `20261217`; the state continues across saves. |
 | `automationStartedAt` | `null` until explicitly activated; one automatic turn is due at each New York midnight after its local date. |
+| `tectonics` | Version 3 only: model, activation time, exact version-2 `origin`, plate definitions, cell `owners`, movement `progress` and `lastStep` outcomes. |
 
-Counters must remain nonnegative safe integers. Validation rejects malformed dates, grids, RNG state, duplicate forest cells, forest on water, and inconsistent counters. The saved pair must have three islands, consecutive Chronicle dates, matching daily totals and exactly the forest's planting/growth history.
+Counters must remain nonnegative safe integers. Validation rejects malformed dates, grids, RNG state, duplicate forest cells, forest on water, and inconsistent counters. The preserved founding map must have three islands; the current island count can change when moving land joins or separates. The saved pair must have consecutive Chronicle dates, matching totals and exactly the recorded planting, growth and plate history. Rigid plates conserve all 19 land cells.
 
-The explicit `npm run advance -- --migrate` command upgrades an untouched version-1 Day Zero to version 2, preserving its map, founding date and counters. It adds `forest: []`, the fixed seed/state and a null activation anchor. An advanced legacy world or unexpected preexisting life/RNG data requires review; the migration does not invent earlier biology or reset anything. Repeating migration on version 2 preserves its saved RNG. The canonical Day Zero file has already been migrated in this branch.
+The explicit `npm run advance -- --migrate` command upgrades an untouched version-1 Day Zero to version 2, preserving its map, founding date and counters. It adds `forest: []`, the fixed seed/state and a null activation anchor. An advanced legacy world or unexpected preexisting life/RNG data requires review; the migration does not invent earlier biology or reset anything. Repeating migration on version 2 or 3 preserves saved state. Plate activation is a separate command.
+
+## Simple plate tectonics
+
+The `rigid-plates-v1` model assigns each founding island to its own plate, then assigns every ocean cell to the nearest island by cardinal distance. Ties go to the lower plate number. Plate 1 carries the northwestern island east, Plate 2 carries the eastern island west, and Plate 3 carries the southern island north. These directions are persistent laws, not random choices each turn.
+
+Every turn adds one twentieth of a square of movement. On the twentieth turn, all plates propose a one-cell step **before forest growth**. Integer progress survives saves; manual and automatic turns follow the same rule. An ordinary page view, build or Chronicle refresh adds no movement. At one automatic turn per day, twenty days produce one attempted step; additional manual turns can bring it sooner.
+
+All land destinations are checked together. Overlapping land or a direct swap blocks both plates; a land cell leaving the map blocks its entire plate. Blocking is repeated until no cancelled move obstructs another proposal. A blocked attempt consumes that twenty-turn interval and retries after another twenty turns. Land and forests are never erased, merged into one cell or left behind. Adjacent islands can become one connected landmass, allowing the existing growth rule to cross the contact.
+
+The ocean boundary rule is deliberately simple: land wins a land/ocean overlap, ocean/ocean overlaps choose the lower plate ID, and exposed gaps become water belonging to the nearest surviving crust cell (again breaking ties by plate ID). Ocean crust can leave the bounded map. There is no wrapping, elevation, mountain building, subduction, erosion or new dry land in this version. This is a discrete rigid-plate model, not a physical Earth simulation. Once collisions or edges block every plate, geography may remain still until a later explicit rule change.
+
+The map's optional overlay shows colored boundaries, numbered arrows, directions and progress. The checkbox changes only the view. Technical `Tectonics:` records distinguish moves from blocked attempts; forest transport is never a growth event.
+
+Activation uses `npm run advance -- --activate-tectonics --expect-turn <current turn>` against a committed version-2 world. It saves version 3 and a dated `Tectonics activated:` line, retaining the complete prior snapshot as `tectonics.origin`. It adds no turns, changes no RNG or daily schedule, and rejects reactivation. Commit that result before any further advancement. Earlier turns still replay under the fixed-map rules, and earlier published prose retains its original source fingerprints.
 
 ## How DFS counts islands
 
@@ -89,9 +107,9 @@ The deliberate planting tile is **row 3, column 3**, zero-based: the fourth row 
 
 For each subsequent turn, `forestFrontier()` builds a set of occupied coordinates, then examines the four neighbors of each forest tile. A neighbor becomes a candidate only when it is land and has not already been seen. Adding its coordinate key immediately prevents two forest tiles from offering the same candidate twice. Candidates have stable discovery order: forest insertion order, then up, down, left, right. The saved coordinate array preserves this order between runs.
 
-If the frontier is nonempty, one random draw gives a **10% chance** of expansion. On success, a second draw selects one frontier cell, which is appended to the forest and recorded as a natural event. On failure, only RNG state changes. A full frontier-free island draws no randomness. No cell dies, and water or diagonal-only contact cannot connect the forest to another island. The current northwestern island has eight cells, so there can be at most one planting and seven successful expansions in this phase.
+If the frontier is nonempty, one random draw gives a **10% chance** of expansion. On success, a second draw selects one frontier cell, which is appended to the forest and recorded as a natural event. On failure, only RNG state changes. A full frontier-free island draws no randomness. No cell dies, and water or diagonal-only contact cannot connect the forest to another island. The founding northwestern island has eight cells and filled at Turn 102. Plate movement can later bring other land into contact, creating a new growth frontier.
 
-The frontier is the boundary of an occupied graph region. DFS explores an entire connected region; this process instead adds one randomly chosen boundary vertex. It needs neither a DFS call nor a BFS queue. For F occupied cells, constructing the frontier uses **O(F) time and O(F) temporary space** with average constant-time Set operations. For T turns and maximum occupancy F, `advanceWorld` takes **O(R × C + T × max(1, F)) time**, including the initial world copy. Extra space is **O(R × C + F + E)** for that copy, the frontier and E successful events. Each intermediate turn is processed, even after saturation; extremely large experiments can take a long time.
+The frontier is the boundary of an occupied graph region. DFS explores an entire connected region; this process instead adds one randomly chosen boundary vertex. It needs neither a DFS call nor a BFS queue. For F occupied cells, constructing the frontier uses **O(F) time and O(F) temporary space** with average constant-time Set operations. A plate step also compares land destinations and fills gaps from the surviving grid; with three plates its worst-case work is quadratic in grid cells. This is suitable for the small 336-cell world. Every intermediate turn is processed, even after saturation; extremely large experiments can take a long time.
 
 ## Reproducible randomness
 
@@ -105,7 +123,7 @@ The founding seed **20261217** is fixed once, before any biological outcome. Eac
 2. **Simulation time** is the abstract `turn` counter. A turn does not mean a fictional day or year.
 3. **Development history** is the repository's Git history. A code commit is not automatically an event in the universe.
 
-`advanceWorld(world, turns)` copies the input, processes planting/growth for each intermediate turn and returns `{ world, events }`. It never writes files or mutates its input. The CLI adds operational timestamps and scheduling counters; experiments use the same simulation without canonical saving.
+`advanceWorld(world, turns)` copies the input and processes each intermediate turn. Version 2 returns `{ world, events }`; version 3 also returns `plateEvents`, with plate motion preceding growth. It never writes files or mutates its input. The CLI adds operational timestamps and scheduling counters; experiments use the same simulation without canonical saving.
 
 The CLI adds operational bookkeeping to **one Chronicle entry per calendar day**. Multiple batches add to the same entry's manual/automatic totals and overall turn range. For example, 1,000 turns and then 20 more on Day Zero produce one entry covering turns 0 → 1,020. A batch belongs to the date when it is actually saved. No turns are moved into earlier quiet days.
 
@@ -117,7 +135,7 @@ The First Planting is labeled **creator intervention**; expansion is **natural g
 Event: creator intervention; turn 1; cell (3, 3). The First Planting: the First God planted the First Forest. Life entered the world for the first time.
 ```
 
-Growth turns are recorded only when produced by the RNG, never assigned in advance. Daily summaries count expansions, and the exact event lines make their history recoverable. A thousand turns produce at most eight event lines on this map. Validation reconstructs forest occupancy from these records and checks that each growth cell was an eligible neighbor. No general event engine or AI-written history is involved.
+Growth turns are recorded only when produced by the RNG, never assigned in advance. Daily summaries count expansions and plate outcomes. Validation replays the original map, plate movements and biological events in turn order, checking that every growth cell was eligible on that turn's map. Plate motion and growth can share a turn. No AI-written text controls this replay.
 
 ## Run locally
 
@@ -233,7 +251,7 @@ Relevant platform references: [Vite static deployment](https://vite.dev/guide/st
 - Temporary files are prepared before replacement. A normal replacement failure attempts to restore the pre-operation bytes; this undoes an unsuccessful technical write, not an accepted simulation outcome. A failed rollback retains the lock. Two files cannot be replaced as one filesystem transaction, and power-loss/disk-full recovery is unverified. Pending locks or temporary files block reads/publication. Preserve the evidence, inspect the latest local and remote canonical commit, and review recovery before removing anything. Never choose an earlier successful commit because its outcome was preferable; changes to committed events require explicit review.
 - Canonical checks compare the working state with `HEAD` and its available parent. Use a full, current Git checkout; shallow history limits the parent check. They cannot detect a deliberate rewind of the entire repository and remote history. Deterministic verification uses the current rules, so future law changes must be reviewed carefully without reinterpreting committed events under new laws.
 - The public snapshot can lag behind saved Git state if deployment fails. Check the workflow and the latest Chronicle date. `lastAdvancedAt` tracks turns, so it intentionally stays unchanged during quiet days. A later scheduled run retries Pages publication. Refresh an already open page after publication.
-- The Chronicle grows by one entry per calendar day plus successful events. It is deliberately plain Markdown. Event validation reconstructs forest history; this remains small because forest can occupy only eight tiles in this phase. The page shows five recent days, while the full file is included in the build.
+- The Chronicle grows by one entry per calendar day plus biological events, plate moves and blocked attempts. It is deliberately plain Markdown. Validation replays geography and forest history; the page shows five recent days, while the full file is included in the build.
 
 ## Preserved legacy implementation
 
@@ -244,4 +262,4 @@ The reboot branch descends from the existing GitHub `main` history; it is not an
 
 The original local C# checkout is now `C:\Users\Michael\Programs\csharp\clio-legacy`; its uncommitted work and ignored builds/review artifacts are preserved. The reboot worktree is `C:\Users\Michael\Programs\typescript\clio`. The approved launch fast-forwards `main` along the preserved history; it does not force-push or erase the legacy references.
 
-This phase ends with the First Forest. Death, species, climate, ecosystems and other processes remain separate future discussions. The First God may create laws and intervene, but once history happens, it belongs to the world.
+The current rules include the First Forest and simple rigid plates. Death, species, climate, ecosystems and detailed geology remain separate future discussions. The First God may create laws and intervene, but once history happens, it belongs to the world.

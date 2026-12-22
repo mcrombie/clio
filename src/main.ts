@@ -21,6 +21,7 @@ import { pendingScheduledTurns } from './simulation.ts';
 import { factPackets, validatedLiterary } from './literary-chronicle.ts';
 import type { LiteraryEntry } from './literary-chronicle.ts';
 import { renderChroniclePairs } from './chronicle-view.ts';
+import { displayPlates } from './plate-view.ts';
 
 /** Find a required page element, or stop with its ID if the HTML is missing it. */
 function element(id: string): HTMLElement {
@@ -52,8 +53,8 @@ async function displayWorld(): Promise<void> {
         ? `First daily turn: ${dayHeading(savedWorld, calendarDay(savedWorld, new Date(savedWorld.automationStartedAt)) + 1)}`
         : 'Today’s automatic turn is recorded';
     element('world-description').textContent = savedWorld.forest.length === 0
-      ? 'A lifeless ocean. Three small islands. Time to come.'
-      : 'Three small islands. The First Forest has entered the world.';
+      ? `A lifeless ocean. ${islands} islands. Time to come.`
+      : `${islands} islands. The First Forest ${savedWorld.tectonics ? 'travels with the slowly moving land' : 'has entered the world'}.`;
     element('last-advanced').textContent = savedWorld.lastAdvancedAt === null
       ? 'Not yet advanced'
       : savedWorld.lastAdvancedAt.replace('T', ' ').replace('Z', ' UTC');
@@ -73,6 +74,10 @@ async function displayWorld(): Promise<void> {
       }
     }
     element('dimensions').textContent = `${savedWorld.grid[0].length} columns × ${savedWorld.grid.length} rows`;
+    displayPlates(savedWorld, grid, element('plate-panel'), element('plate-toggle') as HTMLInputElement);
+    element('geography-description').textContent = savedWorld.tectonics
+      ? 'Three plates carry land and seafloor. Each attempts one square every 20 turns. Land collisions and map edges block movement; land and forest are preserved.'
+      : 'The geography is still.';
 
     let accepted: LiteraryEntry[] = [];
     try {

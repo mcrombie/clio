@@ -27,7 +27,8 @@ import { assertHistoryContinues, checkCommittedHistory } from '../scripts/canoni
 function fixture(t: TestContext, timeZone = 'UTC'): string {
   const directory = mkdtempSync(join(tmpdir(), 'clio-day-zero-'));
   mkdirSync(join(directory, 'data'));
-  const initial = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
+  const saved = JSON.parse(readFileSync(new URL('../data/world.json', import.meta.url), 'utf8'));
+  const initial = saved.tectonics?.origin ?? saved;
   initial.turn = 0; initial.scheduledTurns = 0; initial.lastAdvancedAt = null;
   initial.forest = []; initial.rng.state = initial.rng.seed; initial.automationStartedAt = null;
   initial.calendar = { dayZero: '2026-12-17', timeZone };
@@ -375,7 +376,7 @@ test('the real CLI advances a saved world and reports invalid arguments with a n
   const directory = fixture(t);
   mkdirSync(join(directory, 'src'));
   mkdirSync(join(directory, 'scripts'));
-  for (const path of ['src/world.ts', 'src/worldcraft.ts', 'src/simulation.ts', 'src/technical-chronicle.ts', 'src/forest.ts', 'src/random.ts', 'scripts/advance.ts', 'scripts/canonical.ts']) {
+  for (const path of ['src/world.ts', 'src/worldcraft.ts', 'src/simulation.ts', 'src/technical-chronicle.ts', 'src/tectonics.ts', 'src/forest.ts', 'src/random.ts', 'scripts/advance.ts', 'scripts/canonical.ts']) {
     copyFileSync(new URL(`../${path}`, import.meta.url), join(directory, path));
   }
   writeFileSync(join(directory, 'package.json'), '{"type":"module"}');

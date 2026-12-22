@@ -15,10 +15,12 @@ import { migrateDayZero } from '../src/world.ts';
 import type { World } from '../src/world.ts';
 import { readChronicle } from '../src/technical-chronicle.ts';
 import { advanceWorld } from '../src/simulation.ts';
+import { activateTectonics } from '../src/tectonics.ts';
 
 /**
  * Check that a proposed saved world follows the earlier one under the same
- * rules, preserving its recorded outcomes, geography and completed daily text.
+ * rules, preserving recorded outcomes and completed daily text. A one-time
+ * version-3 activation must retain the entire preceding version-2 world.
  */
 export function assertHistoryContinues(before: World, beforeText: string, after: World, afterText: string): void {
   /** Stop all failed continuity checks with the same recovery instruction. */
@@ -26,16 +28,23 @@ export function assertHistoryContinues(before: World, beforeText: string, after:
   if (after.turn < before.turn || after.scheduledTurns < before.scheduledTurns ||
       after.scheduledTurns - before.scheduledTurns > after.turn - before.turn ||
       before.createdAt !== after.createdAt || !isDeepStrictEqual(before.calendar, after.calendar) ||
-      !isDeepStrictEqual(before.grid, after.grid) || before.rng.seed !== after.rng.seed ||
+      before.rng.seed !== after.rng.seed || after.version < before.version ||
       (before.automationStartedAt !== null && before.automationStartedAt !== after.automationStartedAt) ||
       (before.lastAdvancedAt !== null && (after.lastAdvancedAt === null || after.lastAdvancedAt < before.lastAdvancedAt)) ||
       (before.turn === after.turn && before.lastAdvancedAt !== after.lastAdvancedAt)) fail();
   const oldHistory = readChronicle(before, beforeText);
   const newHistory = readChronicle(after, afterText);
   if (!newHistory.introduction.trimEnd().startsWith(oldHistory.introduction.trimEnd())) fail();
-  const replay = advanceWorld(before, after.turn - before.turn);
+  const activating = before.version === 2 && after.version === 3;
+  if (activating && (before.turn !== after.turn || before.scheduledTurns !== after.scheduledTurns ||
+      before.automationStartedAt !== after.automationStartedAt)) fail();
+  const replay = activating
+    ? { world: activateTectonics(before, after.tectonics!.activatedAt), events: [], plateEvents: [] }
+    : advanceWorld(before, after.turn - before.turn);
   if (!isDeepStrictEqual(replay.world.forest, after.forest) || !isDeepStrictEqual(replay.world.rng, after.rng) ||
-      !isDeepStrictEqual([...oldHistory.events, ...replay.events], newHistory.events)) fail();
+      !isDeepStrictEqual(replay.world.grid, after.grid) || !isDeepStrictEqual(replay.world.tectonics, after.tectonics) ||
+      !isDeepStrictEqual([...oldHistory.events, ...replay.events], newHistory.events) ||
+      !isDeepStrictEqual([...oldHistory.plateEvents, ...(replay.plateEvents ?? [])], newHistory.plateEvents)) fail();
   /** Separate authored paragraphs from the daily fields managed by the updater. */
   const story = (text: string) => text.split('\n').filter(line => !/^(?:Status:|Turns:|Summary:|Turn:|Event:)/.test(line)).join('\n').trimEnd();
   for (const oldDay of oldHistory.days) {

@@ -19,10 +19,11 @@ import { migrateDayZero, validateWorld } from '../src/world.ts';
 import { countIslands } from '../src/worldcraft.ts';
 import { readChronicle, updateChronicle } from '../src/technical-chronicle.ts';
 import { assertHistoryContinues, checkCommittedHistory } from './canonical.ts';
+import { activateTectonics } from '../src/tectonics.ts';
 
 type Advancement = { mode: 'manual'; turns: number; expectedTurn: number }
   | { mode: 'automatic' } | { mode: 'chronicle' } | { mode: 'migrate' }
-  | { mode: 'activate'; expectedTurn: number };
+  | { mode: 'activate' | 'tectonics'; expectedTurn: number };
 
 /**
  * Load the saved world and technical Chronicle as a validated pair. Stop when
@@ -39,7 +40,7 @@ export function readWorldFiles(directory: string, options: { migrate?: boolean; 
   const world = options.migrate ? migrateDayZero(parsed) : parsed;
   validateWorld(world);
   if (world.turn > 0 && world.lastAdvancedAt === null) throw new Error('An advanced saved world needs its last successful advancement timestamp.');
-  if (countIslands(world) !== 3) throw new Error('Day Zero must contain exactly three islands.');
+  if (countIslands(world.tectonics?.origin ?? world) !== 3) throw new Error('Day Zero must contain exactly three islands.');
   readChronicle(world, chronicle);
   return { world, worldText, chronicle };
 }
@@ -66,12 +67,14 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
   try {
     const { world, worldText, chronicle } = readWorldFiles(directory, { migrate: request.mode === 'migrate', ownsLock: true });
     if (options.canonical) checkCommittedHistory(directory, world, chronicle, true);
-    if ((request.mode === 'manual' || request.mode === 'activate') && request.expectedTurn !== world.turn) {
+    if ((request.mode === 'manual' || request.mode === 'activate' || request.mode === 'tectonics') && request.expectedTurn !== world.turn) {
       throw new Error(`Expected turn ${request.expectedTurn}, found ${world.turn}. Review the saved result before retrying.`);
     }
     const turns = request.mode === 'automatic' ? pendingScheduledTurns(world, now)
       : request.mode === 'manual' ? request.turns : 0;
-    const { world: next, events } = advanceWorld(world, turns);
+    const result = advanceWorld(world, turns);
+    const { events, plateEvents } = result;
+    const next = request.mode === 'tectonics' ? activateTectonics(world, now.toISOString()) : result.world;
     if (request.mode === 'activate') {
       if (world.automationStartedAt !== null) throw new Error('Automation already has an activation anchor; it cannot be reset.');
       const timestamp = now.toISOString();
@@ -81,14 +84,17 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
       next.automationStartedAt = timestamp;
     }
     const nextChronicle = request.mode === 'migrate' ? chronicle : updateChronicle(world, chronicle, now,
-      request.mode === 'manual' || request.mode === 'automatic' ? { mode: request.mode, turns } : undefined, events);
-    const saveWorld = turns > 0 || request.mode === 'activate' || (request.mode === 'migrate' && JSON.parse(worldText).version !== 2);
+      request.mode === 'manual' || request.mode === 'automatic' ? { mode: request.mode, turns } : undefined, events,
+      { plateEvents, activated: request.mode === 'tectonics' ? next : undefined });
+    const saveWorld = turns > 0 || request.mode === 'activate' || request.mode === 'tectonics' ||
+      (request.mode === 'migrate' && JSON.parse(worldText).version === 1);
     if (!saveWorld && nextChronicle === chronicle) return 0;
     if (turns > 0) {
       const timestamp = now.toISOString();
       if (timestamp < world.createdAt || (world.lastAdvancedAt !== null && timestamp < world.lastAdvancedAt)) {
         throw new Error('Advancement time cannot precede creation or the last successful advancement.');
       }
+      if (world.tectonics && timestamp < world.tectonics.activatedAt) throw new Error('Advancement cannot precede plate activation.');
       next.lastAdvancedAt = timestamp;
       if (request.mode === 'automatic') next.scheduledTurns += turns;
     }
@@ -152,11 +158,13 @@ function main(): void {
   else if (args.length === 3 && args[1] === '--expect-turn' && /^(0|[1-9]\d*)$/.test(args[2])) {
     const expectedTurn = Number(args[2]);
     if (args[0] === '--activate-schedule') request = { mode: 'activate', expectedTurn };
+    else if (args[0] === '--activate-tectonics') request = { mode: 'tectonics', expectedTurn };
     else if (/^[1-9]\d*$/.test(args[0])) request = { mode: 'manual', turns: Number(args[0]), expectedTurn };
-    else throw new Error('Usage: provide positive turns or --activate-schedule before --expect-turn.');
+    else throw new Error('Usage: provide positive turns, --activate-schedule or --activate-tectonics before --expect-turn.');
   } else throw new Error('Usage: npm run advance -- <positive turns> --expect-turn <current turn> | --activate-schedule --expect-turn <current turn> | --migrate | --chronicle | --scheduled | --check');
   const turns = advanceFiles(directory, request, new Date(), { canonical: true });
   if (request.mode === 'migrate') console.log('World format migrated; no simulation turns were added.');
+  else if (request.mode === 'tectonics') console.log('Simple tectonics activated. No turns added; the next turn begins accumulating plate movement.');
   else if (request.mode === 'activate') console.log('Automation anchor saved. No turns added; enable the workflow only after approval.');
   else console.log(turns === 0 ? 'Daily Chronicle refreshed; no simulation turns were added.' : `Clio advanced ${turns} turns (${request.mode}). World and daily Chronicle saved; commit this result before another advancement.`);
 }
