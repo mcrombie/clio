@@ -57,9 +57,9 @@ Event: natural growth; turn 102; cell (3, 5). The First Forest expanded onto new
 
 ## Day 5 — December 22, 2026
 
-Status: In progress.
+Status: Complete.
 Turns: 102 → 123 (20 manual, 1 automatic).
-Summary: 21 turns recorded so far. 3 plate movements recorded; forests traveled with their land. No forest expansion was recorded. Simple tectonics was activated.
+Summary: 21 turns passed. 3 plate movements recorded; forests traveled with their land. No forest expansion was recorded. Simple tectonics was activated.
 Turn: 123.
 
 Tectonics activated: after turn 103; at 2026-12-22T15:44:32.486Z; model rigid-plates-v1. Three rigid plates carry land, forest and seafloor; each attempts one cell every 20 turns.
@@ -67,3 +67,10 @@ Tectonics activated: after turn 103; at 2026-12-22T15:44:32.486Z; model rigid-pl
 Tectonics: turn 123; plate 1; moved one cell east.
 Tectonics: turn 123; plate 2; moved one cell west.
 Tectonics: turn 123; plate 3; moved one cell north.
+
+## Day 6 — December 23, 2026
+
+Status: In progress.
+Turns: 123 → 124 (0 manual, 1 automatic).
+Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Turn: 124.
