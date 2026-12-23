@@ -294,9 +294,19 @@
       "skill_hash": "efe51fc6766c1fe02357dca0cae777764b4e092d73403cbadb913f00f90f27dd",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.837136,
-      "status": "reserved",
-      "draft": null,
-      "draft_hash": null
+      "status": "draft",
+      "draft": {
+        "day_id": "2026-12-22@America/New_York",
+        "title": "The Motion of the Three Plates",
+        "prose": "On the hundred and third turn, Clio’s three plates ceased to be fixed, though none yet moved. Twenty turns later, the first plate moved eastward, the second westward, and the third northward. The First Forest covered as much ground as before.",
+        "cited_event_ids": [
+          "event-78c8a4e482de46412aadade2dbe602444c3b89ac90c16f033b27eb5c6b178fc8",
+          "event-2bf123ccd225dee6521c9cd68d544c29f557ebfc4d99ec04e754a0d28ba55652",
+          "event-21e7e616c1fa3f282ebbd33b7aaaa0532c85400b2db6d1b8a30f699bfdbd01cb",
+          "event-09184aac4ea5f653954c94c7af3b8f139fcbcc9355a120d70195d0f04588ed72"
+        ]
+      },
+      "draft_hash": "56995a9584fe1470f335ef49ab6c95a6976a6da1dcfe3f64420ce127f69c2111"
     }
   ]
 }
