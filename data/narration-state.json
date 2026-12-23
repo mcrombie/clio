@@ -294,7 +294,7 @@
       "skill_hash": "efe51fc6766c1fe02357dca0cae777764b4e092d73403cbadb913f00f90f27dd",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.837136,
-      "status": "draft",
+      "status": "accepted",
       "draft": {
         "day_id": "2026-12-22@America/New_York",
         "title": "The Motion of the Three Plates",
