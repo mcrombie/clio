@@ -71,10 +71,14 @@ Tectonics: turn 123; plate 3; moved one cell north.
 ## Day 6 — December 23, 2026
 
 Status: In progress.
-Turns: 123 → 143 (19 manual, 1 automatic).
-Summary: 20 turns recorded so far. 3 plate movements recorded; forests traveled with their land. No forest expansion was recorded.
-Turn: 143.
+Turns: 123 → 163 (39 manual, 1 automatic).
+Summary: 40 turns recorded so far. 6 plate movements recorded; forests traveled with their land. No forest expansion was recorded.
+Turn: 163.
 
 Tectonics: turn 143; plate 1; moved one cell east.
 Tectonics: turn 143; plate 2; moved one cell west.
 Tectonics: turn 143; plate 3; moved one cell north.
+
+Tectonics: turn 163; plate 1; moved one cell east.
+Tectonics: turn 163; plate 2; moved one cell west.
+Tectonics: turn 163; plate 3; moved one cell north.
