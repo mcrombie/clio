@@ -234,6 +234,69 @@
         ]
       },
       "draft_hash": "f14e5b1b7d741ccc90a83968a354870c5d74fac65ab9b6d46c74d418094a3980"
+    },
+    {
+      "id": "0ca5c500-8a1e-411f-8224-62292b8d36d9",
+      "run_scope": "51303948814/1",
+      "budget_date": "2026-12-23",
+      "packet": {
+        "version": 2,
+        "day_id": "2026-12-22@America/New_York",
+        "day": 5,
+        "heading": "Day 5 — December 22, 2026",
+        "complete": true,
+        "start_turn": 102,
+        "end_turn": 123,
+        "manual_turns": 20,
+        "automatic_turns": 1,
+        "geography": {
+          "islands": 3,
+          "fixed": false,
+          "plate_model": "rigid-plates-v1",
+          "plate_count": 3
+        },
+        "forest_before": 8,
+        "forest_after": 8,
+        "events": [
+          {
+            "id": "event-78c8a4e482de46412aadade2dbe602444c3b89ac90c16f033b27eb5c6b178fc8",
+            "kind": "tectonic-activation",
+            "turn": 103,
+            "model": "rigid-plates-v1"
+          },
+          {
+            "id": "event-2bf123ccd225dee6521c9cd68d544c29f557ebfc4d99ec04e754a0d28ba55652",
+            "kind": "plate-motion",
+            "turn": 123,
+            "plate": 1,
+            "outcome": "moved",
+            "direction": "east"
+          },
+          {
+            "id": "event-21e7e616c1fa3f282ebbd33b7aaaa0532c85400b2db6d1b8a30f699bfdbd01cb",
+            "kind": "plate-motion",
+            "turn": 123,
+            "plate": 2,
+            "outcome": "moved",
+            "direction": "west"
+          },
+          {
+            "id": "event-09184aac4ea5f653954c94c7af3b8f139fcbcc9355a120d70195d0f04588ed72",
+            "kind": "plate-motion",
+            "turn": 123,
+            "plate": 3,
+            "outcome": "moved",
+            "direction": "north"
+          }
+        ],
+        "source_hash": "36f0f54d7a1dcd5849132d707fb2ab722e2465bbc5fa18cd25a1b78b4b0ed76c"
+      },
+      "skill_hash": "efe51fc6766c1fe02357dca0cae777764b4e092d73403cbadb913f00f90f27dd",
+      "model": "gpt-6.3-astra",
+      "cost_ceiling_usd": 0.837136,
+      "status": "reserved",
+      "draft": null,
+      "draft_hash": null
     }
   ]
 }
