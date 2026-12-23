@@ -22,7 +22,7 @@ import { advanceWorld } from '../src/simulation.ts';
 import { forestFrontier } from '../src/forest.ts';
 import { countIslands } from '../src/worldcraft.ts';
 import { readChronicle, updateChronicle } from '../src/technical-chronicle.ts';
-import { factPackets, validatedLiterary, validateNarration } from '../src/literary-chronicle.ts';
+import { dayId, factPackets, validatedLiterary, validateNarration } from '../src/literary-chronicle.ts';
 import { assertHistoryContinues } from '../scripts/canonical.ts';
 import { advanceFiles, readWorldFiles } from '../scripts/advance.ts';
 import { runExperiment } from '../scripts/experiment.ts';
@@ -40,6 +40,15 @@ function fullIsland(): World {
 
 /** Count land independently of connectivity, which can change when islands meet. */
 function landCount(world: World): number { return world.grid.flat().filter(cell => cell === 1).length; }
+
+/** Continue a disposable snapshot on its latest recorded date, even after quiet days. */
+function snapshotTime(world: World, chronicle: string): Date {
+  const day = readChronicle(world, chronicle).days.at(-1)!.day;
+  const date = dayId(world, day).slice(0, 10);
+  // Noon in Clio's New York calendar lies on this UTC date in both seasons.
+  return new Date(Math.max(Date.parse(`${date}T17:00:00.000Z`),
+    Date.parse(world.lastAdvancedAt ?? world.createdAt), Date.parse(world.tectonics?.activatedAt ?? world.createdAt)));
+}
 
 test('activation preserves the exact prior snapshot, all counters and RNG, and cannot repeat', () => {
   const before = structuredClone(legacy);
@@ -194,7 +203,7 @@ test('activation and later movement retain every accepted literary passage and l
   const chronicle = readFileSync(new URL('../CHRONICLE.md', import.meta.url), 'utf8');
   const literary = readFileSync(new URL('../LITERARY_CHRONICLE.md', import.meta.url), 'utf8');
   const original = await factPackets(saved, chronicle);
-  const activationTime = new Date(Math.max(now.getTime(), Date.parse(saved.tectonics?.activatedAt ?? now.toISOString())));
+  const activationTime = snapshotTime(saved, chronicle);
   const active = saved.tectonics ? saved : activateTectonics(saved, activationTime.toISOString());
   const activeText = saved.tectonics ? chronicle : updateChronicle(saved, chronicle, activationTime, undefined, [], { activated: active });
   assertHistoryContinues(saved, chronicle, active, activeText);
@@ -211,14 +220,14 @@ test('activation and later movement retain every accepted literary passage and l
   assert.ok(day.events.some(event => event.kind === 'plate-motion'));
   assert.throws(() => readChronicle(moved.world, text.replace('moved one cell east', 'moved one cell west')), /Tectonic events/);
   const rewound = structuredClone(moved.world);
-  rewound.tectonics!.progress = 1;
+  rewound.tectonics!.progress = (rewound.tectonics!.progress + 1) % PLATE_PERIOD;
   assert.throws(() => assertHistoryContinues(active, activeText, rewound, text));
 });
 
 test('closed moving days keep their own maps and hashes after subsequent motion', async () => {
   let world = saved;
   let text = readFileSync(new URL('../CHRONICLE.md', import.meta.url), 'utf8');
-  const activationTime = new Date(Math.max(now.getTime(), Date.parse(world.tectonics?.activatedAt ?? now.toISOString())));
+  const activationTime = snapshotTime(world, text);
   if (!world.tectonics) {
     const next = activateTectonics(world, activationTime.toISOString());
     text = updateChronicle(world, text, activationTime, undefined, [], { activated: next }); world = next;
@@ -235,9 +244,39 @@ test('closed moving days keep their own maps and hashes after subsequent motion'
   assert.equal(closed.complete, true); assert.equal(closed.version, 2);
   move(tomorrow);
   assert.deepEqual((await factPackets(world, text))[closed.day], closed);
-  const passage = { day_id: closed.day_id, title: 'Moving Land', prose: 'The islands moved while their forests traveled with the land.', cited_event_ids: closed.events.map(event => event.id) };
+  const hasMovement = closed.events.some(event => event.kind === 'plate-motion' && event.outcome === 'moved');
+  const passage = { day_id: closed.day_id, title: 'The Plates',
+    prose: hasMovement ? 'The islands moved while their forests traveled with the land.' : 'The plates remained in place.',
+    cited_event_ids: closed.events.map(event => event.id) };
   validateNarration(passage, closed);
   assert.throws(() => validateNarration({ ...passage, prose: 'Mountains arose as the islands moved.' }, closed), /geological/);
+});
+
+test('historical checks survive future dates, every movement-counter value and permanently blocked plates', async () => {
+  let world = saved;
+  let text = readFileSync(new URL('../CHRONICLE.md', import.meta.url), 'utf8');
+  const anchor = snapshotTime(world, text);
+  if (!world.tectonics) {
+    const active = activateTectonics(world, anchor.toISOString());
+    text = updateChronicle(world, text, anchor, undefined, [], { activated: active });
+    world = active;
+  }
+  for (let day = 1; day <= PLATE_PERIOD; day++) {
+    const previous = await factPackets(world, text);
+    const date = new Date(anchor.getTime() + day * 86_400_000);
+    const turns = day === 1 ? 401 : 1;
+    const next = advanceWorld(world, turns);
+    next.world.lastAdvancedAt = date.toISOString();
+    const nextText = updateChronicle(world, text, date, { mode: 'manual', turns }, next.events, { plateEvents: next.plateEvents });
+    assertHistoryContinues(world, text, next.world, nextText);
+    const changed = structuredClone(next.world);
+    changed.tectonics!.progress = (changed.tectonics!.progress + 1) % PLATE_PERIOD;
+    assert.throws(() => assertHistoryContinues(world, text, changed, nextText));
+    const packets = await factPackets(next.world, nextText);
+    for (const prior of previous.filter(packet => packet.complete)) assert.deepEqual(packets[prior.day], prior);
+    world = next.world; text = nextText;
+  }
+  assert.ok(world.tectonics!.lastStep.every(event => event.outcome !== 'moved'));
 });
 
 test('canonical save activates once with no turn, rejects uncommitted history, and daily retries add no extra motion', t => {
