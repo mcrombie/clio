@@ -43,6 +43,7 @@ async function displayWorld(): Promise<void> {
     element('day').textContent = `Day ${today === 0 ? 'Zero' : today}`;
     element('calendar-label').textContent = `Real-world day (${savedWorld.calendar.timeZone})`;
     const islands = countIslands(savedWorld);
+    const islandLabel = `${islands} ${islands === 1 ? 'island' : 'islands'}`;
     element('turn').textContent = savedWorld.turn.toLocaleString();
     element('islands').textContent = String(islands);
     element('forest').textContent = String(savedWorld.forest.length);
@@ -53,8 +54,8 @@ async function displayWorld(): Promise<void> {
         ? `First daily turn: ${dayHeading(savedWorld, calendarDay(savedWorld, new Date(savedWorld.automationStartedAt)) + 1)}`
         : 'Today’s automatic turn is recorded';
     element('world-description').textContent = savedWorld.forest.length === 0
-      ? `A lifeless ocean. ${islands} islands. Time to come.`
-      : `${islands} islands. The First Forest ${savedWorld.tectonics ? 'travels with the slowly moving land' : 'has entered the world'}.`;
+      ? `A lifeless ocean. ${islandLabel}. Time to come.`
+      : `${islandLabel}. The First Forest ${savedWorld.tectonics ? 'travels with the slowly moving land' : 'has entered the world'}.`;
     element('last-advanced').textContent = savedWorld.lastAdvancedAt === null
       ? 'Not yet advanced'
       : savedWorld.lastAdvancedAt.replace('T', ' ').replace('Z', ' UTC');
@@ -62,7 +63,7 @@ async function displayWorld(): Promise<void> {
     const grid = element('world-grid');
     grid.style.gridTemplateColumns = `repeat(${savedWorld.grid[0].length}, 1fr)`;
     const forest = new Set(savedWorld.forest.map(at => at.join(',')));
-    grid.setAttribute('aria-label', `An ocean world with ${islands} islands and ${forest.size} forest tiles. Blue is water, tan is bare land, green is forest.`);
+    grid.setAttribute('aria-label', `An ocean world with ${islandLabel} and ${forest.size} forest tiles. Blue is water, tan is bare land, green is forest.`);
     for (const [rowIndex, row] of savedWorld.grid.entries()) {
       for (const [column, cell] of row.entries()) {
         const square = document.createElement('span');

@@ -45,7 +45,7 @@ function landCount(world: World): number { return world.grid.flat().filter(cell 
 function snapshotTime(world: World, chronicle: string): Date {
   const day = readChronicle(world, chronicle).days.at(-1)!.day;
   const date = dayId(world, day).slice(0, 10);
-  // Noon in Clio's New York calendar lies on this UTC date in both seasons.
+  // 17:00 UTC falls on this New York calendar date in both seasons.
   return new Date(Math.max(Date.parse(`${date}T17:00:00.000Z`),
     Date.parse(world.lastAdvancedAt ?? world.createdAt), Date.parse(world.tectonics?.activatedAt ?? world.createdAt)));
 }
