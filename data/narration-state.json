@@ -433,9 +433,27 @@
       "skill_hash": "efe51fc6766c1fe02357dca0cae777764b4e092d73403cbadb913f00f90f27dd",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.85372,
-      "status": "reserved",
-      "draft": null,
-      "draft_hash": null
+      "status": "draft",
+      "draft": {
+        "day_id": "2026-12-23@America/New_York",
+        "title": "The Westward Course of the Second Plate",
+        "prose": "Clio had one island and three plates. Three times, at intervals of twenty turns, the first plate moved eastward, the second westward, and the third northward.\n\nTwenty turns later, the first plate was barred by collision from moving east, the third from moving north. The second alone moved, once more to the west.",
+        "cited_event_ids": [
+          "event-3c2ac37815ee4a292b5c6a2fd451c585f0448ee4cfa3a3139499b2f756fd9f7c",
+          "event-529d08ea027c368a61de95c0ab5dbb539009f02f68486d4f3a208173e9a595ec",
+          "event-1747230023abb21bce2f18ccc5bad918f50a8610d756643aebbe784fa4c42b97",
+          "event-d900c2e770ed4c2f5dd62e5142f9a0d58e1e063287337be9fc77e3b670f2968f",
+          "event-fa1c9a0fe4700606a78fc7889d921f55df35e898ca77e70cb8dbb6fd10cc05bc",
+          "event-1c7d1502081d3d520571064ec3a93fdb6e0e7b65fa9bf99ce9625edd5f81021c",
+          "event-c7a80d124e8fbef5367f349d01846d02ce4d177d1cfc12c8f4f9685de849111b",
+          "event-98db86df85e6a5d3e8b3010f8c3c7e3dbbb1dc6d0169aa6dbbdc1139690cd56f",
+          "event-b8ddf0926815006252a0c67cbd8487667f375bafe2d00407bc3b3dc67771078a",
+          "event-e93189256245258294f1a3c2270b0c018b959e7f811a8a7b1d784027880a33e2",
+          "event-163dcec6f8f5ff8b14a7886a08ac6c2a014c11f11bb08fa53a3f55b261d9bf29",
+          "event-83ad35a1fb9ded7562c134f7f8224956a3c02a157212620189e9e04dc280eccc"
+        ]
+      },
+      "draft_hash": "6c6c13aafc1f76793767fa7db4da0cb48dcb5566e5ba228d5cf25eb593701b5e"
     }
   ]
 }
