@@ -433,7 +433,7 @@
       "skill_hash": "efe51fc6766c1fe02357dca0cae777764b4e092d73403cbadb913f00f90f27dd",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.85372,
-      "status": "draft",
+      "status": "accepted",
       "draft": {
         "day_id": "2026-12-23@America/New_York",
         "title": "The Westward Course of the Second Plate",
