@@ -94,9 +94,9 @@ Tectonics: turn 203; plate 3; stopped at a land collision.
 ## Day 7 — December 24, 2026
 
 Status: In progress.
-Turns: 203 → 304 (100 manual, 1 automatic).
-Summary: 101 turns recorded so far. The land and ocean are unchanged. 10 natural expansions recorded. 15 plate moves were blocked.
-Turn: 304.
+Turns: 203 → 305 (101 manual, 1 automatic).
+Summary: 102 turns recorded so far. The land and ocean are unchanged. 10 natural expansions recorded. 15 plate moves were blocked.
+Turn: 305.
 
 Event: natural growth; turn 221; cell (5, 8). The First Forest expanded onto new land.
 Event: natural growth; turn 223; cell (5, 9). The First Forest expanded onto new land.
