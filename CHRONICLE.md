@@ -142,5 +142,7 @@ Event: natural growth; turn 308; cell (6, 13). The First Forest expanded onto ne
 
 Status: In progress.
 Turns: 308 → 309 (0 manual, 1 automatic).
-Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Summary: 1 turn recorded so far. The First God enlarged the world, united the western plates and created a barren eastern island. No forest expansion was recorded.
 Turn: 309.
+
+World expanded: after turn 309; at 2026-12-25T13:47:37.962Z; board 24 by 14 to 48 by 28. The First God united the three existing plates into one east-moving Western Plate and created a differently shaped, barren 19-cell island to the east on a west-moving Eastern Plate. The existing 19 land cells and First Forest were preserved in place. No turns or forest growth were added; the movement clock continues.
