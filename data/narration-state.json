@@ -955,7 +955,7 @@
       "skill_hash": "025a24d716326c00e611209569ba2f9d8694299ca960e59b4dc191b6f0a6c093",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.883472,
-      "status": "draft",
+      "status": "accepted",
       "draft": {
         "day_id": "2026-12-24@America/New_York",
         "title": "The Spread of the First Forest",
