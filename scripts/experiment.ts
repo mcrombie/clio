@@ -27,6 +27,10 @@ export function runExperiment(world: World, turns: number, seed?: number) {
     // This is a synthetic fork, never a canonical migration or historical source.
     // Keep the copy's origin seed consistent with its experimental seed too.
     if (copy.tectonics) copy.tectonics.origin.rng.seed = seed;
+    if (copy.expansion) {
+      copy.expansion.before.rng.seed = seed;
+      copy.expansion.before.tectonics!.origin.rng.seed = seed;
+    }
   }
   const result = advanceWorld(copy, turns);
   const landTiles = copy.grid.reduce((sum, row) => sum + row.filter(cell => cell === 1).length, 0);

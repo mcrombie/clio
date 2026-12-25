@@ -16,11 +16,12 @@ import type { World } from '../src/world.ts';
 import { readChronicle } from '../src/technical-chronicle.ts';
 import { advanceWorld } from '../src/simulation.ts';
 import { activateTectonics } from '../src/tectonics.ts';
+import { expandWorld } from '../src/world-expansion.ts';
 
 /**
  * Check that a proposed saved world follows the earlier one under the same
  * rules, preserving recorded outcomes and completed daily text. A one-time
- * version-3 activation must retain the entire preceding version-2 world.
+ * activation or expansion must retain the entire preceding world.
  */
 export function assertHistoryContinues(before: World, beforeText: string, after: World, afterText: string): void {
   /** Stop all failed continuity checks with the same recovery instruction. */
@@ -36,12 +37,15 @@ export function assertHistoryContinues(before: World, beforeText: string, after:
   const newHistory = readChronicle(after, afterText);
   if (!newHistory.introduction.trimEnd().startsWith(oldHistory.introduction.trimEnd())) fail();
   const activating = before.version === 2 && after.version === 3;
-  if (activating && (before.turn !== after.turn || before.scheduledTurns !== after.scheduledTurns ||
+  const expanding = before.version === 3 && after.version === 4;
+  if ((activating || expanding) && (before.turn !== after.turn || before.scheduledTurns !== after.scheduledTurns ||
       before.automationStartedAt !== after.automationStartedAt)) fail();
   const replay = activating
     ? { world: activateTectonics(before, after.tectonics!.activatedAt), events: [], plateEvents: [] }
+    : expanding ? { world: expandWorld(before, after.expansion!.at), events: [], plateEvents: [] }
     : advanceWorld(before, after.turn - before.turn);
-  if (!isDeepStrictEqual(replay.world.forest, after.forest) || !isDeepStrictEqual(replay.world.rng, after.rng) ||
+  if (replay.world.version !== after.version || !isDeepStrictEqual(replay.world.expansion, after.expansion) ||
+      !isDeepStrictEqual(replay.world.forest, after.forest) || !isDeepStrictEqual(replay.world.rng, after.rng) ||
       !isDeepStrictEqual(replay.world.grid, after.grid) || !isDeepStrictEqual(replay.world.tectonics, after.tectonics) ||
       !isDeepStrictEqual([...oldHistory.events, ...replay.events], newHistory.events) ||
       !isDeepStrictEqual([...oldHistory.plateEvents, ...(replay.plateEvents ?? [])], newHistory.plateEvents)) fail();

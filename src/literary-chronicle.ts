@@ -11,13 +11,14 @@
 import { readChronicle, dayHeading } from './technical-chronicle.ts';
 import type { World } from './world.ts';
 import { countIslands } from './worldcraft.ts';
+import { tectonicsAtTurn } from './tectonics.ts';
 
 export const LITERARY_HEADER = '# The Literary Chronicle of Clio\n\nLiterary history is derived from completed technical days. The Technical Chronicle remains authoritative. Completed days publish automatically after validation; creator-authored entries retain their attribution.\n';
 export const LEGACY_LITERARY_HEADER = '# The Literary Chronicle of Clio\n\nLiterary history is derived from completed technical days. The Technical Chronicle remains authoritative. Entries awaiting closure or review have no accepted passage here.\n';
 export const HASH = /^[a-f0-9]{64}$/;
 
 export interface FactPacket {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   day_id: string;
   day: number;
   heading: string;
@@ -26,11 +27,15 @@ export interface FactPacket {
   end_turn: number;
   manual_turns: number;
   automatic_turns: number;
-  geography: { islands: number; fixed: boolean; plate_model?: string; plate_count?: number };
+  geography: { islands: number; fixed: boolean; plate_model?: string; plate_count?: number;
+    columns?: number; rows?: number; land_cells?: number };
   forest_before: number;
   forest_after: number;
-  events: { id: string; kind: 'planting' | 'growth' | 'plate-motion' | 'tectonic-activation'; turn: number;
-    cell?: [number, number]; plate?: number; outcome?: string; direction?: string; model?: string }[];
+  events: { id: string; kind: 'planting' | 'growth' | 'plate-motion' | 'tectonic-activation' | 'world-expansion'; turn: number;
+    cell?: [number, number]; plate?: number; outcome?: string; direction?: string; model?: string;
+    creator?: string; board_before?: { columns: number; rows: number }; board_after?: { columns: number; rows: number };
+    land_added?: number; added_land_barren?: boolean; existing_land_preserved?: number;
+    plates_before?: number; plates_after?: number }[];
   source_hash: string;
 }
 
@@ -87,7 +92,7 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
       kind: event.kind, turn: event.turn, cell: event.at,
     })));
     for (const event of entry.plateEvents) {
-      const plate = world.tectonics!.plates.find(plate => plate.id === event.plate)!;
+      const plate = tectonicsAtTurn(world, event.turn)!.plates.find(plate => plate.id === event.plate)!;
       const fact = { kind: 'plate-motion' as const, turn: event.turn, plate: event.plate + 1,
         outcome: event.outcome, direction: plate.direction[0] < 0 ? 'north' : plate.direction[1] < 0 ? 'west' : 'east' };
       events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
@@ -96,10 +101,19 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
       const fact = { kind: 'tectonic-activation' as const, turn: world.tectonics!.origin.turn, model: world.tectonics!.model };
       events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
     }
+    if (entry.expansion) {
+      const before = world.expansion!.before;
+      const fact = { kind: 'world-expansion' as const, turn: before.turn, creator: 'First God',
+        board_before: { columns: before.grid[0].length, rows: before.grid.length },
+        board_after: { columns: entry.gridAfter[0].length, rows: entry.gridAfter.length },
+        land_added: 19, added_land_barren: true, existing_land_preserved: 19,
+        plates_before: 3, plates_after: 2 };
+      events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
+    }
     events.sort((a, b) => a.turn - b.turn ||
-      (a.kind === 'plate-motion' ? 0 : a.kind === 'tectonic-activation' ? 2 : 1) -
-      (b.kind === 'plate-motion' ? 0 : b.kind === 'tectonic-activation' ? 2 : 1));
-    const version = entry.tectonicsActive ? 2 : 1;
+      (a.kind === 'plate-motion' ? 0 : a.kind === 'world-expansion' ? 3 : a.kind === 'tectonic-activation' ? 2 : 1) -
+      (b.kind === 'plate-motion' ? 0 : b.kind === 'world-expansion' ? 3 : b.kind === 'tectonic-activation' ? 2 : 1));
+    const version = entry.expansionActive ? 3 : entry.tectonicsActive ? 2 : 1;
     packets.push({
       version, day_id: id, day: entry.day, heading: dayHeading(world, entry.day),
       // A last/open day can never be selected merely by editing its Status line.
@@ -107,14 +121,17 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
       start_turn: entry.start, end_turn: entry.end, manual_turns: entry.manual,
       automatic_turns: entry.automatic,
       geography: { islands: countIslands({ grid: entry.gridAfter }), fixed: !entry.tectonicsActive,
-        ...(entry.tectonicsActive ? { plate_model: world.tectonics!.model, plate_count: 3 } : {}) },
+        ...(entry.tectonicsActive ? { plate_model: world.tectonics!.model, plate_count: entry.plateCount } : {}),
+        ...(entry.expansionActive ? { columns: entry.gridAfter[0].length, rows: entry.gridAfter.length,
+          land_cells: entry.gridAfter.flat().filter(cell => cell === 1).length } : {}) },
       forest_before: entry.forestBefore, forest_after: entry.forestAfter, events,
       // Legacy days retain their exact v1 hash. Later days fingerprint their own
       // before/after maps, so tomorrow's movement cannot alter today's source.
       source_hash: await sha256(JSON.stringify(version === 1
         ? { version: 1, day_id: id, calendar: world.calendar, grid: entry.gridAfter, technical_record: entry.text.trimEnd() }
-        : { version: 2, day_id: id, calendar: world.calendar, grid_before: entry.gridBefore, grid_after: entry.gridAfter,
-          plate_model: world.tectonics!.model, technical_record: entry.text.trimEnd() })),
+        : { version, day_id: id, calendar: world.calendar, grid_before: entry.gridBefore, grid_after: entry.gridAfter,
+          plate_model: world.tectonics!.model, ...(version === 3 ? { plate_count: entry.plateCount } : {}),
+          technical_record: entry.text.trimEnd() })),
     });
   }
   return packets;
@@ -157,10 +174,10 @@ export function validateNarration(value: unknown, packet: FactPacket): asserts v
       /\b(forest (?:grew|spread|expanded)|growth (?:spread|increased)|new trees)\b/i.test(words)) {
     throw new Error('Narrator output claims growth without a recorded growth event.');
   }
-  if (packet.version === 2 && /\b(volcano\w*|earthquake\w*|subduction|mountains?|erupt\w*|submerg\w*)\b/i.test(words)) {
+  if (packet.version >= 2 && /\b(volcano\w*|earthquake\w*|subduction|mountains?|erupt\w*|submerg\w*)\b/i.test(words)) {
     throw new Error('Narrator output claims geological processes outside the rigid plate model.');
   }
-  if (packet.version === 2 && !packet.events.some(event => event.kind === 'plate-motion' && event.outcome === 'moved') &&
+  if (packet.version >= 2 && !packet.events.some(event => event.kind === 'plate-motion' && event.outcome === 'moved') &&
       /\b(?:islands?|plates?|land) (?:moved|drifted|shifted|collided)\b/i.test(words)) {
     throw new Error('Narrator output claims plate movement without a recorded movement.');
   }

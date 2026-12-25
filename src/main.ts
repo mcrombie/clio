@@ -55,7 +55,7 @@ async function displayWorld(): Promise<void> {
         : 'Today’s automatic turn is recorded';
     element('world-description').textContent = savedWorld.forest.length === 0
       ? `A lifeless ocean. ${islandLabel}. Time to come.`
-      : `${islandLabel}. The First Forest ${savedWorld.tectonics ? 'travels with the slowly moving land' : 'has entered the world'}.`;
+      : `${islandLabel}. The First Forest covers ${savedWorld.forest.length} land ${savedWorld.forest.length === 1 ? 'tile' : 'tiles'}.`;
     element('last-advanced').textContent = savedWorld.lastAdvancedAt === null
       ? 'Not yet advanced'
       : savedWorld.lastAdvancedAt.replace('T', ' ').replace('Z', ' UTC');
@@ -75,9 +75,9 @@ async function displayWorld(): Promise<void> {
       }
     }
     element('dimensions').textContent = `${savedWorld.grid[0].length} columns × ${savedWorld.grid.length} rows`;
-    displayPlates(savedWorld, grid, element('plate-panel'), element('plate-toggle') as HTMLInputElement);
+    displayPlates(savedWorld, grid, element('plate-panel'), element('plate-toggle') as HTMLInputElement, element('plate-details'));
     element('geography-description').textContent = savedWorld.tectonics
-      ? 'Three plates carry land and seafloor. Each attempts one square every 20 turns. Land collisions and map edges block movement; land and forest are preserved.'
+      ? `${savedWorld.tectonics.plates.length} plates carry land and seafloor. Each attempts one square every 20 turns. Land collisions and map edges block movement; land and forest are preserved.`
       : 'The geography is still.';
 
     let accepted: LiteraryEntry[] = [];

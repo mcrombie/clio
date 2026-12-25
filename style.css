@@ -39,7 +39,7 @@ h3 { font-size: 1rem; }
 .eyebrow, dt, figcaption, footer { color: var(--muted); font-size: 0.9rem; }
 .status { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 0 0 22px; }
 dd { font-weight: 600; margin: 2px 0 0; }
-figure { margin: 0; max-width: 860px; }
+figure { margin: 0; max-width: 1080px; }
 #world-grid { display: grid; gap: 1px; padding: 1px; background: var(--grid); }
 #world-grid > span { aspect-ratio: 1; position: relative; }
 .water { background: var(--water); }
@@ -53,14 +53,14 @@ figure { margin: 0; max-width: 860px; }
 .show-plates > .plate-right::before { border-right-width: 2px; }
 .plate-marker { display: none; position: absolute; inset: 0; z-index: 3; place-items: center; color: var(--text); background: #101820; font-size: clamp(0.5rem, 1.5vw, 0.95rem); line-height: 1; }
 .show-plates .plate-marker { display: grid; }
-#plate-panel { max-width: 860px; }
+#plate-panel { max-width: 1080px; }
 .plate-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; margin-top: 20px; }
 .plate-heading h2 { margin: 0; }
 .plate-heading label { font-size: 0.9rem; cursor: pointer; }
 #plate-toggle { accent-color: var(--link); }
 #plate-toggle:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
 .plate-summary { color: var(--muted); font-size: 0.9rem; }
-.plate-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.plate-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .plate-card { border: 1px solid var(--border); border-top: 3px solid var(--plate-color); border-radius: 4px; padding: 12px; display: grid; gap: 8px; font-size: 0.9rem; }
 .plate-card span { color: var(--muted); font-size: 0.85rem; }
 .plate-card progress { width: 100%; height: 8px; accent-color: var(--plate-color); }

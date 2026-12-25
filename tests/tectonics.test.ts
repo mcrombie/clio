@@ -47,7 +47,8 @@ function snapshotTime(world: World, chronicle: string): Date {
   const date = dayId(world, day).slice(0, 10);
   // 17:00 UTC falls on this New York calendar date in both seasons.
   return new Date(Math.max(Date.parse(`${date}T17:00:00.000Z`),
-    Date.parse(world.lastAdvancedAt ?? world.createdAt), Date.parse(world.tectonics?.activatedAt ?? world.createdAt)));
+    Date.parse(world.lastAdvancedAt ?? world.createdAt), Date.parse(world.tectonics?.activatedAt ?? world.createdAt),
+    Date.parse(world.expansion?.at ?? world.createdAt)));
 }
 
 test('activation preserves the exact prior snapshot, all counters and RNG, and cannot repeat', () => {
@@ -216,7 +217,7 @@ test('activation and later movement retain every accepted literary passage and l
   for (const packet of original.filter(packet => packet.complete)) assert.deepEqual(packets[packet.day], packet);
   assert.deepEqual(await validatedLiterary(literary, packets), await validatedLiterary(literary, original));
   const day = packets.at(-1)!;
-  assert.equal(day.version, 2); assert.equal(day.geography.fixed, false);
+  assert.equal(day.version, saved.expansion ? 3 : 2); assert.equal(day.geography.fixed, false);
   assert.ok(day.events.some(event => event.kind === 'plate-motion'));
   assert.throws(() => readChronicle(moved.world, text.replace('moved one cell east', 'moved one cell west')), /Tectonic events/);
   const rewound = structuredClone(moved.world);
@@ -241,7 +242,7 @@ test('closed moving days keep their own maps and hashes after subsequent motion'
   const tomorrow = new Date(activationTime.getTime() + 86_400_000);
   text = updateChronicle(world, text, tomorrow);
   const closed = (await factPackets(world, text)).at(-2)!;
-  assert.equal(closed.complete, true); assert.equal(closed.version, 2);
+  assert.equal(closed.complete, true); assert.equal(closed.version, saved.expansion ? 3 : 2);
   move(tomorrow);
   assert.deepEqual((await factPackets(world, text))[closed.day], closed);
   const hasMovement = closed.events.some(event => event.kind === 'plate-motion' && event.outcome === 'moved');

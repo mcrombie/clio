@@ -93,6 +93,11 @@ export function plateDirection([row, column]: Coordinate): string {
   return row < 0 ? 'north ↑' : row > 0 ? 'south ↓' : column < 0 ? 'west ←' : 'east →';
 }
 
+/** Look up the plate definitions in force when an earlier turn actually happened. */
+export function tectonicsAtTurn(world: World, turn: number): Tectonics | undefined {
+  return world.expansion && turn <= world.expansion.before.turn ? world.expansion.before.tectonics : world.tectonics;
+}
+
 /** Advance a copied world's plates before biological growth; never use its RNG. */
 export function movePlates(world: World): PlateEvent[] {
   const state = world.tectonics;

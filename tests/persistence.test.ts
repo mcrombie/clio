@@ -376,7 +376,7 @@ test('the real CLI advances a saved world and reports invalid arguments with a n
   const directory = fixture(t);
   mkdirSync(join(directory, 'src'));
   mkdirSync(join(directory, 'scripts'));
-  for (const path of ['src/world.ts', 'src/worldcraft.ts', 'src/simulation.ts', 'src/technical-chronicle.ts', 'src/tectonics.ts', 'src/forest.ts', 'src/random.ts', 'scripts/advance.ts', 'scripts/canonical.ts']) {
+  for (const path of ['src/world.ts', 'src/worldcraft.ts', 'src/world-expansion.ts', 'src/simulation.ts', 'src/technical-chronicle.ts', 'src/tectonics.ts', 'src/forest.ts', 'src/random.ts', 'scripts/advance.ts', 'scripts/canonical.ts']) {
     copyFileSync(new URL(`../${path}`, import.meta.url), join(directory, path));
   }
   writeFileSync(join(directory, 'package.json'), '{"type":"module"}');

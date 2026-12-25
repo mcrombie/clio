@@ -4,8 +4,8 @@
  * move. The checkbox changes only the display; it never advances the world.
  *
  * Technical role:
- * Decorate existing grid cells with ownership boundaries and direction labels,
- * then build accessible status cards from validated saved tectonic state.
+ * Decorate existing grid cells and build accessible status cards. Boundaries,
+ * arrows, movement details and plate tooltips appear only while toggled on.
  */
 import type { World } from './world.ts';
 import { PLATE_PERIOD, plateDirection } from './tectonics.ts';
@@ -13,24 +13,27 @@ import { PLATE_PERIOD, plateDirection } from './tectonics.ts';
 const colors = ['#f4c56b', '#c3a5ff', '#68ded0'];
 
 /** Add an optional plate overlay and readable movement progress to the saved map. */
-export function displayPlates(world: World, grid: HTMLElement, panel: HTMLElement, toggle: HTMLInputElement): void {
+export function displayPlates(world: World, grid: HTMLElement, panel: HTMLElement, toggle: HTMLInputElement, details: HTMLElement): void {
   const state = world.tectonics;
   if (!state) { panel.hidden = true; return; }
   panel.hidden = false;
+  toggle.checked = false;
   const cells = Array.from(grid.children) as HTMLElement[];
+  const originalTitles = cells.map(cell => cell.title);
+  const plateTitles: string[] = [];
   const width = world.grid[0].length;
   const nextTurn = world.turn + PLATE_PERIOD - state.progress;
   const summary = document.createElement('p');
   summary.className = 'plate-summary';
-  summary.textContent = `Active since turn ${state.origin.turn}. ${state.progress} of ${PLATE_PERIOD} turns toward the next step; next attempt at turn ${nextTurn}. Forests travel with their land.`;
-  panel.append(summary);
+  summary.textContent = `Current plates established after turn ${world.expansion?.before.turn ?? state.origin.turn}. ${state.progress} of ${PLATE_PERIOD} turns toward the next step; next attempt at turn ${nextTurn}. Forests travel with their land.`;
+  details.append(summary);
   const cards = document.createElement('div');
   cards.className = 'plate-cards';
-  panel.append(cards);
+  details.append(cards);
   for (const plate of state.plates) {
     const card = document.createElement('div');
     card.className = 'plate-card';
-    card.style.setProperty('--plate-color', colors[plate.id]);
+    card.style.setProperty('--plate-color', colors[plate.id % colors.length]);
     const heading = document.createElement('strong');
     heading.textContent = `${plate.name} · ${plateDirection(plate.direction)}`;
     const progress = document.createElement('progress');
@@ -56,14 +59,18 @@ export function displayPlates(world: World, grid: HTMLElement, panel: HTMLElemen
   state.owners.forEach((row, r) => row.forEach((owner, c) => {
     const cell = cells[r * width + c];
     const plate = state.plates.find(plate => plate.id === owner)!;
-    cell.style.setProperty('--plate-color', colors[owner]);
-    cell.title += ` · ${plate.name}, ${plateDirection(plate.direction)}`;
+    cell.style.setProperty('--plate-color', colors[owner % colors.length]);
+    plateTitles[r * width + c] = ` · ${plate.name}, ${plateDirection(plate.direction)}`;
     for (const [side, nr, nc] of [['top', r - 1, c], ['bottom', r + 1, c], ['left', r, c - 1], ['right', r, c + 1]] as const) {
       if (state.owners[nr]?.[nc] !== owner) cell.classList.add(`plate-${side}`);
     }
   }));
-  /** Show or hide boundaries while leaving the saved world untouched. */
-  const show = () => grid.classList.toggle('show-plates', toggle.checked);
+  /** Toggle every plate detail together while leaving terrain and history untouched. */
+  const show = () => {
+    grid.classList.toggle('show-plates', toggle.checked);
+    details.hidden = !toggle.checked;
+    cells.forEach((cell, index) => { cell.title = originalTitles[index] + (toggle.checked ? plateTitles[index] : ''); });
+  };
   toggle.addEventListener('change', show);
   show();
 }

@@ -15,13 +15,15 @@ import type { FactPacket, Narration } from '../src/literary-chronicle.ts';
 export const VERIFIED_MODEL = 'gpt-6.3-astra';
 // Reasoning tokens share this cap; visible prose still has a 180-word limit.
 export const MAX_OUTPUT_TOKENS = 16_384;
-export const MAX_REQUEST_BYTES = 24_576;
+export const MAX_REQUEST_BYTES = 32_768;
 export const MAX_REQUEST_USD = 1;
 export const MONTHLY_REQUEST_LIMIT = 31;
 export type NarrationMode = 'complete' | 'preview';
 
 // Only these controlled errors may reach logs; API bodies are never included.
 export class NarratorApiError extends Error {}
+// Request eligibility errors contain only controlled counts and limit messages.
+export class NarratorRequestError extends Error {}
 
 export class NarratorDraftError extends NarratorApiError {
   candidate: Narration;
@@ -93,14 +95,15 @@ export function responseRequest(packet: FactPacket, skill: string, model: string
  */
 export function requestCostCeiling(packet: FactPacket, skill: string, config: NarratorConfig, mode: NarrationMode = 'complete'): number {
   if (packet.events.length === 0 || (mode === 'complete' ? !packet.complete : packet.complete || packet.day !== 0)) {
-    throw new Error('Only a completed eventful day or an explicit open Day Zero preview can reserve a paid request.');
+    throw new NarratorRequestError('Only a completed eventful day or an explicit open Day Zero preview can reserve a paid request.');
   }
   const bytes = new TextEncoder().encode(JSON.stringify(responseRequest(packet, skill, config.model, mode))).length;
-  if (bytes > MAX_REQUEST_BYTES || packet.events.length > 32) throw new Error('Fact packet exceeds the request bound; leave it pending for review.');
+  if (bytes > MAX_REQUEST_BYTES) throw new NarratorRequestError(`Request body is ${bytes} bytes; the limit is ${MAX_REQUEST_BYTES} bytes.`);
+  if (packet.events.length > 32) throw new NarratorRequestError(`Fact packet has ${packet.events.length} events; the limit is 32 events.`);
   // UTF-8 bytes plus framing allowance conservatively bound text token count.
   // This is an estimate at configured rates, not a provider-enforced dollar cap.
   const ceiling = Math.ceil(((bytes + 1024) * config.inputUsdPerMillion + MAX_OUTPUT_TOKENS * config.outputUsdPerMillion)) / 1_000_000;
-  if (ceiling > MAX_REQUEST_USD) throw new Error('Estimated request cost exceeds the $1 ceiling.');
+  if (ceiling > MAX_REQUEST_USD) throw new NarratorRequestError('Estimated request cost exceeds the $1 ceiling.');
   return ceiling;
 }
 

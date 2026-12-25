@@ -5,7 +5,7 @@
  *
  * Technical role:
  * Convert an instant to the world's calendar date, independently of turn counts.
- * Replay geography from the preserved pre-tectonic map and verify forest positions.
+ * Replay geography, including the recorded expansion, and verify forest positions.
  * Retain daily map snapshots for stable literary source fingerprints.
  * Append events and update owned Status, Turns, Summary and Turn lines. The CLI
  * saves the output; this module neither writes files nor advances the world.
@@ -13,8 +13,9 @@
 import { FIRST_FOREST_TILE } from './world.ts';
 import type { Cell, World, WorldEvent } from './world.ts';
 import { forestFrontier } from './forest.ts';
-import { activateTectonics, movePlates, plateDirection } from './tectonics.ts';
+import { activateTectonics, movePlates, plateDirection, tectonicsAtTurn } from './tectonics.ts';
 import type { PlateEvent } from './tectonics.ts';
+import { expandWorld } from './world-expansion.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const turnLine = /^Turns: (\d+) → (\d+) \((\d+) manual, (\d+) automatic\)\.$/m;
@@ -31,7 +32,7 @@ export function eventText(event: WorldEvent): string {
 
 /** Describe a whole-plate move or a blocked attempt without calling it growth. */
 export function plateEventText(world: World, event: PlateEvent): string {
-  const plate = world.tectonics!.plates.find(value => value.id === event.plate)!;
+  const plate = tectonicsAtTurn(world, event.turn)!.plates.find(value => value.id === event.plate)!;
   const result = event.outcome === 'moved' ? `moved one cell ${plateDirection(plate.direction).split(' ')[0]}`
     : event.outcome === 'blocked-edge' ? 'stopped at the map edge' : 'stopped at a land collision';
   return `Tectonics: turn ${event.turn}; plate ${event.plate + 1}; ${result}.`;
@@ -41,6 +42,12 @@ export function plateEventText(world: World, event: PlateEvent): string {
 export function tectonicActivationText(world: World): string {
   const state = world.tectonics!;
   return `Tectonics activated: after turn ${state.origin.turn}; at ${state.activatedAt}; model ${state.model}. Three rigid plates carry land, forest and seafloor; each attempts one cell every 20 turns.`;
+}
+
+/** Record the creator's enlargement and new land without adding a simulation turn. */
+export function worldExpansionText(world: World): string {
+  const { before, at } = world.expansion!;
+  return `World expanded: after turn ${before.turn}; at ${at}; board ${before.grid[0].length} by ${before.grid.length} to ${before.grid[0].length * 2} by ${before.grid.length * 2}. The First God united the three existing plates into one east-moving Western Plate and created a differently shaped, barren 19-cell island to the east on a west-moving Eastern Plate. The existing 19 land cells and First Forest were preserved in place. No turns or forest growth were added; the movement clock continues.`;
 }
 
 interface ChronicleDay {
@@ -58,6 +65,9 @@ interface ChronicleDay {
   forestAfter: number;
   tectonicsActive: boolean;
   activation: boolean;
+  expansion: boolean;
+  expansionActive: boolean;
+  plateCount: number;
 }
 
 /**
@@ -94,12 +104,30 @@ export function readChronicle(world: World, markdown: string) {
   let automaticTotal = 0;
   const events: WorldEvent[] = [];
   const origin = world.tectonics?.origin ?? world;
-  const replay = structuredClone(origin);
+  let replay = structuredClone(origin);
   replay.turn = 0;
   replay.forest = [];
   // Plate history is replayed from its immutable starting map, not today's grid.
-  if (world.tectonics) replay.tectonics = activateTectonics(origin, world.tectonics.activatedAt).tectonics;
+  if (world.tectonics) {
+    replay.tectonics = activateTectonics(origin, world.tectonics.activatedAt).tectonics;
+    replay.version = 3;
+  }
   const activationDay = world.tectonics ? calendarDay(world, new Date(world.tectonics.activatedAt)) : Infinity;
+  const expansionDay = world.expansion ? calendarDay(world, new Date(world.expansion.at)) : Infinity;
+  let expansionApplied = false;
+  /** Apply the preserved intervention only after its real turn and on its recorded day. */
+  const applyExpansion = (day: number) => {
+    const expansion = world.expansion;
+    if (!expansion || expansionApplied || day !== expansionDay || replay.turn !== expansion.before.turn) return;
+    const before = expansion.before;
+    if (JSON.stringify(replay.grid) !== JSON.stringify(before.grid) ||
+        JSON.stringify(replay.forest) !== JSON.stringify(before.forest) ||
+        JSON.stringify(replay.tectonics) !== JSON.stringify(before.tectonics)) {
+      throw new Error('The expansion snapshot disagrees with its preceding history.');
+    }
+    replay = expandWorld(before, expansion.at);
+    expansionApplied = true;
+  };
   const allPlateEvents: PlateEvent[] = [];
   const days: ChronicleDay[] = sections.map((text, day) => {
     if (text.split('\n')[0] !== dayHeading(world, day)) {
@@ -137,6 +165,7 @@ export function readChronicle(world: World, markdown: string) {
     const forestBefore = replay.forest.length;
     const plateEvents: PlateEvent[] = [];
     const byTurn = new Map(dayEvents.map(event => [event.turn, event]));
+    applyExpansion(day);
     while (replay.turn < end) {
       replay.turn++;
       if (replay.tectonics && replay.turn > origin.turn) plateEvents.push(...movePlates(replay));
@@ -153,25 +182,35 @@ export function readChronicle(world: World, markdown: string) {
       if (world.tectonics && replay.turn === origin.turn && JSON.stringify(replay.forest) !== JSON.stringify(origin.forest)) {
         throw new Error('The plate origin disagrees with the earlier biological history.');
       }
+      applyExpansion(day);
     }
     const activation = day === activationDay;
     if ((day < activationDay && end > (world.tectonics?.origin.turn ?? Infinity)) ||
         (activation && (origin.turn < start || origin.turn > end))) throw new Error('Plate activation is outside its recorded day.');
+    const expansion = day === expansionDay;
+    if ((day < expansionDay && end > (world.expansion?.before.turn ?? Infinity)) ||
+        (expansion && (world.expansion!.before.turn < start || world.expansion!.before.turn > end))) {
+      throw new Error('World expansion is outside its recorded day.');
+    }
     const lines = text.split('\n');
     if (JSON.stringify(lines.filter(line => line.startsWith('Tectonics:'))) !==
         JSON.stringify(plateEvents.map(event => plateEventText(world, event))) ||
         JSON.stringify(lines.filter(line => line.startsWith('Tectonics activated:'))) !==
         JSON.stringify(activation ? [tectonicActivationText(world)] : [])) throw new Error('Tectonic events and the saved plate history disagree.');
+    if (JSON.stringify(lines.filter(line => line.startsWith('World expanded:'))) !==
+        JSON.stringify(expansion ? [worldExpansionText(world)] : [])) throw new Error('World expansion and its recorded intervention disagree.');
     allPlateEvents.push(...plateEvents);
     return { day, text, start, end, manual, automatic, events: dayEvents, plateEvents, gridBefore,
       gridAfter: structuredClone(replay.grid), forestBefore, forestAfter: replay.forest.length,
-      tectonicsActive: day >= activationDay, activation };
+      tectonicsActive: day >= activationDay, activation, expansion, expansionActive: expansionApplied,
+      plateCount: replay.tectonics?.plates.length ?? 0 };
   });
   if (previousTurn !== world.turn || automaticTotal !== world.scheduledTurns) {
     throw new Error('World and Chronicle disagree. Stop and review the last committed canonical state; do not rewind outcomes.');
   }
   if (JSON.stringify(replay.forest) !== JSON.stringify(world.forest)) throw new Error('Forest and Chronicle events disagree. Review canonical history.');
-  if (JSON.stringify(replay.grid) !== JSON.stringify(world.grid) || (world.tectonics &&
+  if (expansionApplied !== !!world.expansion || JSON.stringify(replay.expansion) !== JSON.stringify(world.expansion) ||
+      JSON.stringify(replay.grid) !== JSON.stringify(world.grid) || (world.tectonics &&
       (activationDay >= days.length || JSON.stringify(replay.tectonics) !== JSON.stringify(world.tectonics)))) {
     throw new Error('Geography and Chronicle events disagree. Review canonical history.');
   }
@@ -189,7 +228,7 @@ export function updateChronicle(
   now: Date,
   advancement: { mode: 'manual' | 'automatic'; turns: number } = { mode: 'manual', turns: 0 },
   events: WorldEvent[] = [],
-  geology: { plateEvents?: PlateEvent[]; activated?: World } = {},
+  geology: { plateEvents?: PlateEvent[]; activated?: World; expanded?: World } = {},
 ): string {
   const { introduction, days } = readChronicle(world, markdown);
   const today = calendarDay(world, now);
@@ -205,7 +244,8 @@ export function updateChronicle(
     days.push({
       day, start, end: start, manual: 0, automatic: 0, events: [], plateEvents: [],
       gridBefore: world.grid, gridAfter: world.grid, forestBefore: world.forest.length, forestAfter: world.forest.length,
-      tectonicsActive: !!world.tectonics, activation: false,
+      tectonicsActive: !!world.tectonics, activation: false, expansion: false,
+      expansionActive: !!world.expansion, plateCount: world.tectonics?.plates.length ?? 0,
       text: `${dayHeading(world, day)}\n\nStatus: In progress.\nTurns: ${start} → ${start} (0 manual, 0 automatic).\nSummary: No turns recorded so far. The land and ocean are unchanged.\nTurn: ${start}.\n`,
     });
   }
@@ -221,6 +261,12 @@ export function updateChronicle(
     current.tectonicsActive = true;
     current.text = current.text.trimEnd() + '\n\n' + tectonicActivationText(geology.activated) + '\n';
   }
+  if (geology.expanded) {
+    current.expansion = true;
+    current.expansionActive = true;
+    current.plateCount = geology.expanded.tectonics!.plates.length;
+    current.text = current.text.trimEnd() + '\n\n' + worldExpansionText(geology.expanded) + '\n';
+  }
   const entries = days.map(entry => {
     const complete = entry.day < today;
     // Once closed, a past entry's words and outcomes are never regenerated.
@@ -233,7 +279,10 @@ export function updateChronicle(
     const life = entry.events.length === 0 ? (entry.end > 0 ? ' No forest expansion was recorded.' : '')
       : ` ${entry.events.some(event => event.kind === 'planting') ? 'The First God planted one forest tile. ' : ''}${growth} natural expansions recorded.`;
     const moved = entry.plateEvents.filter(event => event.outcome === 'moved').length;
-    const geography = moved ? `${moved} plate movements recorded; forests traveled with their land.`
+    const movement = `${moved} plate movements recorded; forests traveled with their land.`;
+    const geography = entry.expansion
+      ? `The First God enlarged the world, united the western plates and created a barren eastern island.${moved ? ` ${movement}` : ''}`
+      : moved ? movement
       : `The land and ocean ${complete ? 'remained' : 'are'} unchanged.`;
     const geologySummary = `${entry.activation ? ' Simple tectonics was activated.' : ''}${entry.plateEvents.length > moved ? ` ${entry.plateEvents.length - moved} plate moves were blocked.` : ''}`;
     // Keep authored story paragraphs and event lines intact.

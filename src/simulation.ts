@@ -6,7 +6,7 @@
  *
  * Technical role:
  * Process each turn in order using the persisted biological RNG and, in
- * version 3, deterministic rigid-plates-v1 movement. Scheduling counts New York date changes after
+ * versions 3 and 4, deterministic rigid-plates-v1 movement. Count New York dates after
  * explicit activation, independently of manual turns. Never saves files.
  */
 import { FIRST_FOREST_TILE, validateWorld } from './world.ts';
@@ -19,7 +19,7 @@ import type { PlateEvent } from './tectonics.ts';
 /**
  * Calculate the requested turns on a copy: plant at Turn 1, then try natural
  * growth on later turns, after any due plate step. Return both event streams
- * for version 3 without saving files; version 2 retains its original behavior.
+ * for tectonic worlds without saving files; version 2 retains its original behavior.
  */
 export function advanceWorld(world: World, turns: number): { world: World; events: WorldEvent[]; plateEvents?: PlateEvent[] } {
   if (!Number.isSafeInteger(turns) || turns < 0 || !Number.isSafeInteger(world.turn + turns)) {

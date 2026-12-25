@@ -23,7 +23,7 @@ import { calendarDay } from '../src/technical-chronicle.ts';
 import { validateWorld } from '../src/world.ts';
 import { appendEntry, assertLiteraryContinues, dayId, factPackets, HASH, narrationHash as draftHash, normalized, quietNarration, sha256, validatedLiterary, validateNarration, validateNarrationShape } from '../src/literary-chronicle.ts';
 import type { FactPacket, LiteraryEntry, Narration } from '../src/literary-chronicle.ts';
-import { MAX_REQUEST_USD, MONTHLY_REQUEST_LIMIT, NarratorApiError, NarratorDraftError, requestCostCeiling, requestNarration } from './openai-narrator.ts';
+import { MAX_REQUEST_USD, MONTHLY_REQUEST_LIMIT, NarratorApiError, NarratorDraftError, NarratorRequestError, requestCostCeiling, requestNarration } from './openai-narrator.ts';
 import type { NarratorConfig } from './openai-narrator.ts';
 
 export const SKILL_PATH = 'skills/clio-chronicler/SKILL.md';
@@ -282,9 +282,9 @@ export async function prepareNarration(directory: string, config: NarratorConfig
     }
     let ceiling: number;
     try { ceiling = requestCostCeiling(packet, data.skill, config, preview ? 'preview' : 'complete'); }
-    catch {
+    catch (error) {
       unavailable();
-      warnings.push('Request bounds prevent narration. No API call was made.');
+      warnings.push(`Request bounds prevent narration. ${error instanceof NarratorRequestError ? error.message + ' ' : ''}No API call was made.`);
       return { reservation: null, quietCount, warnings };
     }
     if (thisMonth.length >= MONTHLY_REQUEST_LIMIT || thisMonth.reduce((total, attempt) => total + attempt.cost_ceiling_usd, 0) + ceiling > config.monthlyUsd) {

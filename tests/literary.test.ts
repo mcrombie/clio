@@ -21,7 +21,7 @@ import { advanceFiles, readWorldFiles } from '../scripts/advance.ts';
 import { acceptDraft, EDITORIAL_PATH, generateReserved, LITERARY_PATH, prepareNarration, publishAutomatic, publishManual, readNarrationFiles, recordNarrationFailure, SKILL_PATH, STATE_PATH } from '../scripts/narration-store.ts';
 import { publicNarrationStatus } from '../scripts/narration-status.ts';
 import { dryRun, previewDayZero } from '../scripts/narrate.ts';
-import { MAX_OUTPUT_TOKENS, NarratorDraftError, narratorConfig, requestCostCeiling, requestNarration, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
+import { MAX_OUTPUT_TOKENS, MAX_REQUEST_BYTES, NarratorDraftError, narratorConfig, requestCostCeiling, requestNarration, responseRequest, VERIFIED_MODEL } from '../scripts/openai-narrator.ts';
 import { appendEntry, assertLiteraryContinues, factPackets, LEGACY_LITERARY_HEADER, LITERARY_HEADER, quietNarration, readLiterary, validateNarration } from '../src/literary-chronicle.ts';
 import type { FactPacket, Narration } from '../src/literary-chronicle.ts';
 import { pairedDays, renderChroniclePairs } from '../src/chronicle-view.ts';
@@ -435,9 +435,27 @@ test('monthly budget and request-size limits prevent unbounded backlog spending'
   assert.equal(capped.reservation, null);
   assert.match(capped.warnings[0], /budget/);
   const data = await readNarrationFiles(directory);
-  assert.throws(() => requestCostCeiling(data.packets[0], 'x'.repeat(30_000), config), /bound/);
+  assert.throws(() => requestCostCeiling(data.packets[0], 'x'.repeat(MAX_REQUEST_BYTES), config), /bytes.*limit/);
   assert.throws(() => narratorConfig({ CLIO_NARRATOR_MODEL: 'unpriced-model' }), /price/);
   assert.throws(() => narratorConfig({ CLIO_NARRATOR_MONTHLY_USD: '-1' }), /budget/);
+});
+
+test('the real Day 7 record fits the resized request limit without weakening spending or size checks', async t => {
+  const ledger = JSON.parse(readFileSync(new URL('../data/narration-state.json', import.meta.url), 'utf8'));
+  const attempt = ledger.attempts.find((value: { packet: FactPacket }) => value.packet.day_id === '2026-12-24@America/New_York');
+  assert.ok(attempt, 'Retain the actual failed request as regression evidence.');
+  const skill = readFileSync(new URL('../skills/clio-chronicler/SKILL.md', import.meta.url), 'utf8');
+  const bytes = Buffer.byteLength(JSON.stringify(responseRequest(attempt.packet, skill, config.model)));
+  assert.ok(bytes > 24_576); assert.ok(bytes <= MAX_REQUEST_BYTES);
+  assert.ok(requestCostCeiling(attempt.packet, skill, config) < 1);
+  const data = await readNarrationFiles(fixture(t));
+  const packet = data.packets[0];
+  const overhead = Buffer.byteLength(JSON.stringify(responseRequest(packet, '', config.model)));
+  const exact = 'x'.repeat(MAX_REQUEST_BYTES - overhead);
+  assert.ok(requestCostCeiling(packet, exact, config) < 1);
+  assert.throws(() => requestCostCeiling(packet, exact + 'x', config), /bytes.*limit/);
+  assert.throws(() => requestCostCeiling(packet, '', { ...config, outputUsdPerMillion: 100 }), /\$1 ceiling/);
+  assert.throws(() => requestCostCeiling({ ...packet, events: Array.from({ length: 33 }, () => packet.events[0]) }, '', config), /33 events.*32 events/);
 });
 
 test('quiet backlog is limited to five accepted dates per run and never consumes requests', async t => {
