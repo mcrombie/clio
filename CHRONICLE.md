@@ -150,9 +150,9 @@ World expanded: after turn 309; at 2026-12-25T13:47:37.962Z; board 24 by 14 to 4
 ## Day 9 — December 26, 2026
 
 Status: In progress.
-Turns: 309 → 503 (193 manual, 1 automatic).
-Summary: 194 turns recorded so far. 20 plate movements recorded; forests traveled with their land. No forest expansion was recorded. Elevation was enabled.
-Turn: 503.
+Turns: 309 → 523 (213 manual, 1 automatic).
+Summary: 214 turns recorded so far. 20 plate movements recorded; forests traveled with their land. No forest expansion was recorded. 2 plate moves were blocked. Elevation was enabled. 3 land-cell height increases recorded.
+Turn: 523.
 
 Tectonics: turn 323; plate 1; moved one cell east.
 Tectonics: turn 323; plate 2; moved one cell west.
@@ -185,3 +185,8 @@ Tectonics: turn 503; plate 1; moved one cell east.
 Tectonics: turn 503; plate 2; moved one cell west.
 
 Elevation activated: after turn 503; at 2026-12-26T21:47:20.195Z; model boundary-uplift-v1. Water starts at 0 and land at 1. Touching land on plates blocked by collision rises one level per plate step, to hills (2) then mountains (3). Heights travel with land; no land, life or turns are added.
+
+Tectonics: turn 523; plate 1; stopped at a land collision.
+Tectonics: turn 523; plate 2; stopped at a land collision.
+
+Elevation: turn 523; cell (4, 23) 1 to 2; cell (5, 23) 1 to 2; cell (5, 24) 1 to 2.
