@@ -1,9 +1,9 @@
 {
   "version": 5,
   "createdAt": "2026-12-17T00:00:00.000Z",
-  "turn": 527,
+  "turn": 528,
   "scheduledTurns": 9,
-  "lastAdvancedAt": "2026-12-26T21:47:24.226Z",
+  "lastAdvancedAt": "2026-12-26T21:47:24.965Z",
   "calendar": {
     "dayZero": "2026-12-17",
     "timeZone": "America/New_York"
@@ -1490,7 +1490,7 @@
   ],
   "rng": {
     "seed": 20261217,
-    "state": 4102653597
+    "state": 1326633648
   },
   "automationStartedAt": "2026-12-17T20:34:05.466Z",
   "tectonics": {
@@ -3332,7 +3332,7 @@
         1
       ]
     ],
-    "progress": 4,
+    "progress": 5,
     "lastStep": [
       {
         "turn": 523,
