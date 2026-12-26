@@ -150,9 +150,9 @@ World expanded: after turn 309; at 2026-12-25T13:47:37.962Z; board 24 by 14 to 4
 ## Day 9 — December 26, 2026
 
 Status: In progress.
-Turns: 309 → 538 (228 manual, 1 automatic).
-Summary: 229 turns recorded so far. 20 plate movements recorded; forests traveled with their land. No forest expansion was recorded. 2 plate moves were blocked. Elevation was enabled. 3 land-cell height increases recorded.
-Turn: 538.
+Turns: 309 → 539 (229 manual, 1 automatic).
+Summary: 230 turns recorded so far. 20 plate movements recorded; forests traveled with their land. 1 natural expansions recorded. 2 plate moves were blocked. Elevation was enabled. 3 land-cell height increases recorded.
+Turn: 539.
 
 Tectonics: turn 323; plate 1; moved one cell east.
 Tectonics: turn 323; plate 2; moved one cell west.
@@ -190,3 +190,5 @@ Tectonics: turn 523; plate 1; stopped at a land collision.
 Tectonics: turn 523; plate 2; stopped at a land collision.
 
 Elevation: turn 523; cell (4, 23) 1 to 2; cell (5, 23) 1 to 2; cell (5, 24) 1 to 2.
+
+Event: natural growth; turn 539; cell (5, 24). The First Forest expanded onto new land.
