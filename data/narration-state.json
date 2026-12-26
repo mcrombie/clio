@@ -1042,9 +1042,16 @@
       "skill_hash": "025a24d716326c00e611209569ba2f9d8694299ca960e59b4dc191b6f0a6c093",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.837312,
-      "status": "reserved",
-      "draft": null,
-      "draft_hash": null
+      "status": "draft",
+      "draft": {
+        "day_id": "2026-12-25@America/New_York",
+        "title": "The Second Island",
+        "prose": "Clio had one island, and the First Forest covered it all. The First God doubled the length and breadth of the world and made a second island. Where there had been three plates, there were now two.\n\nThe old island and its forest remained in place. The new island was equal to the old in extent, but wholly barren.",
+        "cited_event_ids": [
+          "event-9c1008f484dceb87b6398bad26f2409717c34c1d7eed822f66627855713affe2"
+        ]
+      },
+      "draft_hash": "d7489731e5712e267afc2158cecc1b65075b0d4866d44f2b62cf5071bc70884b"
     }
   ]
 }
