@@ -44,6 +44,23 @@ figure { margin: 0; max-width: 1080px; }
 #world-grid > span { aspect-ratio: 1; position: relative; }
 .water { background: var(--water); }
 .land { background: var(--land); }
+.hills { background: #b9783e; }
+.mountains { background: #b4bdc8; }
+.height-marker { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; color: #fff3d9; text-shadow: 0 1px 2px #101820; font-size: clamp(0.35rem, 1.2vw, 0.85rem); line-height: 1; }
+.history-controls { border: 1px solid var(--border); padding: 16px; margin-bottom: 20px; border-radius: 6px; }
+.history-heading, .history-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.history-heading { justify-content: space-between; }
+.history-heading h2 { margin: 0; }
+#history-position { margin: 8px 0; }
+#history-slider { width: 100%; margin: 8px 0 16px; accent-color: var(--link); cursor: pointer; }
+.history-navigation select { flex: 1; min-width: 150px; max-width: 100%; }
+.history-note { color: var(--muted); font-size: 0.85rem; margin-bottom: 0; }
+button, select { font: inherit; color: var(--text); background: #1c2b37; border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:hover:enabled { border-color: var(--link); }
+button:focus-visible, select:focus-visible, #history-slider:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .forest { position: relative; }
 .forest::after { content: ''; position: absolute; inset: 16%; background: var(--forest); }
 .show-plates > span::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border: 0 solid var(--plate-color); }

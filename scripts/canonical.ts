@@ -17,6 +17,7 @@ import { readChronicle } from '../src/technical-chronicle.ts';
 import { advanceWorld } from '../src/simulation.ts';
 import { activateTectonics } from '../src/tectonics.ts';
 import { expandWorld } from '../src/world-expansion.ts';
+import { enableElevation } from '../src/elevation.ts';
 
 /**
  * Check that a proposed saved world follows the earlier one under the same
@@ -38,17 +39,21 @@ export function assertHistoryContinues(before: World, beforeText: string, after:
   if (!newHistory.introduction.trimEnd().startsWith(oldHistory.introduction.trimEnd())) fail();
   const activating = before.version === 2 && after.version === 3;
   const expanding = before.version === 3 && after.version === 4;
-  if ((activating || expanding) && (before.turn !== after.turn || before.scheduledTurns !== after.scheduledTurns ||
+  const elevating = before.version === 4 && after.version === 5;
+  if ((activating || expanding || elevating) && (before.turn !== after.turn || before.scheduledTurns !== after.scheduledTurns ||
       before.automationStartedAt !== after.automationStartedAt)) fail();
   const replay = activating
     ? { world: activateTectonics(before, after.tectonics!.activatedAt), events: [], plateEvents: [] }
     : expanding ? { world: expandWorld(before, after.expansion!.at), events: [], plateEvents: [] }
+    : elevating ? { world: enableElevation(before, after.elevation!.activatedAt), events: [], plateEvents: [], elevationEvents: [] }
     : advanceWorld(before, after.turn - before.turn);
   if (replay.world.version !== after.version || !isDeepStrictEqual(replay.world.expansion, after.expansion) ||
+      !isDeepStrictEqual(replay.world.elevation, after.elevation) ||
       !isDeepStrictEqual(replay.world.forest, after.forest) || !isDeepStrictEqual(replay.world.rng, after.rng) ||
       !isDeepStrictEqual(replay.world.grid, after.grid) || !isDeepStrictEqual(replay.world.tectonics, after.tectonics) ||
       !isDeepStrictEqual([...oldHistory.events, ...replay.events], newHistory.events) ||
-      !isDeepStrictEqual([...oldHistory.plateEvents, ...(replay.plateEvents ?? [])], newHistory.plateEvents)) fail();
+      !isDeepStrictEqual([...oldHistory.plateEvents, ...(replay.plateEvents ?? [])], newHistory.plateEvents) ||
+      !isDeepStrictEqual([...oldHistory.elevationEvents, ...('elevationEvents' in replay ? replay.elevationEvents ?? [] : [])], newHistory.elevationEvents)) fail();
   /** Separate authored paragraphs from the daily fields managed by the updater. */
   const story = (text: string) => text.split('\n').filter(line => !/^(?:Status:|Turns:|Summary:|Turn:|Event:)/.test(line)).join('\n').trimEnd();
   for (const oldDay of oldHistory.days) {

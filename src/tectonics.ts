@@ -1,13 +1,14 @@
 /*
  * Plain language:
- * Carry islands, forests and seafloor on three slowly moving plates. Land
+ * Carry islands, forests and seafloor on slowly moving plates. Land
  * keeps its shape: a collision or the edge of the map stops the whole plate.
  *
  * Technical role:
  * Rigid-plates-v1 accumulates integer twentieths of a cell, resolves all land
  * proposals together, then remaps crust. Ocean overlaps favor the lower plate
  * ID; exposed gaps become water assigned to the nearest surviving crust cell.
- * This bounded, flat toy model has no elevation, subduction or random draws.
+ * This bounded toy model transports any enabled heights. The separate elevation
+ * rule handles uplift; movement has no subduction or random draws.
  */
 import type { Cell, Coordinate, World } from './world.ts';
 
@@ -142,6 +143,7 @@ export function movePlates(world: World): PlateEvent[] {
     for (const id of collisions) block(id, 'blocked-collision');
   }
   const grid: Cell[][] = world.grid.map(row => row.map(() => 0));
+  const heights = world.elevation?.heights.map(row => row.map(() => 0 as import('./elevation.ts').Height));
   const owners = world.grid.map(row => row.map(() => -1));
   for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) {
     const owner = state.owners[r][c];
@@ -151,6 +153,7 @@ export function movePlates(world: World): PlateEvent[] {
     if (owners[nr][nc] === -1 || cell > grid[nr][nc] ||
         (cell === grid[nr][nc] && owner < owners[nr][nc])) {
       grid[nr][nc] = cell; owners[nr][nc] = owner;
+      if (heights) heights[nr][nc] = world.elevation!.heights[r][c];
     }
   }
   const crust: { r: number; c: number; owner: number }[] = [];
@@ -168,6 +171,7 @@ export function movePlates(world: World): PlateEvent[] {
   }
   world.forest = world.forest.map(at => destination(at, state.owners[at[0]][at[1]]));
   world.grid = grid;
+  if (heights) world.elevation!.heights = heights;
   state.owners = owners;
   state.lastStep = [...state.plates].sort((a, b) => a.id - b.id).map(plate => ({
     turn: world.turn, plate: plate.id, outcome: blocked.get(plate.id) ?? 'moved',

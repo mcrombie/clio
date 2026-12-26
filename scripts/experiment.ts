@@ -26,11 +26,15 @@ export function runExperiment(world: World, turns: number, seed?: number) {
     copy.rng = { seed, state: seed };
     // This is a synthetic fork, never a canonical migration or historical source.
     // Keep the copy's origin seed consistent with its experimental seed too.
-    if (copy.tectonics) copy.tectonics.origin.rng.seed = seed;
-    if (copy.expansion) {
-      copy.expansion.before.rng.seed = seed;
-      copy.expansion.before.tectonics!.origin.rng.seed = seed;
-    }
+    /** Keep only this disposable fork?s preserved predecessor seeds consistent. */
+    const reseedSnapshot = (snapshot: World): void => {
+      snapshot.rng.seed = seed;
+      if (snapshot.turn === 0) snapshot.rng.state = seed;
+      if (snapshot.tectonics) reseedSnapshot(snapshot.tectonics.origin);
+      if (snapshot.expansion) reseedSnapshot(snapshot.expansion.before);
+      if (snapshot.elevation) reseedSnapshot(snapshot.elevation.before);
+    };
+    reseedSnapshot(copy);
   }
   const result = advanceWorld(copy, turns);
   const landTiles = copy.grid.reduce((sum, row) => sum + row.filter(cell => cell === 1).length, 0);
@@ -42,6 +46,7 @@ export function runExperiment(world: World, turns: number, seed?: number) {
       landCoveragePercent: Number((100 * result.world.forest.length / landTiles).toFixed(2)),
       events: result.events,
       ...(result.plateEvents ? { plateEvents: result.plateEvents } : {}),
+      ...(result.elevationEvents ? { elevationEvents: result.elevationEvents } : {}),
     },
   };
 }

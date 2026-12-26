@@ -6,7 +6,7 @@
  * Technical role:
  * Define Cell and World, and narrow unknown JSON to World with validateWorld.
  * Validate geography, forest coordinates, RNG, counters, dates and activation.
- * Versions 3 and 4 preserve the worlds before plate activation and expansion.
+ * Versions 3?5 preserve the worlds before plate activation, expansion and elevation.
  * An explicit version-1 Day Zero migration adds empty life and a fixed seed;
  * it refuses an already advanced legacy world instead of inventing its history.
  */
@@ -15,6 +15,8 @@ import { initialPlates, PLATE_MODEL, PLATE_PERIOD } from './tectonics.ts';
 import type { Tectonics } from './tectonics.ts';
 import { expansionLayout } from './world-expansion.ts';
 import { countIslands } from './worldcraft.ts';
+import { ELEVATION_MODEL } from './elevation.ts';
+import type { Elevation } from './elevation.ts';
 
 // A cell is deliberately just water (0) or land (1).
 export type Cell = 0 | 1;
@@ -24,7 +26,7 @@ export const FIRST_FOREST_TILE: Readonly<Coordinate> = [3, 3];
 export const FOUNDING_SEED = 20261217;
 
 export interface World {
-  version: 2 | 3 | 4;
+  version: 2 | 3 | 4 | 5;
   createdAt: string;
   turn: number;
   scheduledTurns: number;
@@ -37,6 +39,8 @@ export interface World {
   tectonics?: Tectonics;
   /** The creator's enlargement retains the exact world before the intervention. */
   expansion?: { at: string; before: World };
+  /** Heights begin at their own recorded intervention, never in past worlds. */
+  elevation?: Elevation;
 }
 
 /** Check that a value is a real date written in the exact UTC format Clio saves. */
@@ -55,9 +59,10 @@ export function validateWorld(value: unknown): asserts value is World {
     throw new Error('World state must be an object.');
   }
   const world = value as Record<string, unknown>;
-  if (world.version !== 2 && world.version !== 3 && world.version !== 4) throw new Error('Expected world version 2, 3 or 4. Use the explicit Day Zero migration for version 1.');
+  if (world.version !== 2 && world.version !== 3 && world.version !== 4 && world.version !== 5) throw new Error('Expected world version 2, 3, 4 or 5. Use the explicit Day Zero migration for version 1.');
   if (world.version === 2 && 'tectonics' in world) throw new Error('Version 2 cannot contain tectonic state.');
-  if (world.version !== 4 && 'expansion' in world) throw new Error('Only version 4 can contain a world expansion.');
+  if ((world.version as number) < 4 && 'expansion' in world) throw new Error('Only versions 4 and 5 can contain a world expansion.');
+  if (world.version !== 5 && 'elevation' in world) throw new Error('Only version 5 can contain elevation.');
   if (!isTimestamp(world.createdAt)) throw new Error('createdAt must be a UTC ISO timestamp.');
   const calendar = world.calendar as Record<string, unknown> | undefined;
   if (!calendar || typeof calendar !== 'object' || typeof calendar.dayZero !== 'string' ||
@@ -108,7 +113,30 @@ export function validateWorld(value: unknown): asserts value is World {
     throw new Error('automationStartedAt must be null or a UTC timestamp at or after creation.');
   }
   if (world.automationStartedAt === null && world.scheduledTurns !== 0) throw new Error('Automatic turns require an activation anchor.');
-  if (world.version === 3 || world.version === 4) validateTectonics(world as unknown as World);
+  if ((world.version as number) >= 3) validateTectonics(world as unknown as World);
+  if (world.version === 5) validateElevation(world as unknown as World);
+}
+
+/** Check the preserved predecessor and require water at zero and land at heights 1–3. */
+function validateElevation(world: World): void {
+  const state = world.elevation;
+  if (!state || state.model !== ELEVATION_MODEL || state.before?.version !== 4 || !isTimestamp(state.activatedAt)) {
+    throw new Error('Elevation needs its version-4 predecessor, model and activation timestamp.');
+  }
+  validateWorld(state.before);
+  const before = state.before;
+  if (state.activatedAt < (before.lastAdvancedAt ?? before.createdAt) || state.activatedAt < before.expansion!.at ||
+      before.turn > world.turn || before.scheduledTurns > world.scheduledTurns || before.forest.length > world.forest.length ||
+      before.createdAt !== world.createdAt || JSON.stringify(before.calendar) !== JSON.stringify(world.calendar) ||
+      before.rng.seed !== world.rng.seed || before.automationStartedAt !== world.automationStartedAt ||
+      JSON.stringify(before.expansion) !== JSON.stringify(world.expansion) ||
+      JSON.stringify(before.tectonics!.origin) !== JSON.stringify(world.tectonics!.origin) ||
+      before.tectonics!.activatedAt !== world.tectonics!.activatedAt) throw new Error('Elevation must preserve its preceding world and timeline.');
+  if (!Array.isArray(state.heights) || state.heights.length !== world.grid.length ||
+      !state.heights.every((row, r) => Array.isArray(row) && row.length === world.grid[r].length &&
+        row.every((height, c) => world.grid[r][c] === 0 ? height === 0 : [1, 2, 3].includes(height)))) {
+    throw new Error('Elevation must match the map: water 0, lowland 1, hills 2, mountains 3.');
+  }
 }
 
 /** Check the preserved old world, plate ownership and exact saved motion clock. */
@@ -120,7 +148,7 @@ function validateTectonics(world: World): void {
   const origin = state.origin;
   let baseline = origin;
   let initial = { grid: origin.grid, ...initialPlates(origin.grid) };
-  if (world.version === 4) {
+  if (world.version >= 4) {
     const expansion = world.expansion;
     if (!expansion || !expansion.before || expansion.before.version !== 3 || !isTimestamp(expansion.at)) {
       throw new Error('Version 4 needs its exact version-3 predecessor and expansion timestamp.');
@@ -167,7 +195,7 @@ function validateTectonics(world: World): void {
 export function migrateDayZero(value: unknown): World {
   if (typeof value !== 'object' || value === null) throw new Error('Invalid migration input.');
   const old = value as Record<string, unknown>;
-  if (old.version === 2 || old.version === 3 || old.version === 4) { validateWorld(value); return structuredClone(value); }
+  if (old.version === 2 || old.version === 3 || old.version === 4 || old.version === 5) { validateWorld(value); return structuredClone(value); }
   if (old.version !== 1 || old.turn !== 0 || old.scheduledTurns !== 0 || old.lastAdvancedAt !== null) {
     throw new Error('Only an untouched version-1 Day Zero can migrate. Review existing history explicitly.');
   }

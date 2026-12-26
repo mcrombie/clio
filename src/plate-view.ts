@@ -7,17 +7,19 @@
  * Decorate existing grid cells and build accessible status cards. Boundaries,
  * arrows, movement details and plate tooltips appear only while toggled on.
  */
-import type { World } from './world.ts';
+import type { MapSnapshot } from './history.ts';
 import { PLATE_PERIOD, plateDirection } from './tectonics.ts';
 
 const colors = ['#f4c56b', '#c3a5ff', '#68ded0'];
 
 /** Add an optional plate overlay and readable movement progress to the saved map. */
-export function displayPlates(world: World, grid: HTMLElement, panel: HTMLElement, toggle: HTMLInputElement, details: HTMLElement): void {
+export function displayPlates(world: MapSnapshot, grid: HTMLElement, panel: HTMLElement, toggle: HTMLInputElement, details: HTMLElement): void {
+  details.replaceChildren();
+  toggle.onchange = null;
+  grid.classList.remove('show-plates');
   const state = world.tectonics;
   if (!state) { panel.hidden = true; return; }
   panel.hidden = false;
-  toggle.checked = false;
   const cells = Array.from(grid.children) as HTMLElement[];
   const originalTitles = cells.map(cell => cell.title);
   const plateTitles: string[] = [];
@@ -25,7 +27,7 @@ export function displayPlates(world: World, grid: HTMLElement, panel: HTMLElemen
   const nextTurn = world.turn + PLATE_PERIOD - state.progress;
   const summary = document.createElement('p');
   summary.className = 'plate-summary';
-  summary.textContent = `Current plates established after turn ${world.expansion?.before.turn ?? state.origin.turn}. ${state.progress} of ${PLATE_PERIOD} turns toward the next step; next attempt at turn ${nextTurn}. Forests travel with their land.`;
+  summary.textContent = `These plates were established after turn ${state.establishedTurn}. ${state.progress} of ${PLATE_PERIOD} turns toward the next step; next attempt at turn ${nextTurn}. Forests travel with their land.`;
   details.append(summary);
   const cards = document.createElement('div');
   cards.className = 'plate-cards';
@@ -71,6 +73,6 @@ export function displayPlates(world: World, grid: HTMLElement, panel: HTMLElemen
     details.hidden = !toggle.checked;
     cells.forEach((cell, index) => { cell.title = originalTitles[index] + (toggle.checked ? plateTitles[index] : ''); });
   };
-  toggle.addEventListener('change', show);
+  toggle.onchange = show;
   show();
 }

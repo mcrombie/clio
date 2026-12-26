@@ -48,7 +48,7 @@ function snapshotTime(world: World, chronicle: string): Date {
   // 17:00 UTC falls on this New York calendar date in both seasons.
   return new Date(Math.max(Date.parse(`${date}T17:00:00.000Z`),
     Date.parse(world.lastAdvancedAt ?? world.createdAt), Date.parse(world.tectonics?.activatedAt ?? world.createdAt),
-    Date.parse(world.expansion?.at ?? world.createdAt)));
+    Date.parse(world.expansion?.at ?? world.createdAt), Date.parse(world.elevation?.activatedAt ?? world.createdAt)));
 }
 
 test('activation preserves the exact prior snapshot, all counters and RNG, and cannot repeat', () => {
@@ -211,13 +211,13 @@ test('activation and later movement retain every accepted literary passage and l
   const moved = advanceWorld(active, 60);
   const later = new Date(activationTime.getTime() + 86_400_000);
   moved.world.lastAdvancedAt = later.toISOString();
-  const text = updateChronicle(active, activeText, later, { mode: 'manual', turns: 60 }, moved.events, { plateEvents: moved.plateEvents });
+  const text = updateChronicle(active, activeText, later, { mode: 'manual', turns: 60 }, moved.events, { plateEvents: moved.plateEvents, elevationEvents: moved.elevationEvents });
   assertHistoryContinues(active, activeText, moved.world, text);
   const packets = await factPackets(moved.world, text);
   for (const packet of original.filter(packet => packet.complete)) assert.deepEqual(packets[packet.day], packet);
   assert.deepEqual(await validatedLiterary(literary, packets), await validatedLiterary(literary, original));
   const day = packets.at(-1)!;
-  assert.equal(day.version, saved.expansion ? 3 : 2); assert.equal(day.geography.fixed, false);
+  assert.equal(day.version, saved.elevation ? 4 : saved.expansion ? 3 : 2); assert.equal(day.geography.fixed, false);
   assert.ok(day.events.some(event => event.kind === 'plate-motion'));
   assert.throws(() => readChronicle(moved.world, text.replace('moved one cell east', 'moved one cell west')), /Tectonic events/);
   const rewound = structuredClone(moved.world);
@@ -235,14 +235,14 @@ test('closed moving days keep their own maps and hashes after subsequent motion'
   }
   const move = (date: Date) => {
     const result = advanceWorld(world, 20);
-    text = updateChronicle(world, text, date, { mode: 'manual', turns: 20 }, result.events, { plateEvents: result.plateEvents });
+    text = updateChronicle(world, text, date, { mode: 'manual', turns: 20 }, result.events, { plateEvents: result.plateEvents, elevationEvents: result.elevationEvents });
     world = result.world;
   };
   move(activationTime);
   const tomorrow = new Date(activationTime.getTime() + 86_400_000);
   text = updateChronicle(world, text, tomorrow);
   const closed = (await factPackets(world, text)).at(-2)!;
-  assert.equal(closed.complete, true); assert.equal(closed.version, saved.expansion ? 3 : 2);
+  assert.equal(closed.complete, true); assert.equal(closed.version, saved.elevation ? 4 : saved.expansion ? 3 : 2);
   move(tomorrow);
   assert.deepEqual((await factPackets(world, text))[closed.day], closed);
   const hasMovement = closed.events.some(event => event.kind === 'plate-motion' && event.outcome === 'moved');
@@ -250,7 +250,7 @@ test('closed moving days keep their own maps and hashes after subsequent motion'
     prose: hasMovement ? 'The islands moved while their forests traveled with the land.' : 'The plates remained in place.',
     cited_event_ids: closed.events.map(event => event.id) };
   validateNarration(passage, closed);
-  assert.throws(() => validateNarration({ ...passage, prose: 'Mountains arose as the islands moved.' }, closed), /geological/);
+  assert.throws(() => validateNarration({ ...passage, prose: 'Volcanoes arose as the islands moved.' }, closed), /geological/);
 });
 
 test('historical checks survive future dates, every movement-counter value and permanently blocked plates', async () => {
@@ -268,7 +268,7 @@ test('historical checks survive future dates, every movement-counter value and p
     const turns = day === 1 ? 401 : 1;
     const next = advanceWorld(world, turns);
     next.world.lastAdvancedAt = date.toISOString();
-    const nextText = updateChronicle(world, text, date, { mode: 'manual', turns }, next.events, { plateEvents: next.plateEvents });
+    const nextText = updateChronicle(world, text, date, { mode: 'manual', turns }, next.events, { plateEvents: next.plateEvents, elevationEvents: next.elevationEvents });
     assertHistoryContinues(world, text, next.world, nextText);
     const changed = structuredClone(next.world);
     changed.tectonics!.progress = (changed.tectonics!.progress + 1) % PLATE_PERIOD;
