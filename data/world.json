@@ -1,9 +1,9 @@
 {
   "version": 4,
   "createdAt": "2026-12-17T00:00:00.000Z",
-  "turn": 309,
-  "scheduledTurns": 8,
-  "lastAdvancedAt": "2026-12-25T10:33:27.408Z",
+  "turn": 310,
+  "scheduledTurns": 9,
+  "lastAdvancedAt": "2026-12-26T09:59:23.728Z",
   "calendar": {
     "dayZero": "2026-12-17",
     "timeZone": "America/New_York"
@@ -3332,7 +3332,7 @@
         1
       ]
     ],
-    "progress": 6,
+    "progress": 7,
     "lastStep": []
   },
   "expansion": {
