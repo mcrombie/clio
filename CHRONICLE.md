@@ -150,9 +150,9 @@ World expanded: after turn 309; at 2026-12-25T13:47:37.962Z; board 24 by 14 to 4
 ## Day 9 — December 26, 2026
 
 Status: In progress.
-Turns: 309 → 383 (73 manual, 1 automatic).
-Summary: 74 turns recorded so far. 8 plate movements recorded; forests traveled with their land. No forest expansion was recorded.
-Turn: 383.
+Turns: 309 → 403 (93 manual, 1 automatic).
+Summary: 94 turns recorded so far. 10 plate movements recorded; forests traveled with their land. No forest expansion was recorded.
+Turn: 403.
 
 Tectonics: turn 323; plate 1; moved one cell east.
 Tectonics: turn 323; plate 2; moved one cell west.
@@ -165,3 +165,6 @@ Tectonics: turn 363; plate 2; moved one cell west.
 
 Tectonics: turn 383; plate 1; moved one cell east.
 Tectonics: turn 383; plate 2; moved one cell west.
+
+Tectonics: turn 403; plate 1; moved one cell east.
+Tectonics: turn 403; plate 2; moved one cell west.
