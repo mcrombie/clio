@@ -990,6 +990,61 @@
         ]
       },
       "draft_hash": "69e5bc3565f4f0f6f113d2fe65bbc4234be9d45e49699b53ce8ce7b121b8b4d5"
+    },
+    {
+      "id": "00e4f5a9-2e4f-4fea-a083-da7460c281b3",
+      "run_scope": "51931492916/1",
+      "budget_date": "2026-12-26",
+      "packet": {
+        "version": 3,
+        "day_id": "2026-12-25@America/New_York",
+        "day": 8,
+        "heading": "Day 8 — December 25, 2026",
+        "complete": true,
+        "start_turn": 308,
+        "end_turn": 309,
+        "manual_turns": 0,
+        "automatic_turns": 1,
+        "geography": {
+          "islands": 2,
+          "fixed": false,
+          "plate_model": "rigid-plates-v1",
+          "plate_count": 2,
+          "columns": 48,
+          "rows": 28,
+          "land_cells": 38
+        },
+        "forest_before": 19,
+        "forest_after": 19,
+        "events": [
+          {
+            "id": "event-9c1008f484dceb87b6398bad26f2409717c34c1d7eed822f66627855713affe2",
+            "kind": "world-expansion",
+            "turn": 309,
+            "creator": "First God",
+            "board_before": {
+              "columns": 24,
+              "rows": 14
+            },
+            "board_after": {
+              "columns": 48,
+              "rows": 28
+            },
+            "land_added": 19,
+            "added_land_barren": true,
+            "existing_land_preserved": 19,
+            "plates_before": 3,
+            "plates_after": 2
+          }
+        ],
+        "source_hash": "5986dc67e6cde870519c001d089268493c3d981bc8f0ca23520f84837bf6a7b6"
+      },
+      "skill_hash": "025a24d716326c00e611209569ba2f9d8694299ca960e59b4dc191b6f0a6c093",
+      "model": "gpt-6.3-astra",
+      "cost_ceiling_usd": 0.837312,
+      "status": "reserved",
+      "draft": null,
+      "draft_hash": null
     }
   ]
 }
