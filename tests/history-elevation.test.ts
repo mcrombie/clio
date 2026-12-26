@@ -157,6 +157,10 @@ test('elevation preserves published packets; the collision day fits narration bo
   assert.deepEqual(await validatedLiterary(literary, packets), await validatedLiterary(literary, original));
   const day = packets.at(-2)!;
   assert.equal(day.version, 4); assert.equal(day.complete, true); assert.equal(day.geography.islands, 1);
+  assert.equal(day.geography.islands_before, 2);
+  assert.deepEqual(day.geography.forest_by_plate_before, [
+    { plate: 1, name: 'Western Plate', forest_cells: 19 }, { plate: 2, name: 'Eastern Plate', forest_cells: 0 },
+  ]);
   assert.ok(day.geography.hill_cells! > 0); assert.equal(day.geography.mountain_cells, 0);
   const skill = readFileSync(join(directory, 'skills/clio-chronicler/SKILL.md'), 'utf8');
   assert.ok(requestCostCeiling(day, skill, narratorConfig({})) <= 1);
@@ -169,6 +173,13 @@ test('elevation preserves published packets; the collision day fits narration bo
   assert.throws(() => readChronicle(hills.world, hills.text.replace(/^Elevation:.*\n/m, '')), /Elevation/);
   const forged = structuredClone(start.world); const [r, c] = forged.forest[0]; forged.elevation!.heights[r][c] = 2;
   assert.throws(() => assertHistoryContinues(start.contact.world, start.contact.text, forged, start.text));
+  const crossing = advance(hills, 16);
+  const crossingPacket = (await factPackets(crossing.world, updateChronicle(crossing.world, crossing.text, tomorrow))).at(-2)!;
+  assert.equal(crossingPacket.end_turn, 539);
+  assert.deepEqual(crossingPacket.geography.forest_by_plate_after, [
+    { plate: 1, name: 'Western Plate', forest_cells: 19 }, { plate: 2, name: 'Eastern Plate', forest_cells: 1 },
+  ]);
+  assert.ok(requestCostCeiling(crossingPacket, skill, narratorConfig({})) <= 1);
 });
 
 test('canonical elevation saves once, requires a commit, and tomorrow adds exactly one automatic turn', t => {

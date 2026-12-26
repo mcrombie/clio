@@ -29,7 +29,10 @@ export interface FactPacket {
   automatic_turns: number;
   geography: { islands: number; fixed: boolean; plate_model?: string; plate_count?: number;
     columns?: number; rows?: number; land_cells?: number;
-    elevation_model?: string; lowland_cells?: number; hill_cells?: number; mountain_cells?: number };
+    elevation_model?: string; lowland_cells?: number; hill_cells?: number; mountain_cells?: number;
+    islands_before?: number;
+    forest_by_plate_before?: { plate: number; name: string; forest_cells: number }[];
+    forest_by_plate_after?: { plate: number; name: string; forest_cells: number }[] };
   forest_before: number;
   forest_after: number;
   events: { id: string; kind: 'planting' | 'growth' | 'plate-motion' | 'tectonic-activation' | 'world-expansion' | 'elevation-activation' | 'uplift'; turn: number;
@@ -137,6 +140,8 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
         ...(entry.expansionActive ? { columns: entry.gridAfter[0].length, rows: entry.gridAfter.length,
           land_cells: entry.gridAfter.flat().filter(cell => cell === 1).length } : {}),
         ...(entry.elevationActive ? { elevation_model: world.elevation!.model,
+          islands_before: countIslands({ grid: entry.gridBefore }),
+          forest_by_plate_before: entry.plateForestsBefore, forest_by_plate_after: entry.plateForestsAfter,
           lowland_cells: entry.heightsAfter!.flat().filter(height => height === 1).length,
           hill_cells: entry.heightsAfter!.flat().filter(height => height === 2).length,
           mountain_cells: entry.heightsAfter!.flat().filter(height => height === 3).length } : {}) },
@@ -148,7 +153,8 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
         : { version, day_id: id, calendar: world.calendar, grid_before: entry.gridBefore, grid_after: entry.gridAfter,
           plate_model: world.tectonics!.model, ...(version >= 3 ? { plate_count: entry.plateCount } : {}),
           ...(version === 4 ? { elevation_model: world.elevation!.model,
-            heights_before: entry.heightsBefore ?? null, heights_after: entry.heightsAfter } : {}),
+            heights_before: entry.heightsBefore ?? null, heights_after: entry.heightsAfter,
+            forest_by_plate_before: entry.plateForestsBefore ?? null, forest_by_plate_after: entry.plateForestsAfter } : {}),
           technical_record: entry.text.trimEnd() })),
     });
   }

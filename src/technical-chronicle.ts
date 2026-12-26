@@ -88,6 +88,18 @@ interface ChronicleDay {
   elevationEvents: ElevationEvent[];
   heightsBefore?: Height[][];
   heightsAfter?: Height[][];
+  plateForestsBefore?: PlateForestCount[];
+  plateForestsAfter?: PlateForestCount[];
+}
+
+interface PlateForestCount { plate: number; name: string; forest_cells: number }
+
+/** Count forest on each established western/eastern plate at this historical moment. */
+function plateForests(world: World): PlateForestCount[] | undefined {
+  if (!world.expansion || !world.tectonics) return undefined;
+  const state = world.tectonics;
+  return state.plates.map(plate => ({ plate: plate.id + 1, name: plate.name,
+    forest_cells: world.forest.filter(([r, c]) => state.owners[r][c] === plate.id).length }));
 }
 
 /**
@@ -215,6 +227,7 @@ export function readChronicle(world: World, markdown: string, includeHistory = f
     const gridBefore = structuredClone(replay.grid);
     const forestBefore = replay.forest.length;
     const heightsBefore = replay.elevation ? structuredClone(replay.elevation.heights) : undefined;
+    const plateForestsBefore = plateForests(replay);
     const plateEvents: PlateEvent[] = [];
     const elevationEvents: ElevationEvent[] = [];
     const byTurn = new Map(dayEvents.map(event => [event.turn, event]));
@@ -273,7 +286,8 @@ export function readChronicle(world: World, markdown: string, includeHistory = f
       tectonicsActive: day >= activationDay, activation, expansion, expansionActive: expansionApplied,
       plateCount: replay.tectonics?.plates.length ?? 0,
       elevationActivation, elevationActive: elevationApplied, elevationEvents, heightsBefore,
-      heightsAfter: replay.elevation ? structuredClone(replay.elevation.heights) : undefined };
+      heightsAfter: replay.elevation ? structuredClone(replay.elevation.heights) : undefined,
+      plateForestsBefore, plateForestsAfter: plateForests(replay) };
   });
   if (previousTurn !== world.turn || automaticTotal !== world.scheduledTurns) {
     throw new Error('World and Chronicle disagree. Stop and review the last committed canonical state; do not rewind outcomes.');
@@ -319,6 +333,7 @@ export function updateChronicle(
       expansionActive: !!world.expansion, plateCount: world.tectonics?.plates.length ?? 0,
       elevationActivation: false, elevationActive: !!world.elevation, elevationEvents: [],
       heightsBefore: world.elevation?.heights, heightsAfter: world.elevation?.heights,
+      plateForestsBefore: plateForests(world), plateForestsAfter: plateForests(world),
       text: `${dayHeading(world, day)}\n\nStatus: In progress.\nTurns: ${start} → ${start} (0 manual, 0 automatic).\nSummary: No turns recorded so far. The land and ocean are unchanged.\nTurn: ${start}.\n`,
     });
   }
