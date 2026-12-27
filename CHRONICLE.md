@@ -197,7 +197,7 @@ Event: natural growth; turn 539; cell (5, 24). The First Forest expanded onto ne
 
 Status: In progress.
 Turns: 539 → 603 (63 manual, 1 automatic).
-Summary: 64 turns recorded so far. 2 plate movements recorded; forests traveled with their land. 5 natural expansions recorded. 6 plate moves were blocked. 3 land-cell height increases recorded. The plate collision cycle was enabled. 1 paired direction reversals recorded.
+Summary: 64 turns recorded so far. 2 plate movements recorded; forests traveled with their land. 5 natural expansions recorded. 6 plate moves were blocked. 3 land-cell height increases recorded. The plate collision cycle was enabled. 1 paired direction reversals recorded. Globe wrapping replaced the bounded plate cycle.
 Turn: 603.
 
 Plate cycle activated: after turn 540; at 2026-12-27T13:40:13.445Z; model collision-cycle-v1. The two touching plates reverse after 3 consecutive collision-blocked steps, move apart for 10 successful pair steps, then turn inward. Reaching an outward map edge ends separation early. Direction changes follow a completed step; movement waits until the next step. Counters start at zero; no turns, land, forest or random draws are added.
@@ -220,3 +220,5 @@ Tectonics: turn 603; plate 2; moved one cell east.
 Elevation: turn 543; cell (4, 23) 2 to 3; cell (5, 23) 2 to 3; cell (5, 24) 2 to 3.
 
 Plate directions: turn 583; three consecutive touching collisions; phase separating; plate 1 east to west; plate 2 west to east. New directions apply to the next plate step.
+
+Globe activated: after turn 603; at 2026-12-27T14:54:24.204Z; model globe-wrap-v1. East and west join; each pole connects to its opposite longitude at the same pole. The existing east/west plates retain their headings. Three consecutive collision-blocked pair steps reverse both plates for the next step. Edge and ten-step turnarounds are retired. New collision counts start at zero; no turns, land, forest, elevation or random draws change.
