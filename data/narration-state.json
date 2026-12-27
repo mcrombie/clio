@@ -1336,7 +1336,7 @@
       "skill_hash": "b6a5256567a497ef0583d46d46225788afc7af25e30147bd2df931027ff64ae1",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.89492,
-      "status": "draft",
+      "status": "accepted",
       "draft": {
         "day_id": "2026-12-26@America/New_York",
         "title": "Where the Islands Met",
