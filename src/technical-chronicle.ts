@@ -22,6 +22,8 @@ import { historyFrame } from './history.ts';
 import type { HistoryFrame, HistoryKind } from './history.ts';
 import { enablePlateCycle, updatePlateCycle, cycleStatus, COLLISION_STEPS, OUTWARD_STEPS } from './plate-cycle.ts';
 import type { CycleStatus, DirectionChangeEvent } from './plate-cycle.ts';
+import { enableGlobe, updateGlobe, globeStatus } from './globe.ts';
+import type { GlobeStatus, GlobeReversal } from './globe.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const turnLine = /^Turns: (\d+) → (\d+) \((\d+) manual, (\d+) automatic\)\.$/m;
@@ -41,7 +43,7 @@ export function plateEventText(world: World, event: PlateEvent): string {
   const direction = event.direction ?? tectonicsAtTurn(world, event.turn)!.plates.find(value => value.id === event.plate)!.direction;
   const result = event.outcome === 'moved' ? `moved one cell ${plateDirection(direction).split(' ')[0]}`
     : event.outcome === 'blocked-edge' ? 'stopped at the map edge' : 'stopped at a land collision';
-  return `Tectonics: turn ${event.turn}; plate ${event.plate + 1}; ${result}.`;
+  return `Tectonics: turn ${event.turn}; plate ${event.plate + 1}; ${result}.${event.wrappedLand ? ` ${event.wrappedLand} land cells crossed the longitude seam.` : ''}`;
 }
 
 /** Record the new law at its actual activation time without inventing a turn. */
@@ -80,6 +82,18 @@ export function directionChangeText(event: DirectionChangeEvent): string {
     `plate ${change.plate + 1} ${plateDirection(change.from).split(' ')[0]} to ${plateDirection(change.to).split(' ')[0]}`).join('; ')}. New directions apply to the next plate step.`;
 }
 
+/** Record the new surface and retired turnaround without claiming any movement. */
+export function globeActivationText(world: World): string {
+  const state = world.globe!;
+  return `Globe activated: after turn ${state.before.turn}; at ${state.activatedAt}; model ${state.model}. East and west join; each pole connects to its opposite longitude at the same pole. The existing east/west plates retain their headings. Three consecutive collision-blocked pair steps reverse both plates for the next step. Edge and ten-step turnarounds are retired. New collision counts start at zero; no turns, land, forest, elevation or random draws change.`;
+}
+
+/** Record actual heading changes separately from movement around the globe. */
+export function globeReversalText(event: GlobeReversal): string {
+  return `Globe directions: turn ${event.turn}; three consecutive collision-blocked pair steps; ${event.changes.map(change =>
+    `plate ${change.plate + 1} ${plateDirection(change.from).split(' ')[0]} to ${plateDirection(change.to).split(' ')[0]}`).join('; ')}. New directions apply to the next plate step.`;
+}
+
 interface ChronicleDay {
   day: number;
   text: string;
@@ -110,6 +124,11 @@ interface ChronicleDay {
   cycleEvents: DirectionChangeEvent[];
   cycleBefore?: CycleStatus;
   cycleAfter?: CycleStatus;
+  globeActivation: boolean;
+  globeActive: boolean;
+  globeEvents: GlobeReversal[];
+  globeBefore?: GlobeStatus;
+  globeAfter?: GlobeStatus;
 }
 
 interface PlateForestCount { plate: number; name: string; forest_cells: number }
@@ -168,10 +187,12 @@ export function readChronicle(world: World, markdown: string, includeHistory = f
   const expansionDay = world.expansion ? calendarDay(world, new Date(world.expansion.at)) : Infinity;
   const elevationDay = world.elevation ? calendarDay(world, new Date(world.elevation.activatedAt)) : Infinity;
   const cycleDay = world.cycle ? calendarDay(world, new Date(world.cycle.activatedAt)) : Infinity;
+  const globeDay = world.globe ? calendarDay(world, new Date(world.globe.activatedAt)) : Infinity;
   let tectonicsApplied = false;
   let expansionApplied = false;
   let elevationApplied = false;
   let cycleApplied = false;
+  let globeApplied = false;
   const frames: HistoryFrame[] = [];
   /** Save an independent display frame only when the caller requests history. */
   const capture = (day: number, kind: HistoryKind) => {
@@ -224,10 +245,23 @@ export function readChronicle(world: World, markdown: string, includeHistory = f
       cycleApplied = true;
       capture(day, 'cycle');
     }
+    const globe = world.globe;
+    if (!globeApplied && globe && day === globeDay && replay.turn === globe.before.turn) {
+      if (JSON.stringify(replay.grid) !== JSON.stringify(globe.before.grid) ||
+          JSON.stringify(replay.forest) !== JSON.stringify(globe.before.forest) ||
+          JSON.stringify(replay.tectonics) !== JSON.stringify(globe.before.tectonics) ||
+          JSON.stringify(replay.expansion) !== JSON.stringify(globe.before.expansion) ||
+          JSON.stringify(replay.elevation) !== JSON.stringify(globe.before.elevation) ||
+          JSON.stringify(replay.cycle) !== JSON.stringify(globe.before.cycle)) throw new Error('The globe snapshot disagrees with its preceding history.');
+      replay = enableGlobe(globe.before, globe.activatedAt);
+      globeApplied = true;
+      capture(day, 'globe');
+    }
   };
   const allPlateEvents: PlateEvent[] = [];
   const allElevationEvents: ElevationEvent[] = [];
   const allCycleEvents: DirectionChangeEvent[] = [];
+  const allGlobeEvents: GlobeReversal[] = [];
   const days: ChronicleDay[] = sections.map((text, day) => {
     if (text.split('\n')[0] !== dayHeading(world, day)) {
       throw new Error('Chronicle days must be consecutive, starting with Day Zero.');
@@ -265,9 +299,11 @@ export function readChronicle(world: World, markdown: string, includeHistory = f
     const heightsBefore = replay.elevation ? structuredClone(replay.elevation.heights) : undefined;
     const plateForestsBefore = plateForests(replay);
     const cycleBefore = cycleStatus(replay);
+    const globeBefore = globeStatus(replay);
     const plateEvents: PlateEvent[] = [];
     const elevationEvents: ElevationEvent[] = [];
     const cycleEvents: DirectionChangeEvent[] = [];
+    const globeEvents: GlobeReversal[] = [];
     const byTurn = new Map(dayEvents.map(event => [event.turn, event]));
     applyInterventions(day);
     while (replay.turn < end) {
@@ -277,6 +313,7 @@ export function readChronicle(world: World, markdown: string, includeHistory = f
         plateEvents.push(...moved);
         elevationEvents.push(...raiseCollisionBoundary(replay, moved));
         cycleEvents.push(...updatePlateCycle(replay, moved));
+        globeEvents.push(...updateGlobe(replay, moved));
       }
       const event = byTurn.get(replay.turn);
       if (event) {
@@ -303,6 +340,13 @@ export function readChronicle(world: World, markdown: string, includeHistory = f
       throw new Error('World expansion is outside its recorded day.');
     }
     const lines = text.split('\n');
+    const globeActivation = day === globeDay;
+    if ((day < globeDay && end > (world.globe?.before.turn ?? Infinity)) ||
+        (globeActivation && (world.globe!.before.turn < start || world.globe!.before.turn > end))) throw new Error('Globe activation is outside its recorded day.');
+    if (JSON.stringify(lines.filter(line => line.startsWith('Globe activated:'))) !==
+        JSON.stringify(globeActivation ? [globeActivationText(world)] : []) ||
+        JSON.stringify(lines.filter(line => line.startsWith('Globe directions:'))) !==
+        JSON.stringify(globeEvents.map(globeReversalText))) throw new Error('Globe events and saved headings disagree.');
     const cycleActivation = day === cycleDay;
     if ((day < cycleDay && end > (world.cycle?.before.turn ?? Infinity)) ||
         (cycleActivation && (world.cycle!.before.turn < start || world.cycle!.before.turn > end))) {
@@ -330,6 +374,7 @@ export function readChronicle(world: World, markdown: string, includeHistory = f
     allPlateEvents.push(...plateEvents);
     allElevationEvents.push(...elevationEvents);
     allCycleEvents.push(...cycleEvents);
+    allGlobeEvents.push(...globeEvents);
     return { day, text, start, end, manual, automatic, events: dayEvents, plateEvents, gridBefore,
       gridAfter: structuredClone(replay.grid), forestBefore, forestAfter: replay.forest.length,
       tectonicsActive: day >= activationDay, activation, expansion, expansionActive: expansionApplied,
@@ -337,20 +382,22 @@ export function readChronicle(world: World, markdown: string, includeHistory = f
       elevationActivation, elevationActive: elevationApplied, elevationEvents, heightsBefore,
       heightsAfter: replay.elevation ? structuredClone(replay.elevation.heights) : undefined,
       plateForestsBefore, plateForestsAfter: plateForests(replay),
-      cycleActivation, cycleActive: cycleApplied, cycleEvents, cycleBefore, cycleAfter: cycleStatus(replay) };
+      cycleActivation, cycleActive: cycleApplied, cycleEvents, cycleBefore, cycleAfter: cycleStatus(replay),
+      globeActivation, globeActive: globeApplied, globeEvents, globeBefore, globeAfter: globeStatus(replay) };
   });
   if (previousTurn !== world.turn || automaticTotal !== world.scheduledTurns) {
     throw new Error('World and Chronicle disagree. Stop and review the last committed canonical state; do not rewind outcomes.');
   }
   if (JSON.stringify(replay.forest) !== JSON.stringify(world.forest)) throw new Error('Forest and Chronicle events disagree. Review canonical history.');
-  if (cycleApplied !== !!world.cycle || JSON.stringify(replay.cycle) !== JSON.stringify(world.cycle) ||
+  if (globeApplied !== !!world.globe || JSON.stringify(replay.globe) !== JSON.stringify(world.globe) ||
+      cycleApplied !== !!world.cycle || JSON.stringify(replay.cycle) !== JSON.stringify(world.cycle) ||
       elevationApplied !== !!world.elevation || JSON.stringify(replay.elevation) !== JSON.stringify(world.elevation) ||
       expansionApplied !== !!world.expansion || JSON.stringify(replay.expansion) !== JSON.stringify(world.expansion) ||
       JSON.stringify(replay.grid) !== JSON.stringify(world.grid) || (world.tectonics &&
       (activationDay >= days.length || JSON.stringify(replay.tectonics) !== JSON.stringify(world.tectonics)))) {
     throw new Error('Geography and Chronicle events disagree. Review canonical history.');
   }
-  return { introduction, days, events, plateEvents: allPlateEvents, elevationEvents: allElevationEvents, cycleEvents: allCycleEvents, frames };
+  return { introduction, days, events, plateEvents: allPlateEvents, elevationEvents: allElevationEvents, cycleEvents: allCycleEvents, globeEvents: allGlobeEvents, frames };
 }
 
 /**
@@ -365,7 +412,7 @@ export function updateChronicle(
   advancement: { mode: 'manual' | 'automatic'; turns: number } = { mode: 'manual', turns: 0 },
   events: WorldEvent[] = [],
   geology: { plateEvents?: PlateEvent[]; activated?: World; expanded?: World; elevationEvents?: ElevationEvent[]; elevated?: World;
-    cycleEvents?: DirectionChangeEvent[]; cycled?: World } = {},
+    cycleEvents?: DirectionChangeEvent[]; cycled?: World; globeEvents?: GlobeReversal[]; globed?: World } = {},
 ): string {
   const { introduction, days } = readChronicle(world, markdown);
   const today = calendarDay(world, now);
@@ -387,6 +434,7 @@ export function updateChronicle(
       heightsBefore: world.elevation?.heights, heightsAfter: world.elevation?.heights,
       plateForestsBefore: plateForests(world), plateForestsAfter: plateForests(world),
       cycleActivation: false, cycleActive: !!world.cycle, cycleEvents: [], cycleBefore: cycleStatus(world), cycleAfter: cycleStatus(world),
+      globeActivation: false, globeActive: !!world.globe, globeEvents: [], globeBefore: globeStatus(world), globeAfter: globeStatus(world),
       text: `${dayHeading(world, day)}\n\nStatus: In progress.\nTurns: ${start} → ${start} (0 manual, 0 automatic).\nSummary: No turns recorded so far. The land and ocean are unchanged.\nTurn: ${start}.\n`,
     });
   }
@@ -397,6 +445,7 @@ export function updateChronicle(
   current.plateEvents.push(...(geology.plateEvents ?? []));
   current.elevationEvents.push(...(geology.elevationEvents ?? []));
   current.cycleEvents.push(...(geology.cycleEvents ?? []));
+  current.globeEvents.push(...(geology.globeEvents ?? []));
   if (events.length) current.text = current.text.trimEnd() + '\n\n' + events.map(eventText).join('\n') + '\n';
   if (geology.plateEvents?.length) current.text = current.text.trimEnd() + '\n\n' + geology.plateEvents.map(event => plateEventText(world, event)).join('\n') + '\n';
   if (geology.activated) {
@@ -422,6 +471,12 @@ export function updateChronicle(
     current.text = current.text.trimEnd() + '\n\n' + cycleActivationText(geology.cycled) + '\n';
   }
   if (geology.cycleEvents?.length) current.text = current.text.trimEnd() + '\n\n' + geology.cycleEvents.map(directionChangeText).join('\n') + '\n';
+  if (geology.globed) {
+    current.globeActivation = true;
+    current.globeActive = true;
+    current.text = current.text.trimEnd() + '\n\n' + globeActivationText(geology.globed) + '\n';
+  }
+  if (geology.globeEvents?.length) current.text = current.text.trimEnd() + '\n\n' + geology.globeEvents.map(globeReversalText).join('\n') + '\n';
   const entries = days.map(entry => {
     const complete = entry.day < today;
     // Once closed, a past entry's words and outcomes are never regenerated.
@@ -444,7 +499,7 @@ export function updateChronicle(
     return '## ' + entry.text.trimEnd()
       .replace(/^Status: .+$/m, `Status: ${complete ? 'Complete' : 'In progress'}.`)
       .replace(turnLine, `Turns: ${entry.start} → ${entry.end} (${entry.manual} manual, ${entry.automatic} automatic).`)
-      .replace(/^Summary: .+$/m, `Summary: ${passage} ${geography}${life}${geologySummary}${entry.cycleActivation ? ' The plate collision cycle was enabled.' : ''}${entry.cycleEvents.length ? ` ${entry.cycleEvents.length} paired direction reversals recorded.` : ''}`)
+      .replace(/^Summary: .+$/m, `Summary: ${passage} ${geography}${life}${geologySummary}${entry.cycleActivation ? ' The plate collision cycle was enabled.' : ''}${entry.cycleEvents.length ? ` ${entry.cycleEvents.length} paired direction reversals recorded.` : ''}${entry.globeActivation ? ' Globe wrapping replaced the bounded plate cycle.' : ''}${entry.globeEvents.length ? ` ${entry.globeEvents.length} globe collision reversals recorded.` : ''}`)
       .replace(/^Turn: \d+\.$/m, `Turn: ${entry.end}.`);
   });
   return introduction.trimEnd() + '\n\n' + entries.join('\n\n') + '\n';

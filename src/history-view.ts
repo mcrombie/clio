@@ -45,6 +45,8 @@ export function displayHistory(frames: HistoryFrame[]): void {
         else if (JSON.stringify(frame.map.grid) !== JSON.stringify(prior.map.grid)) changes.push('Plates moved');
         if (frame.map.forest.length > prior.map.forest.length) changes.push(prior.map.forest.length ? 'Forest grew' : 'First Planting');
         if (frame.map.cycle?.phase !== prior.map.cycle?.phase) changes.push(frame.map.cycle?.phase === 'separating' ? 'Plates turned outward' : 'Plates turned inward');
+        if (frame.map.globe?.lastChange?.turn === frame.map.turn) changes.push('Plate headings reversed');
+        if (frame.map.tectonics?.lastStep.some(event => event.turn === frame.map.turn && event.wrappedLand)) changes.push('Land crossed the map seam');
         if (JSON.stringify(frame.map.heights) !== JSON.stringify(prior.map.heights) && frame.map.heights &&
             JSON.stringify(frame.map.grid) === JSON.stringify(prior.map.grid)) changes.push('Land rose');
       }
@@ -79,11 +81,14 @@ export function displayHistory(frames: HistoryFrame[]): void {
     element('elevation-description').textContent = world.heights
       ? `${hills} hill ${hills === 1 ? 'tile' : 'tiles'} · ${mountains} mountain ${mountains === 1 ? 'tile' : 'tiles'}. Forest remains a separate green overlay.`
       : 'Elevation had not yet been introduced at this point in history.';
+    element('topology-description').textContent = world.globe
+      ? '↔ The left and right edges join. Land shown on both edges can be one island. North and south are separate poles; across either pole, neighbors continue at the opposite longitude.'
+      : 'This historical map has closed edges. Globe wrapping had not yet been introduced.';
     const grid = element('world-grid');
     grid.replaceChildren();
     grid.style.gridTemplateColumns = `repeat(${world.grid[0].length}, 1fr)`;
     const forest = new Set(world.forest.map(at => at.join(',')));
-    grid.setAttribute('aria-label', `${label}. ${islandLabel}, ${forest.size} forest tiles, ${hills} hills and ${mountains} mountains. Water is blue, lowland tan, hills ochre, mountains gray; forest is green.`);
+    grid.setAttribute('aria-label', `${label}. ${islandLabel}, ${forest.size} forest tiles, ${hills} hills and ${mountains} mountains. ${world.globe ? 'Left and right edges join; north and south are separate poles. ' : ''}Water is blue, lowland tan, hills ochre, mountains gray; forest is green.`);
     for (const [r, row] of world.grid.entries()) for (const [c, cell] of row.entries()) {
       const square = document.createElement('span');
       const height = world.heights?.[r][c] ?? cell;
@@ -91,6 +96,8 @@ export function displayHistory(frames: HistoryFrame[]): void {
       square.className = cell === 0 ? 'water' : height === 2 ? 'land hills' : height === 3 ? 'land mountains' : 'land';
       if (forest.has(`${r},${c}`)) square.classList.add('forest');
       square.title = `${terrain}${forest.has(`${r},${c}`) ? ' · First Forest' : ''} — row ${r}, column ${c}`;
+      if (world.globe && (c === 0 || c === row.length - 1)) square.title += ` · Longitude joins column ${c === 0 ? row.length - 1 : 0}`;
+      if (world.globe && (r === 0 || r === world.grid.length - 1)) square.title += ` · ${r === 0 ? 'North' : 'South'} pole: opposite meridian at column ${(c + row.length / 2) % row.length}`;
       square.setAttribute('aria-hidden', 'true');
       if (height >= 2) {
         const marker = document.createElement('b');

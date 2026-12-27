@@ -23,10 +23,11 @@ import { activateTectonics } from '../src/tectonics.ts';
 import { expandWorld } from '../src/world-expansion.ts';
 import { enableElevation } from '../src/elevation.ts';
 import { enablePlateCycle } from '../src/plate-cycle.ts';
+import { enableGlobe } from '../src/globe.ts';
 
 type Advancement = { mode: 'manual'; turns: number; expectedTurn: number }
   | { mode: 'automatic' } | { mode: 'chronicle' } | { mode: 'migrate' }
-  | { mode: 'activate' | 'tectonics' | 'expand' | 'elevation' | 'cycle'; expectedTurn: number };
+  | { mode: 'activate' | 'tectonics' | 'expand' | 'elevation' | 'cycle' | 'globe'; expectedTurn: number };
 
 /**
  * Load the saved world and technical Chronicle as a validated pair. Stop when
@@ -76,11 +77,12 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
     const turns = request.mode === 'automatic' ? pendingScheduledTurns(world, now)
       : request.mode === 'manual' ? request.turns : 0;
     const result = advanceWorld(world, turns);
-    const { events, plateEvents, elevationEvents, cycleEvents } = result;
+    const { events, plateEvents, elevationEvents, cycleEvents, globeEvents } = result;
     const next = request.mode === 'tectonics' ? activateTectonics(world, now.toISOString())
       : request.mode === 'expand' ? expandWorld(world, now.toISOString())
       : request.mode === 'elevation' ? enableElevation(world, now.toISOString())
-      : request.mode === 'cycle' ? enablePlateCycle(world, now.toISOString()) : result.world;
+      : request.mode === 'cycle' ? enablePlateCycle(world, now.toISOString())
+      : request.mode === 'globe' ? enableGlobe(world, now.toISOString()) : result.world;
     if (request.mode === 'activate') {
       if (world.automationStartedAt !== null) throw new Error('Automation already has an activation anchor; it cannot be reset.');
       const timestamp = now.toISOString();
@@ -91,10 +93,10 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
     }
     const nextChronicle = request.mode === 'migrate' ? chronicle : updateChronicle(world, chronicle, now,
       request.mode === 'manual' || request.mode === 'automatic' ? { mode: request.mode, turns } : undefined, events,
-      { plateEvents, elevationEvents, cycleEvents, activated: request.mode === 'tectonics' ? next : undefined,
+      { plateEvents, elevationEvents, cycleEvents, globeEvents, activated: request.mode === 'tectonics' ? next : undefined,
         expanded: request.mode === 'expand' ? next : undefined, elevated: request.mode === 'elevation' ? next : undefined,
-        cycled: request.mode === 'cycle' ? next : undefined });
-    const saveWorld = turns > 0 || request.mode === 'activate' || request.mode === 'tectonics' || request.mode === 'expand' || request.mode === 'elevation' || request.mode === 'cycle' ||
+        cycled: request.mode === 'cycle' ? next : undefined, globed: request.mode === 'globe' ? next : undefined });
+    const saveWorld = turns > 0 || request.mode === 'activate' || request.mode === 'tectonics' || request.mode === 'expand' || request.mode === 'elevation' || request.mode === 'cycle' || request.mode === 'globe' ||
       (request.mode === 'migrate' && JSON.parse(worldText).version === 1);
     if (!saveWorld && nextChronicle === chronicle) return 0;
     if (turns > 0) {
@@ -106,6 +108,7 @@ export function advanceFiles(directory: string, request: Advancement, now = new 
       if (world.expansion && timestamp < world.expansion.at) throw new Error('Advancement cannot precede world expansion.');
       if (world.elevation && timestamp < world.elevation.activatedAt) throw new Error('Advancement cannot precede elevation activation.');
       if (world.cycle && timestamp < world.cycle.activatedAt) throw new Error('Advancement cannot precede plate-cycle activation.');
+      if (world.globe && timestamp < world.globe.activatedAt) throw new Error('Advancement cannot precede globe activation.');
       next.lastAdvancedAt = timestamp;
       if (request.mode === 'automatic') next.scheduledTurns += turns;
     }
@@ -173,11 +176,13 @@ function main(): void {
     else if (args[0] === '--expand-world') request = { mode: 'expand', expectedTurn };
     else if (args[0] === '--activate-elevation') request = { mode: 'elevation', expectedTurn };
     else if (args[0] === '--activate-plate-cycle') request = { mode: 'cycle', expectedTurn };
+    else if (args[0] === '--activate-globe') request = { mode: 'globe', expectedTurn };
     else if (/^[1-9]\d*$/.test(args[0])) request = { mode: 'manual', turns: Number(args[0]), expectedTurn };
-    else throw new Error('Usage: provide positive turns, --activate-schedule, --activate-tectonics, --expand-world, --activate-elevation or --activate-plate-cycle before --expect-turn.');
-  } else throw new Error('Usage: npm run advance -- <positive turns> --expect-turn <current turn> | --activate-schedule --expect-turn <current turn> | --expand-world --expect-turn <current turn> | --migrate | --chronicle | --scheduled | --check');
+    else throw new Error('Usage: provide positive turns, --activate-schedule, --activate-tectonics, --expand-world, --activate-elevation, --activate-plate-cycle or --activate-globe before --expect-turn.');
+  } else throw new Error('Usage: npm run advance -- <positive turns> --expect-turn <current turn> | --activate-schedule --expect-turn <current turn> | --activate-tectonics --expect-turn <current turn> | --expand-world --expect-turn <current turn> | --activate-elevation --expect-turn <current turn> | --activate-plate-cycle --expect-turn <current turn> | --activate-globe --expect-turn <current turn> | --migrate | --chronicle | --scheduled | --check');
   const turns = advanceFiles(directory, request, new Date(), { canonical: true });
   if (request.mode === 'migrate') console.log('World format migrated; no simulation turns were added.');
+  else if (request.mode === 'globe') console.log('Globe wrapping enabled; headings preserved, edge and ten-step reversals retired. No turns added.');
   else if (request.mode === 'cycle') console.log('Plate collision cycle enabled with zero counted encounters. No turns or movement added.');
   else if (request.mode === 'elevation') console.log('Elevation enabled prospectively. All existing land starts as lowland; no turns added.');
   else if (request.mode === 'expand') console.log('World enlarged to 48 by 28 with two plates and a new barren eastern island. No turns added.');

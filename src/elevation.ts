@@ -10,6 +10,7 @@
  */
 import type { Coordinate, World } from './world.ts';
 import type { PlateEvent } from './tectonics.ts';
+import { surfaceNeighbors } from './surface.ts';
 
 export type Height = 0 | 1 | 2 | 3;
 export const ELEVATION_MODEL = 'boundary-uplift-v1';
@@ -49,9 +50,8 @@ export function raiseCollisionBoundary(world: World, events: PlateEvent[]): Elev
     const from = elevation.heights[r][c];
     const owner = state.owners[r][c];
     if (from === 0 || from === 3 || !blocked.has(owner)) continue;
-    const touches = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dr, dc]) =>
-      world.grid[r + dr]?.[c + dc] === 1 && state.owners[r + dr][c + dc] !== owner &&
-      blocked.has(state.owners[r + dr][c + dc]));
+    const touches = surfaceNeighbors(world, [r, c]).some(([nr, nc]) =>
+      world.grid[nr][nc] === 1 && state.owners[nr][nc] !== owner && blocked.has(state.owners[nr][nc]));
     if (touches) cells.push({ at: [r, c], from, to: (from + 1) as 2 | 3 });
   }
   for (const { at: [r, c], to } of cells) elevation.heights[r][c] = to;

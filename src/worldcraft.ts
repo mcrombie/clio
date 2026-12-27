@@ -6,16 +6,19 @@
  * Technical role:
  * countIslands uses a nested recursive depth-first search and a Set of coordinate
  * strings to visit each connected landmass. Only cardinal neighbors connect.
+ * Shared surface neighbors preserve bounded history and join globe seams/poles.
  * Time and worst-case space are O(rows * columns), including the recursion stack;
  * this recursive implementation is intended for the small Day Zero grid.
  */
-import type { World } from './world.ts';
+import type { SurfaceMap } from './surface.ts';
+import { surfaceNeighbors } from './surface.ts';
 
 /**
  * Count separate landmasses without changing the grid. Land connects above,
- * below, left and right; touching only at a corner does not join two islands.
+ * below, left and right on its surface; globe seams and poles share neighbors.
+ * Touching only at a corner does not join two islands.
  */
-export function countIslands(world: Pick<World, 'grid'>): number {
+export function countIslands(world: SurfaceMap): number {
   const grid = world.grid;
   const visited = new Set<string>();
   let islands = 0;
@@ -29,10 +32,7 @@ export function countIslands(world: Pick<World, 'grid'>): number {
 
     // Mark before recursing so neighboring cells cannot send us around a cycle.
     visited.add(coordinate);
-    dfs(row - 1, column);
-    dfs(row + 1, column);
-    dfs(row, column - 1);
-    dfs(row, column + 1);
+    for (const [nr, nc] of surfaceNeighbors(world, [row, column])) dfs(nr, nc);
   }
 
   for (let row = 0; row < grid.length; row++) {

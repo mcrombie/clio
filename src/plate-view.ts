@@ -10,6 +10,7 @@
 import type { MapSnapshot } from './history.ts';
 import { PLATE_PERIOD, plateDirection } from './tectonics.ts';
 import { COLLISION_STEPS, OUTWARD_STEPS } from './plate-cycle.ts';
+import { surfaceCoordinate } from './surface.ts';
 
 const colors = ['#f4c56b', '#c3a5ff', '#68ded0'];
 
@@ -30,7 +31,13 @@ export function displayPlates(world: MapSnapshot, grid: HTMLElement, panel: HTML
   summary.className = 'plate-summary';
   summary.textContent = `These plates were established after turn ${state.establishedTurn}. ${state.progress} of ${PLATE_PERIOD} turns toward the next step; next attempt at turn ${nextTurn}. Forests travel with their land.`;
   details.append(summary);
-  if (world.cycle) {
+  if (world.globe) {
+    const globe = document.createElement('p');
+    globe.className = 'plate-summary';
+    globe.textContent = `Globe movement: ${world.globe.collisionSteps} of ${COLLISION_STEPS} consecutive collision-blocked attempts counted toward reversal. Plates continue across the longitude seam; there is no edge or ten-step turnaround.`;
+    if (world.globe.lastChange) globe.textContent += ` Last reversal: turn ${world.globe.lastChange.turn}. New headings take effect on the following movement step.`;
+    details.append(globe);
+  } else if (world.cycle) {
     const cycle = document.createElement('p');
     cycle.className = 'plate-summary';
     cycle.textContent = world.cycle.phase === 'converging'
@@ -56,6 +63,7 @@ export function displayPlates(world: MapSnapshot, grid: HTMLElement, panel: HTML
     detail.textContent = !last ? 'First step pending'
       : `Turn ${last.turn}: ${last.outcome === 'moved' ? 'moved one square' : last.outcome === 'blocked-edge' ? 'blocked by map edge' : 'blocked by land collision'}`;
     if (last?.direction) detail.textContent += ` (attempted ${plateDirection(last.direction)})`;
+    if (last?.wrappedLand) detail.textContent += ` · ${last.wrappedLand} land cells crossed the longitude seam`;
     card.append(heading, progress, detail);
     cards.append(card);
     const owned: { r: number; c: number }[] = [];
@@ -75,7 +83,8 @@ export function displayPlates(world: MapSnapshot, grid: HTMLElement, panel: HTML
     cell.style.setProperty('--plate-color', colors[owner % colors.length]);
     plateTitles[r * width + c] = ` · ${plate.name}, ${plateDirection(plate.direction)}`;
     for (const [side, nr, nc] of [['top', r - 1, c], ['bottom', r + 1, c], ['left', r, c - 1], ['right', r, c + 1]] as const) {
-      if (state.owners[nr]?.[nc] !== owner) cell.classList.add(`plate-${side}`);
+      const neighbor = surfaceCoordinate(world, [nr, nc]);
+      if (!neighbor || state.owners[neighbor[0]][neighbor[1]] !== owner) cell.classList.add(`plate-${side}`);
     }
   }));
   /** Toggle every plate detail together while leaving terrain and history untouched. */

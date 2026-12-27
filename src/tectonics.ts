@@ -1,16 +1,19 @@
 /*
  * Plain language:
  * Carry islands, forests and seafloor on slowly moving plates. Land
- * keeps its shape: a collision or the edge of the map stops the whole plate.
+ * keeps its shape: collisions stop whole plates. After globe activation, land
+ * continues across the longitude seam instead of stopping at a map edge.
  *
  * Technical role:
  * Rigid-plates-v1 accumulates integer twentieths of a cell, resolves all land
  * proposals together, then remaps crust. Ocean overlaps favor the lower plate
  * ID; exposed gaps become water assigned to the nearest surviving crust cell.
- * This bounded toy model transports any enabled heights. The separate elevation
+ * Preserve bounded movement for old worlds and wrap the east/west pair on the
+ * activated globe. Both models transport heights. The separate elevation
  * rule handles uplift; movement has no subduction or random draws.
  */
 import type { Cell, Coordinate, World } from './world.ts';
+import { surfaceCoordinate, surfaceDistance } from './surface.ts';
 
 export const PLATE_PERIOD = 20;
 export const PLATE_MODEL = 'rigid-plates-v1';
@@ -25,6 +28,8 @@ export interface PlateEvent {
   outcome: 'moved' | 'blocked-edge' | 'blocked-collision';
   /** Cycle-era steps retain the attempted direction even if the plate then reverses. */
   direction?: Coordinate;
+  /** Land crossing the longitude seam is transported, never duplicated. */
+  wrappedLand?: number;
 }
 export interface Tectonics {
   model: typeof PLATE_MODEL;
@@ -98,6 +103,10 @@ export function plateDirection([row, column]: Coordinate): string {
 
 /** Look up fixed-direction history; cycle-era steps carry their own attempted direction. */
 export function tectonicsAtTurn(world: World, turn: number): Tectonics | undefined {
+  if (world.globe) {
+    if (turn > world.globe.before.turn) throw new Error('Globe-era directions must come from the recorded plate step.');
+    return tectonicsAtTurn(world.globe.before, turn);
+  }
   if (world.cycle) {
     if (turn > world.cycle.before.turn) throw new Error('Cycle-era directions must come from the recorded plate step.');
     return tectonicsAtTurn(world.cycle.before, turn);
@@ -109,6 +118,9 @@ export function tectonicsAtTurn(world: World, turn: number): Tectonics | undefin
 export function movePlates(world: World): PlateEvent[] {
   const state = world.tectonics;
   if (!state) return [];
+  if (world.globe && state.plates.some(plate => plate.direction[0] !== 0 || Math.abs(plate.direction[1]) !== 1)) {
+    throw new Error('This globe law moves the existing pair east/west; meridional plate rotations need a separate law.');
+  }
   state.progress++;
   if (state.progress < PLATE_PERIOD) return [];
   state.progress = 0;
@@ -122,7 +134,8 @@ export function movePlates(world: World): PlateEvent[] {
   /** A blocked plate stays put, including when another blocked plate obstructs it. */
   const destination = (at: Coordinate, owner: number): Coordinate => {
     const [dr, dc] = blocked.has(owner) ? [0, 0] : directions.get(owner)!;
-    return [at[0] + dr, at[1] + dc];
+    const next: Coordinate = [at[0] + dr, at[1] + dc];
+    return world.globe ? surfaceCoordinate(world, next)! : next;
   };
   /** Record a reason once so simultaneous conflict resolution is order independent. */
   const block = (id: number, reason: PlateEvent['outcome']) => {
@@ -168,7 +181,7 @@ export function movePlates(world: World): PlateEvent[] {
   for (let r = 0; r < height; r++) for (let c = 0; c < width; c++) if (owners[r][c] === -1) {
     let best = Infinity, owner = Infinity;
     for (const source of crust) {
-      const distance = Math.abs(source.r - r) + Math.abs(source.c - c);
+      const distance = surfaceDistance(world, [r, c], [source.r, source.c]);
       if (distance < best || (distance === best && source.owner < owner)) {
         best = distance; owner = source.owner;
       }
@@ -179,9 +192,11 @@ export function movePlates(world: World): PlateEvent[] {
   world.grid = grid;
   if (heights) world.elevation!.heights = heights;
   state.owners = owners;
-  state.lastStep = [...state.plates].sort((a, b) => a.id - b.id).map(plate => ({
-    turn: world.turn, plate: plate.id, outcome: blocked.get(plate.id) ?? 'moved',
-    ...(world.cycle ? { direction: [...plate.direction] as Coordinate } : {}),
-  }));
+  state.lastStep = [...state.plates].sort((a, b) => a.id - b.id).map(plate => {
+    const wrappedLand = world.globe && !blocked.has(plate.id) ? land.filter(cell => cell.owner === plate.id &&
+      (cell.at[1] + plate.direction[1] < 0 || cell.at[1] + plate.direction[1] >= width)).length : 0;
+    return { turn: world.turn, plate: plate.id, outcome: blocked.get(plate.id) ?? 'moved',
+      ...(world.cycle ? { direction: [...plate.direction] as Coordinate } : {}), ...(wrappedLand ? { wrappedLand } : {}) };
+  });
   return structuredClone(state.lastStep);
 }

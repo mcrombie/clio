@@ -34,6 +34,7 @@ export function runExperiment(world: World, turns: number, seed?: number) {
       if (snapshot.expansion) reseedSnapshot(snapshot.expansion.before);
       if (snapshot.elevation) reseedSnapshot(snapshot.elevation.before);
       if (snapshot.cycle) reseedSnapshot(snapshot.cycle.before);
+      if (snapshot.globe) reseedSnapshot(snapshot.globe.before);
     };
     reseedSnapshot(copy);
   }
@@ -49,6 +50,7 @@ export function runExperiment(world: World, turns: number, seed?: number) {
       ...(result.plateEvents ? { plateEvents: result.plateEvents } : {}),
       ...(result.elevationEvents ? { elevationEvents: result.elevationEvents } : {}),
       ...(result.cycleEvents ? { cycleEvents: result.cycleEvents } : {}),
+      ...(result.globeEvents ? { globeEvents: result.globeEvents } : {}),
     },
   };
 }

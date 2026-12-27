@@ -35,6 +35,7 @@ The CLI checks continuity against Git, verifies forward outcomes with the saved 
 | [src/forest.ts](src/forest.ts) | Cardinal growth frontier, 10% growth chance and candidate selection. |
 | [src/tectonics.ts](src/tectonics.ts) | Plate activation, seafloor ownership, slow simultaneous movement and collision rules. |
 | [src/world-expansion.ts](src/world-expansion.ts) | One-time creator intervention: double both dimensions, consolidate the western plates and add a separate barren eastern island. |
+| [src/surface.ts](src/surface.ts), [src/globe.ts](src/globe.ts) | Shared longitude/pole geometry, prospective globe activation and collision-driven reversals. |
 | [src/plate-cycle.ts](src/plate-cycle.ts) | Prospective collision cycle, encounter/step counts and recorded direction changes. |
 | [src/elevation.ts](src/elevation.ts) | Prospective height activation and collision-boundary uplift. |
 | [src/history.ts](src/history.ts), [src/history-view.ts](src/history-view.ts) | Read-only map projections, history slider and elevation rendering. |
@@ -51,6 +52,7 @@ The CLI checks continuity against Git, verifies forward outcomes with the saved 
 | [tests/world.test.ts](tests/world.test.ts), [tests/forest.test.ts](tests/forest.test.ts), [tests/persistence.test.ts](tests/persistence.test.ts) | Node tests for DFS, life, RNG, calendar boundaries, experiments, files, committed history and CLI behavior. |
 | [tests/tectonics.test.ts](tests/tectonics.test.ts) | Simultaneous movement, collisions, activation, daily retries and literary source compatibility. |
 | [tests/expansion.test.ts](tests/expansion.test.ts) | Expansion conservation, historical sources, new plate movement, canonical saves and daily retries. |
+| [tests/globe.test.ts](tests/globe.test.ts) | Seam and polar neighbors, preserved terrain, repeated far-side collisions, historical sources and daily retries. |
 | [tests/plate-cycle.test.ts](tests/plate-cycle.test.ts) | Full-cycle replay, delayed movement, edge return, immutable directions, narration and daily retries. |
 | [tests/history-elevation.test.ts](tests/history-elevation.test.ts) | Historical checkpoints, height transport and caps, canonical activation, old prose preservation and the next daily run. |
 
@@ -58,7 +60,7 @@ The CLI checks continuity against Git, verifies forward outcomes with the saved 
 
 ## The saved world
 
-The founding grid is **14 rows × 24 columns**, or 336 cells. Version 4 doubles both dimensions to **28 rows × 48 columns**, or 1,344 cells. `grid[row][column]` is `0` for water and `1` for land. The founding outer edge is ocean; drifting land may reach the boundary but cannot move beyond it. The grid is finite and does not wrap around.
+The founding grid is **14 rows × 24 columns**, or 336 cells. Version 4 doubles both dimensions to **28 rows × 48 columns**, or 1,344 cells. `grid[row][column]` is `0` for water and `1` for land. The founding outer edge is ocean. Versions 2 through 6 have closed boundaries. Version 7 joins the east/west edges and supplies separate polar neighbors, while retaining the same finite map and all earlier snapshots.
 
 An array makes indexed cell access and neighbor traversal easy to see. There is no procedural generation, sparse-world abstraction or hidden terrain system.
 
@@ -66,7 +68,7 @@ The other fields are:
 
 | Field | Meaning |
 | --- | --- |
-| `version` | `2` for fixed geography; `3` after plate activation; `4` after world expansion; `5` after elevation activation; `6` after collision-cycle activation. These interventions add no turns. |
+| `version` | `2` for fixed geography; `3` after plate activation; `4` after world expansion; `5` after elevation activation; `6` after collision-cycle activation; `7` after globe activation. These interventions add no turns. |
 | `createdAt` | Preserved founding timestamp, `2026-12-17T00:00:00.000Z`; it is no longer an automatic-turn anchor. |
 | `turn` | Total simulation turns, including manual and automatic advancement. Initially `0`. |
 | `scheduledTurns` | Turns applied by the optional `--scheduled` command. Initially `0`; manual batches and Chronicle refreshes leave it alone. |
@@ -76,14 +78,15 @@ The other fields are:
 | `forest` | Array of `[row, column]` land coordinates, in order of occupation. Empty at Turn 0. |
 | `rng.seed`, `rng.state` | Original seed and current nonzero 32-bit xorshift state. Both begin at `20261217`; the state continues across saves. |
 | `automationStartedAt` | `null` until explicitly activated; one automatic turn is due at each New York midnight after its local date. |
-| `tectonics` | Versions 3 through 6: model, original activation time, exact version-2 `origin`, current plates, cell `owners`, movement `progress` and `lastStep` outcomes. |
-| `expansion` | Versions 4 through 6: intervention timestamp and complete version-3 `before` snapshot. Past geography, plate definitions and literary sources remain recoverable. |
-| `elevation` | Versions 5 and 6: `boundary-uplift-v1`, activation timestamp, exact version-4 `before` snapshot and `heights` grid (0 water, 1 lowland, 2 hills, 3 mountains). |
-| `cycle` | Version 6: model, activation timestamp, exact version-5 `before`, current phase, collision/outward counters and last direction change. |
+| `tectonics` | Versions 3 through 7: model, original activation time, exact version-2 `origin`, current plates, cell `owners`, movement `progress` and `lastStep` outcomes. |
+| `expansion` | Versions 4 through 7: intervention timestamp and complete version-3 `before` snapshot. Past geography, plate definitions and literary sources remain recoverable. |
+| `elevation` | Versions 5 through 7: `boundary-uplift-v1`, activation timestamp, exact version-4 `before` snapshot and `heights` grid (0 water, 1 lowland, 2 hills, 3 mountains). |
+| `cycle` | Versions 6 and 7: bounded-cycle model, activation timestamp, exact version-5 `before`, phase, counters and last direction change. Frozen as history once globe rules replace it. |
+| `globe` | Version 7: surface model, activation timestamp, exact version-6 `before`, collision counter and last heading reversal. |
 
 Counters must remain nonnegative safe integers. Validation rejects malformed dates, grids, RNG state, duplicate forest cells, forest on water, and inconsistent counters. The preserved founding map must have three islands; the current island count can change when moving land joins or separates. The saved pair must have consecutive Chronicle dates, matching totals and exactly the recorded planting, growth and plate history. Plate movement conserves land: 19 cells before the creator's expansion, 38 afterward.
 
-The explicit `npm run advance -- --migrate` command upgrades an untouched version-1 Day Zero to version 2, preserving its map, founding date and counters. It adds `forest: []`, the fixed seed/state and a null activation anchor. An advanced legacy world or unexpected preexisting life/RNG data requires review; the migration does not invent earlier biology or reset anything. Repeating migration on versions 2 through 6 preserves saved state. Plate activation, expansion, elevation and the collision cycle have separate activation commands.
+The explicit `npm run advance -- --migrate` command upgrades an untouched version-1 Day Zero to version 2, preserving its map, founding date and counters. It adds `forest: []`, the fixed seed/state and a null activation anchor. An advanced legacy world or unexpected preexisting life/RNG data requires review; the migration does not invent earlier biology or reset anything. Repeating migration on versions 2 through 7 preserves saved state. Plate activation, expansion, elevation, the collision cycle and globe wrapping have separate activation commands.
 
 ## Simple plate tectonics
 
@@ -93,7 +96,7 @@ Every turn adds one twentieth of a square of movement. On the twentieth turn, al
 
 All land destinations are checked together. Overlapping land or a direct swap blocks both plates; a land cell leaving the map blocks its entire plate. Blocking is repeated until no cancelled move obstructs another proposal. A blocked attempt consumes that twenty-turn interval and retries after another twenty turns. Land and forests are never erased, merged into one cell or left behind. Adjacent islands can become one connected landmass, allowing the existing growth rule to cross the contact.
 
-The ocean boundary rule is deliberately simple: land wins a land/ocean overlap, ocean/ocean overlaps choose the lower plate ID, and exposed gaps become water belonging to the nearest surviving crust cell (again breaking ties by plate ID). Ocean crust can leave the bounded map. There is no wrapping, subduction or erosion. Version 5 adds the separate collision-uplift rule described below. Plate motion never creates dry land. This is a discrete rigid-plate model, not a physical Earth simulation. Before collision-cycle activation, geography may remain still once collisions or edges block every plate.
+The ocean boundary rule is deliberately simple: land wins a land/ocean overlap, ocean/ocean overlaps choose the lower plate ID, and exposed gaps become water belonging to the nearest surviving crust cell (again breaking ties by plate ID). Ocean crust can leave the bounded map. Before globe activation there is no wrapping. Neither model includes subduction or erosion. Version 5 adds the separate collision-uplift rule described below. Plate motion never creates dry land. This is a discrete rigid-plate model, not a physical Earth simulation. Before collision-cycle activation, geography may remain still once collisions or edges block every plate.
 
 The map starts with plate details hidden. “Show plates and movement” toggles colored boundaries, numbered arrows, movement cards and plate tooltips together. The checkbox changes only the view. Technical `Tectonics:` records distinguish moves from blocked attempts; forest transport is never a growth event.
 
@@ -107,7 +110,7 @@ Activation uses `npm run advance -- --activate-tectonics --expect-turn <current 
 
 ## The collision cycle
 
-Version 6 adds `collision-cycle-v1` for the existing Western and Eastern Plates. Enable it once with `npm run advance -- --activate-plate-cycle --expect-turn <current turn>`, then commit the saved world and Chronicle before any further advancement. Activation preserves the exact version-5 world, movement progress, forest, heights, counters and RNG. It adds no turns and begins with zero counted encounters; old collisions are never reinterpreted.
+Version 6 adds the bounded `collision-cycle-v1` for the existing Western and Eastern Plates. Enable it once with `npm run advance -- --activate-plate-cycle --expect-turn <current turn>`, then commit the saved world and Chronicle before any further advancement. Activation preserves the exact version-5 world, movement progress, forest, heights, counters and RNG. It adds no turns and begins with zero counted encounters; old collisions are never reinterpreted.
 
 The pair starts converging. Each real movement step blocked by collision on both plates counts once, provided their land touches cardinally. Three consecutive qualifying steps reverse both directions. Ordinary turns leave that count alone; a different movement-step result resets it. The pair then moves outward for ten successful steps before turning inward. If either landmass reaches its outward map edge, the pair turns inward sooner. A map-edge block also ends the outward phase. The current map is large enough for the full ten-step excursion.
 
@@ -115,9 +118,21 @@ Direction changes happen after movement and uplift, before forest growth. They d
 
 `Plate cycle activated:` records the new law. `Plate directions:` records every reversal, reason and old/new direction. Cycle-era plate outcomes also retain the direction actually attempted, even if that step ends in a reversal. Historical frames and literary sources therefore remain stable through later changes. Turning on the plate overlay reveals the phase, encounter/step count, next movement turn and last reversal; the overlay remains off by default. The history menu includes direction changes even when the map does not move.
 
+## Globe wrapping
+
+Version 7 enables `globe-wrap-v1` once with `npm run advance -- --activate-globe --expect-turn <current turn>`. Commit the world and Chronicle together before another canonical command. Activation saves the exact version-6 predecessor and preserves all existing fields, land, forests, heights, headings, movement progress, scheduling and RNG. The old `cycle` state remains frozen as historical evidence. The new collision counter begins at zero; no simulation turns are added.
+
+Longitude repeats: a western step from column 0 arrives at column 47, and an eastern step from column 47 arrives at column 0. Forest and heights travel with their land. One island can appear on both edges of the flat map. Island counting, forest growth, uplift, ownership distances and displayed plate boundaries all use the same surface neighbors.
+
+North and south are distinct poles, not paired opposite edges. The grid represents cell centers. A neighbor beyond the northernmost row folds onto that same row half a circumference away; the southernmost row behaves independently. On the 48-column board, that is a 24-column longitude shift. This is a coarse globe-connectivity model: it does not model latitude-dependent distances, equal-area cells, Earth's flattening, or general rigid rotations over a pole. The current plates keep their east/west axes; unsupported meridional plate motion is rejected rather than losing or folding land into itself.
+
+The pair now travels until three consecutive actual collision-blocked pair steps reverse both headings. Successful steps reset that counter; ordinary turns leave it alone. There is no edge or ten-step reversal. A simultaneous shared-target conflict counts even when the land is separated by the last water square, preventing a grid-induced stalemate. Uplift still requires actual cardinal land contact, including surface seams and polar neighbors. Reversing headings adds no movement; the new headings apply at the next 20-turn plate step.
+
+`Globe activated:` records the new law. `Globe directions:` records each later reversal. Movement records say how many land cells crossed the longitude seam when it happens. The viewer explains the joined edges, retains the optional plate overlay, and includes activation, seam crossings and reversals in recorded history. Earlier turns replay with their original bounded geometry. Literary source packets retain each day's own surface and heading history.
+
 ## History and elevation
 
-The history slider shows every recorded turn, starting at Turn 0. Same-turn creator interventions have separate positions: plate activation, world expansion, elevation activation and collision-cycle activation. Previous/Next controls, keyboard arrow keys, a recorded-change menu and Latest navigate the verified pictures. The map, viewed turn, island count and forest count follow the selection; the calendar and daily-run status remain current. Plate details stay hidden until toggled on and retain that choice while scrubbing.
+The history slider shows every recorded turn, starting at Turn 0. Same-turn creator interventions have separate positions: plate activation, world expansion, elevation activation, collision-cycle activation and globe activation. Previous/Next controls, keyboard arrow keys, a recorded-change menu and Latest navigate the verified pictures. The map, viewed turn, island count and forest count follow the selection; the calendar and daily-run status remain current. Plate details stay hidden until toggled on and retain that choice while scrubbing.
 
 `readChronicle(world, text, true)` builds display projections during its existing replay and returns them only after the complete record validates. Frames contain terrain, forest and visible plate state, without RNG or save metadata. No browsing action simulates a future turn, writes files or calls the narrator. Old maps retain their original dimensions and rules. Memory grows with the recorded turn count and board area; this suits the current small history, with on-demand snapshots a possible later optimization.
 
@@ -129,7 +144,7 @@ The technical record stores the activation and every raised coordinate with its 
 
 ## How DFS counts islands
 
-Treat every land cell as a graph vertex. A vertex connects to land directly above, below, left and right. Diagonal cells are not connected.
+Treat every land cell as a graph vertex. A vertex connects to land directly above, below, left and right. Diagonal cells are not connected. After globe activation, cardinal neighbors also include the longitude seam and the separate polar folds described above.
 
 `countIslands` scans the grid row by row. On finding land whose coordinate is absent from `visited`, it increments the island count and calls the nested `dfs` function. For example, the starting world's first land cell is `grid[2][3]`.
 
@@ -161,7 +176,7 @@ The founding seed **20261217** is fixed once, before any biological outcome. Eac
 2. **Simulation time** is the abstract `turn` counter. A turn does not mean a fictional day or year.
 3. **Development history** is the repository's Git history. A code commit is not automatically an event in the universe.
 
-`advanceWorld(world, turns)` copies the input and processes each intermediate turn. Version 2 returns `{ world, events }`; versions 3 through 6 also return `plateEvents`, versions 5 and 6 return `elevationEvents`, and version 6 returns `cycleEvents`. Movement, uplift and the cycle update precede growth. It never writes files or mutates its input. The CLI adds operational timestamps and scheduling counters; experiments use the same simulation without canonical saving.
+`advanceWorld(world, turns)` copies the input and processes each intermediate turn. Version 2 returns `{ world, events }`; versions 3 through 7 also return `plateEvents`, versions 5 through 7 return `elevationEvents`, versions 6 and 7 return `cycleEvents`, and version 7 returns `globeEvents` (with the retired cycle stream empty). Movement, uplift and the cycle update precede growth. It never writes files or mutates its input. The CLI adds operational timestamps and scheduling counters; experiments use the same simulation without canonical saving.
 
 The CLI adds operational bookkeeping to **one Chronicle entry per calendar day**. Multiple batches add to the same entry's manual/automatic totals and overall turn range. For example, 1,000 turns and then 20 more on Day Zero produce one entry covering turns 0 → 1,020. A batch belongs to the date when it is actually saved. No turns are moved into earlier quiet days.
 

@@ -6,25 +6,26 @@
  * Technical role:
  * forestFrontier uses coordinate keys in a Set to deduplicate cardinal neighbors.
  * growForest updates only the caller's copied world, consuming its saved RNG.
+ * Shared neighbors join active globe seams and poles without changing old maps.
  * Discovery order is stable: forest insertion order, then up/down/left/right.
  * Both frontier construction time and extra space are O(forest tiles).
  */
 import type { Coordinate, World, WorldEvent } from './world.ts';
 import { nextRandom } from './random.ts';
+import { surfaceNeighbors } from './surface.ts';
+import type { SurfaceMap } from './surface.ts';
 
 export const GROWTH_PROBABILITY = 0.1;
-const directions: Coordinate[] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
 /**
  * List the bare land directly touching the forest, with each candidate listed
  * once. Keep a stable order so saved random choices remain reproducible.
  */
-export function forestFrontier(world: Pick<World, 'grid' | 'forest'>): Coordinate[] {
+export function forestFrontier(world: Pick<World, 'forest'> & SurfaceMap): Coordinate[] {
   const seen = new Set(world.forest.map(at => at.join(',')));
   const frontier: Coordinate[] = [];
   for (const [row, column] of world.forest) {
-    for (const [dr, dc] of directions) {
-      const at: Coordinate = [row + dr, column + dc];
+    for (const at of surfaceNeighbors(world, [row, column])) {
       const key = at.join(',');
       if (world.grid[at[0]]?.[at[1]] === 1 && !seen.has(key)) {
         seen.add(key);

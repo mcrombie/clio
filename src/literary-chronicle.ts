@@ -20,7 +20,7 @@ export const LEGACY_LITERARY_HEADER = '# The Literary Chronicle of Clio\n\nLiter
 export const HASH = /^[a-f0-9]{64}$/;
 
 export interface FactPacket {
-  version: 1 | 2 | 3 | 4 | 5;
+  version: 1 | 2 | 3 | 4 | 5 | 6;
   day_id: string;
   day: number;
   heading: string;
@@ -36,16 +36,17 @@ export interface FactPacket {
     forest_by_plate_before?: { plate: number; name: string; forest_cells: number }[];
     forest_by_plate_after?: { plate: number; name: string; forest_cells: number }[];
     cycle_model?: string; cycle_phase_before?: CyclePhase; cycle_phase_after?: CyclePhase;
-    counted_collisions?: number; outward_steps?: number };
+    counted_collisions?: number; outward_steps?: number;
+    globe_model?: string; globe_collision_steps?: number; longitude_wrap?: boolean; polar_neighbors?: string };
   forest_before: number;
   forest_after: number;
-  events: { id: string; kind: 'planting' | 'growth' | 'plate-motion' | 'tectonic-activation' | 'world-expansion' | 'elevation-activation' | 'uplift' | 'cycle-activation' | 'direction-change'; turn: number;
+  events: { id: string; kind: 'planting' | 'growth' | 'plate-motion' | 'tectonic-activation' | 'world-expansion' | 'elevation-activation' | 'uplift' | 'cycle-activation' | 'direction-change' | 'globe-activation' | 'globe-reversal'; turn: number;
     cell?: [number, number]; plate?: number; outcome?: string; direction?: string; model?: string;
     creator?: string; board_before?: { columns: number; rows: number }; board_after?: { columns: number; rows: number };
     land_added?: number; added_land_barren?: boolean; existing_land_preserved?: number;
     plates_before?: number; plates_after?: number;
     raised_cells?: { cell: [number, number]; from: number; to: number }[];
-    collision_steps_required?: number; outward_steps_required?: number;
+    collision_steps_required?: number; outward_steps_required?: number; wrapped_land_cells?: number;
     reason?: string; phase?: CyclePhase; directions?: { plate: number; from: string; to: string }[] }[];
   source_hash: string;
 }
@@ -105,7 +106,8 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
     for (const event of entry.plateEvents) {
       const direction = event.direction ?? tectonicsAtTurn(world, event.turn)!.plates.find(plate => plate.id === event.plate)!.direction;
       const fact = { kind: 'plate-motion' as const, turn: event.turn, plate: event.plate + 1,
-        outcome: event.outcome, direction: plateDirection(direction).split(' ')[0] };
+        outcome: event.outcome, direction: plateDirection(direction).split(' ')[0],
+        ...(event.wrappedLand ? { wrapped_land_cells: event.wrappedLand } : {}) };
       events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
     }
     if (entry.activation) {
@@ -141,30 +143,43 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
           from: plateDirection(change.from).split(' ')[0], to: plateDirection(change.to).split(' ')[0] })) };
       events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
     }
+    if (entry.globeActivation) {
+      const fact = { kind: 'globe-activation' as const, turn: world.globe!.before.turn, model: world.globe!.model,
+        collision_steps_required: COLLISION_STEPS };
+      events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
+    }
+    for (const event of entry.globeEvents) {
+      const fact = { kind: 'globe-reversal' as const, turn: event.turn, reason: event.reason,
+        directions: event.changes.map(change => ({ plate: change.plate + 1,
+          from: plateDirection(change.from).split(' ')[0], to: plateDirection(change.to).split(' ')[0] })) };
+      events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
+    }
     const order = (kind: FactPacket['events'][number]['kind']) =>
-      kind === 'plate-motion' ? 0 : kind === 'uplift' ? 0.5 : kind === 'direction-change' ? 0.75 : kind === 'tectonic-activation' ? 2 :
-      kind === 'world-expansion' ? 3 : kind === 'elevation-activation' ? 4 : kind === 'cycle-activation' ? 5 : 1;
+      kind === 'plate-motion' ? 0 : kind === 'uplift' ? 0.5 : kind === 'direction-change' || kind === 'globe-reversal' ? 0.75 : kind === 'tectonic-activation' ? 2 :
+      kind === 'world-expansion' ? 3 : kind === 'elevation-activation' ? 4 : kind === 'cycle-activation' ? 5 : kind === 'globe-activation' ? 6 : 1;
     events.sort((a, b) => a.turn - b.turn || order(a.kind) - order(b.kind));
-    const version = entry.cycleActive ? 5 : entry.elevationActive ? 4 : entry.expansionActive ? 3 : entry.tectonicsActive ? 2 : 1;
+    const version = entry.globeActive ? 6 : entry.cycleActive ? 5 : entry.elevationActive ? 4 : entry.expansionActive ? 3 : entry.tectonicsActive ? 2 : 1;
     packets.push({
       version, day_id: id, day: entry.day, heading: dayHeading(world, entry.day),
       // A last/open day can never be selected merely by editing its Status line.
       complete: entry.day < days.length - 1 && /^Status: Complete\.$/m.test(entry.text),
       start_turn: entry.start, end_turn: entry.end, manual_turns: entry.manual,
       automatic_turns: entry.automatic,
-      geography: { islands: countIslands({ grid: entry.gridAfter }), fixed: !entry.tectonicsActive,
+      geography: { islands: countIslands({ grid: entry.gridAfter, globe: entry.globeAfter }), fixed: !entry.tectonicsActive,
         ...(entry.tectonicsActive ? { plate_model: world.tectonics!.model, plate_count: entry.plateCount } : {}),
         ...(entry.expansionActive ? { columns: entry.gridAfter[0].length, rows: entry.gridAfter.length,
           land_cells: entry.gridAfter.flat().filter(cell => cell === 1).length } : {}),
         ...(entry.elevationActive ? { elevation_model: world.elevation!.model,
-          islands_before: countIslands({ grid: entry.gridBefore }),
+          islands_before: countIslands({ grid: entry.gridBefore, globe: entry.globeBefore }),
           forest_by_plate_before: entry.plateForestsBefore, forest_by_plate_after: entry.plateForestsAfter,
           lowland_cells: entry.heightsAfter!.flat().filter(height => height === 1).length,
           hill_cells: entry.heightsAfter!.flat().filter(height => height === 2).length,
           mountain_cells: entry.heightsAfter!.flat().filter(height => height === 3).length } : {}),
-        ...(entry.cycleActive ? { cycle_model: world.cycle!.model, cycle_phase_before: entry.cycleBefore?.phase,
+        ...(entry.cycleActive && !entry.globeActive ? { cycle_model: world.cycle!.model, cycle_phase_before: entry.cycleBefore?.phase,
           cycle_phase_after: entry.cycleAfter!.phase, counted_collisions: entry.cycleAfter!.collisionSteps,
-          outward_steps: entry.cycleAfter!.outwardSteps } : {}) },
+          outward_steps: entry.cycleAfter!.outwardSteps } : {}),
+        ...(entry.globeActive ? { globe_model: world.globe!.model, globe_collision_steps: entry.globeAfter!.collisionSteps,
+          longitude_wrap: true, polar_neighbors: 'opposite longitude at the same pole' } : {}) },
       forest_before: entry.forestBefore, forest_after: entry.forestAfter, events,
       // Legacy days retain their exact v1 hash. Later days fingerprint their own
       // before/after maps, so tomorrow's movement cannot alter today's source.
@@ -175,7 +190,8 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
           ...(version >= 4 ? { elevation_model: world.elevation!.model,
             heights_before: entry.heightsBefore ?? null, heights_after: entry.heightsAfter,
             forest_by_plate_before: entry.plateForestsBefore ?? null, forest_by_plate_after: entry.plateForestsAfter } : {}),
-          ...(version === 5 ? { cycle_model: world.cycle!.model, cycle_before: entry.cycleBefore ?? null, cycle_after: entry.cycleAfter } : {}),
+          ...(version >= 5 ? { cycle_model: world.cycle!.model, cycle_before: entry.cycleBefore ?? null, cycle_after: entry.cycleAfter } : {}),
+          ...(version === 6 ? { globe_model: world.globe!.model, globe_before: entry.globeBefore ?? null, globe_after: entry.globeAfter } : {}),
           technical_record: entry.text.trimEnd() })),
     });
   }
@@ -237,7 +253,7 @@ export function validateNarration(value: unknown, packet: FactPacket): asserts v
       /\b(?:islands?|plates?|continents?|landmasses?) (?:separated|parted|pulled apart|drew apart)\b/i.test(words)) {
     throw new Error('A direction reversal alone does not establish physical separation.');
   }
-  if (packet.version >= 5 && !packet.events.some(event => event.kind === 'direction-change') &&
+  if (packet.version >= 5 && !packet.events.some(event => event.kind === 'direction-change' || event.kind === 'globe-reversal') &&
       /\bplates? (?:reversed|turned inward|turned outward|changed direction)\b/i.test(words)) {
     throw new Error('Narrator output claims a direction change without a recorded reversal.');
   }

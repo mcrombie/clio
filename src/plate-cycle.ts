@@ -7,7 +7,8 @@
  * Activate prospectively from version 5. After each real plate step, count
  * three consecutive touching collisions or ten successful outward pair steps.
  * Reverse both directions after the step, retaining a dated change event.
- * Reaching an outward map edge ends separation early. No RNG draws or writes.
+ * Reaching an outward map edge ends separation early. Globe activation freezes
+ * this old state and replaces its rules. No RNG draws or writes.
  */
 import type { Coordinate, World } from './world.ts';
 import type { PlateEvent } from './tectonics.ts';
@@ -83,7 +84,7 @@ function reachedOutwardEdge(world: World): boolean {
 export function updatePlateCycle(world: World, events: PlateEvent[]): DirectionChangeEvent[] {
   const state = world.cycle;
   const plates = world.tectonics?.plates;
-  if (!state || !plates || events.length === 0) return [];
+  if (world.globe || !state || !plates || events.length === 0) return [];
   if (events.length !== 2 || !plates.every(plate => events.filter(event => event.turn === world.turn && event.plate === plate.id).length === 1)) {
     throw new Error('A cycle update requires the completed step of both plates.');
   }

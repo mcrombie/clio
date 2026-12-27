@@ -19,6 +19,7 @@ import { activateTectonics } from '../src/tectonics.ts';
 import { expandWorld } from '../src/world-expansion.ts';
 import { enableElevation } from '../src/elevation.ts';
 import { enablePlateCycle } from '../src/plate-cycle.ts';
+import { enableGlobe } from '../src/globe.ts';
 
 /**
  * Check that a proposed saved world follows the earlier one under the same
@@ -42,23 +43,27 @@ export function assertHistoryContinues(before: World, beforeText: string, after:
   const expanding = before.version === 3 && after.version === 4;
   const elevating = before.version === 4 && after.version === 5;
   const cycling = before.version === 5 && after.version === 6;
-  if ((activating || expanding || elevating || cycling) && (before.turn !== after.turn || before.scheduledTurns !== after.scheduledTurns ||
+  const wrapping = before.version === 6 && after.version === 7;
+  if ((activating || expanding || elevating || cycling || wrapping) && (before.turn !== after.turn || before.scheduledTurns !== after.scheduledTurns ||
       before.automationStartedAt !== after.automationStartedAt)) fail();
   const replay: ReturnType<typeof advanceWorld> = activating
     ? { world: activateTectonics(before, after.tectonics!.activatedAt), events: [], plateEvents: [] }
     : expanding ? { world: expandWorld(before, after.expansion!.at), events: [], plateEvents: [] }
     : elevating ? { world: enableElevation(before, after.elevation!.activatedAt), events: [], plateEvents: [], elevationEvents: [] }
     : cycling ? { world: enablePlateCycle(before, after.cycle!.activatedAt), events: [], plateEvents: [], elevationEvents: [], cycleEvents: [] }
+    : wrapping ? { world: enableGlobe(before, after.globe!.activatedAt), events: [], plateEvents: [], elevationEvents: [], cycleEvents: [], globeEvents: [] }
     : advanceWorld(before, after.turn - before.turn);
   if (replay.world.version !== after.version || !isDeepStrictEqual(replay.world.expansion, after.expansion) ||
       !isDeepStrictEqual(replay.world.elevation, after.elevation) ||
       !isDeepStrictEqual(replay.world.cycle, after.cycle) ||
+      !isDeepStrictEqual(replay.world.globe, after.globe) ||
       !isDeepStrictEqual(replay.world.forest, after.forest) || !isDeepStrictEqual(replay.world.rng, after.rng) ||
       !isDeepStrictEqual(replay.world.grid, after.grid) || !isDeepStrictEqual(replay.world.tectonics, after.tectonics) ||
       !isDeepStrictEqual([...oldHistory.events, ...replay.events], newHistory.events) ||
       !isDeepStrictEqual([...oldHistory.plateEvents, ...(replay.plateEvents ?? [])], newHistory.plateEvents) ||
       !isDeepStrictEqual([...oldHistory.elevationEvents, ...(replay.elevationEvents ?? [])], newHistory.elevationEvents) ||
-      !isDeepStrictEqual([...oldHistory.cycleEvents, ...(replay.cycleEvents ?? [])], newHistory.cycleEvents)) fail();
+      !isDeepStrictEqual([...oldHistory.cycleEvents, ...(replay.cycleEvents ?? [])], newHistory.cycleEvents) ||
+      !isDeepStrictEqual([...oldHistory.globeEvents, ...(replay.globeEvents ?? [])], newHistory.globeEvents)) fail();
   /** Separate authored paragraphs from the daily fields managed by the updater. */
   const story = (text: string) => text.split('\n').filter(line => !/^(?:Status:|Turns:|Summary:|Turn:|Event:)/.test(line)).join('\n').trimEnd();
   for (const oldDay of oldHistory.days) {
