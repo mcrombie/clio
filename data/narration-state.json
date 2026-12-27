@@ -1336,9 +1336,40 @@
       "skill_hash": "b6a5256567a497ef0583d46d46225788afc7af25e30147bd2df931027ff64ae1",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.89492,
-      "status": "reserved",
-      "draft": null,
-      "draft_hash": null
+      "status": "draft",
+      "draft": {
+        "day_id": "2026-12-26@America/New_York",
+        "title": "Where the Islands Met",
+        "prose": "Clio had two islands, and the First Forest lay wholly on the Western Plate. Ten times that plate moved eastward, and ten times the Eastern Plate moved westward. The forest went east with the land that bore it, unchanged in extent. By the tenth advance the two islands had become one.\n\nAt the first reckoning of height, made in that same turn, all the land was lowland. When the plates next attempted to move, each blocked the other. Neither advanced, but where their lands met, three patches of lowland rose to form the first hills of Clio.\n\nIn a later turn the First Forest spread to one of those hills. There, for the first time, the Eastern Plate bore forest.",
+        "cited_event_ids": [
+          "event-09e8134ef743df81219e3e40abe40512a5a384e95e28a1721ca7fcf5452f9640",
+          "event-aabfde736557b7427d4905a838380f4e08f69a4ee528f3cded05090d74bff060",
+          "event-161b528f737d1771b237ce7709998da52ae6c174b6d849000c44c304788034a4",
+          "event-a51c8a258e38ce9ec46df7974f7b49ceb3ce7aac42b8efb52ac74039e8501b24",
+          "event-e7a6ef694fa48352d1ebb0bdb21353dd168602cb7c5a9308745195d13ca28125",
+          "event-1cc16cd8be9b1c1bd8863c1f23d72fc44ecf2eaea61525e317ddda5ca7a6fc10",
+          "event-45296b4129280f0c8f75e6c85fecde562476296a939a6743c0de7aeb0ac486f6",
+          "event-9b52eb4f290bad29ea228d6303e3022af5acdbc4da30043ef28198b8dbbea00c",
+          "event-7da0f5144264faa14818f8fb464bd9832132ad0e81b490d929e4f9d69623ad42",
+          "event-8a2f78007f2099ebd6562a3d5cf55d53634635b5121d5bc61b755e68b9596535",
+          "event-7e2262aa5570b70dcee126f6cc582fa3a33890148a23463825ad7bc8a089e157",
+          "event-90868e1b369cfc80d838cbc10d2cf26d47b2b1e1d50a3fed5b9db0425efdb35f",
+          "event-38968a934a472635f09bda2ecce01dd6d181bb135e833c8e6ec673e85460091d",
+          "event-6a305a3da718b7d0fae5bbcbeb6e5e6bac2a8315be3398404b9506f084c77d56",
+          "event-fc290943d6e8ba7b5ae6a3abad09261f6170434b93d3e39e8411deb9ad3cb3ef",
+          "event-6adcfcc39169aca7763fd789016c018884bb0ef804b37d415a5194e4c57c65d1",
+          "event-16396cdd1322d0c5f17c75ebbf5d2ef2428715b8dcb5fa21afa978237cedc133",
+          "event-093a489229293fd569c7f0e35c944c06c16404b01c245e1cf9560667ca06a74b",
+          "event-8a5f869c09854be09353f9b4a82a855e8e7a19399db3b02c69df8acd6aedc5e3",
+          "event-f59d5dfda90d4e2a804c686d6efbe7fc7516c36a75545d718eb39671109cb45f",
+          "event-a7cd45150ada05222b2c0c923534886158d2c0acaa0213099a214235a2970593",
+          "event-67ab835d9b21b48cd655866f3b21fbcc0eb07002e0193471a0a7b18ee60c5212",
+          "event-a1c2a489496f4211cf16d1884f53677d74cc35409b1be0cdf14159876fe76e5e",
+          "event-a21ab25810c123f1541cff62bf092357705c55d6de968a3b95c38378adeefd85",
+          "event-3ad4d70c2b5165d36045eae4bf4762d0cb37263cea69936da5a1fcd24b0b477f"
+        ]
+      },
+      "draft_hash": "4b361706f3b9c221667b748cedbc03726f04b078fa4b4a6e68131195964ce4e1"
     }
   ]
 }
