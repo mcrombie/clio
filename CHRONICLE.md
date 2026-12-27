@@ -196,8 +196,27 @@ Event: natural growth; turn 539; cell (5, 24). The First Forest expanded onto ne
 ## Day 10 — December 27, 2026
 
 Status: In progress.
-Turns: 539 → 540 (0 manual, 1 automatic).
-Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded. The plate collision cycle was enabled.
-Turn: 540.
+Turns: 539 → 603 (63 manual, 1 automatic).
+Summary: 64 turns recorded so far. 2 plate movements recorded; forests traveled with their land. 5 natural expansions recorded. 6 plate moves were blocked. 3 land-cell height increases recorded. The plate collision cycle was enabled. 1 paired direction reversals recorded.
+Turn: 603.
 
 Plate cycle activated: after turn 540; at 2026-12-27T13:40:13.445Z; model collision-cycle-v1. The two touching plates reverse after 3 consecutive collision-blocked steps, move apart for 10 successful pair steps, then turn inward. Reaching an outward map edge ends separation early. Direction changes follow a completed step; movement waits until the next step. Counters start at zero; no turns, land, forest or random draws are added.
+
+Event: natural growth; turn 553; cell (5, 25). The First Forest expanded onto new land.
+Event: natural growth; turn 557; cell (4, 24). The First Forest expanded onto new land.
+Event: natural growth; turn 573; cell (3, 24). The First Forest expanded onto new land.
+Event: natural growth; turn 589; cell (5, 26). The First Forest expanded onto new land.
+Event: natural growth; turn 592; cell (4, 23). The First Forest expanded onto new land.
+
+Tectonics: turn 543; plate 1; stopped at a land collision.
+Tectonics: turn 543; plate 2; stopped at a land collision.
+Tectonics: turn 563; plate 1; stopped at a land collision.
+Tectonics: turn 563; plate 2; stopped at a land collision.
+Tectonics: turn 583; plate 1; stopped at a land collision.
+Tectonics: turn 583; plate 2; stopped at a land collision.
+Tectonics: turn 603; plate 1; moved one cell west.
+Tectonics: turn 603; plate 2; moved one cell east.
+
+Elevation: turn 543; cell (4, 23) 2 to 3; cell (5, 23) 2 to 3; cell (5, 24) 2 to 3.
+
+Plate directions: turn 583; three consecutive touching collisions; phase separating; plate 1 east to west; plate 2 west to east. New directions apply to the next plate step.
