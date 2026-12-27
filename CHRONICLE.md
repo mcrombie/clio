@@ -197,5 +197,7 @@ Event: natural growth; turn 539; cell (5, 24). The First Forest expanded onto ne
 
 Status: In progress.
 Turns: 539 → 540 (0 manual, 1 automatic).
-Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded. The plate collision cycle was enabled.
 Turn: 540.
+
+Plate cycle activated: after turn 540; at 2026-12-27T13:40:13.445Z; model collision-cycle-v1. The two touching plates reverse after 3 consecutive collision-blocked steps, move apart for 10 successful pair steps, then turn inward. Reaching an outward map edge ends separation early. Direction changes follow a completed step; movement waits until the next step. Counters start at zero; no turns, land, forest or random draws are added.
