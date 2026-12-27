@@ -36,13 +36,15 @@ export function displayHistory(frames: HistoryFrame[]): void {
     const prior = frames[index - 1];
     if (frame.kind !== 'turn' || !prior || frame.map.forest.length !== prior.map.forest.length ||
         JSON.stringify(frame.map.grid) !== JSON.stringify(prior.map.grid) ||
-        JSON.stringify(frame.map.heights) !== JSON.stringify(prior.map.heights)) {
+        JSON.stringify(frame.map.heights) !== JSON.stringify(prior.map.heights) ||
+        JSON.stringify(frame.map.tectonics?.plates) !== JSON.stringify(prior.map.tectonics?.plates)) {
       const changes: string[] = [];
       if (frame.kind !== 'turn') changes.push(frame.label);
       else if (prior) {
         if (countIslands(frame.map) < countIslands(prior.map)) changes.push('Landmasses joined');
         else if (JSON.stringify(frame.map.grid) !== JSON.stringify(prior.map.grid)) changes.push('Plates moved');
         if (frame.map.forest.length > prior.map.forest.length) changes.push(prior.map.forest.length ? 'Forest grew' : 'First Planting');
+        if (frame.map.cycle?.phase !== prior.map.cycle?.phase) changes.push(frame.map.cycle?.phase === 'separating' ? 'Plates turned outward' : 'Plates turned inward');
         if (JSON.stringify(frame.map.heights) !== JSON.stringify(prior.map.heights) && frame.map.heights &&
             JSON.stringify(frame.map.grid) === JSON.stringify(prior.map.grid)) changes.push('Land rose');
       }

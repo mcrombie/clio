@@ -6,7 +6,8 @@
  *
  * Technical role:
  * Process each turn in order using the persisted biological RNG and, in
- * versions 3?5, deterministic rigid plate movement; version 5 adds boundary uplift.
+ * versions 3 through 6, deterministic plate movement. Later laws add uplift and
+ * direction cycles, evaluated after each plate step and before biological growth.
  * Count New York dates after
  * explicit activation, independently of manual turns. Never saves files.
  */
@@ -18,13 +19,15 @@ import { movePlates } from './tectonics.ts';
 import type { PlateEvent } from './tectonics.ts';
 import { raiseCollisionBoundary } from './elevation.ts';
 import type { ElevationEvent } from './elevation.ts';
+import { updatePlateCycle } from './plate-cycle.ts';
+import type { DirectionChangeEvent } from './plate-cycle.ts';
 
 /**
  * Calculate the requested turns on a copy: plant at Turn 1, then try natural
  * growth on later turns, after any due plate step. Return both event streams
  * for tectonic worlds without saving files; version 2 retains its original behavior.
  */
-export function advanceWorld(world: World, turns: number): { world: World; events: WorldEvent[]; plateEvents?: PlateEvent[]; elevationEvents?: ElevationEvent[] } {
+export function advanceWorld(world: World, turns: number): { world: World; events: WorldEvent[]; plateEvents?: PlateEvent[]; elevationEvents?: ElevationEvent[]; cycleEvents?: DirectionChangeEvent[] } {
   if (!Number.isSafeInteger(turns) || turns < 0 || !Number.isSafeInteger(world.turn + turns)) {
     throw new Error('Turns must be a nonnegative safe integer without overflowing the total.');
   }
@@ -33,12 +36,14 @@ export function advanceWorld(world: World, turns: number): { world: World; event
   const events: WorldEvent[] = [];
   const plateEvents: PlateEvent[] = [];
   const elevationEvents: ElevationEvent[] = [];
+  const cycleEvents: DirectionChangeEvent[] = [];
   for (let step = 0; step < turns; step++) {
     next.turn++;
     if (next.tectonics) {
       const moved = movePlates(next);
       plateEvents.push(...moved);
       elevationEvents.push(...raiseCollisionBoundary(next, moved));
+      cycleEvents.push(...updatePlateCycle(next, moved));
     }
     if (next.turn === 1) {
       const at = [...FIRST_FOREST_TILE] as [number, number];
@@ -50,7 +55,8 @@ export function advanceWorld(world: World, turns: number): { world: World; event
       if (event) events.push(event);
     }
   }
-  return next.tectonics ? { world: next, events, plateEvents, ...(next.elevation ? { elevationEvents } : {}) } : { world: next, events };
+  return next.tectonics ? { world: next, events, plateEvents, ...(next.elevation ? { elevationEvents } : {}),
+    ...(next.cycle ? { cycleEvents } : {}) } : { world: next, events };
 }
 
 /**

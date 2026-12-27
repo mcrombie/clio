@@ -35,6 +35,7 @@ The CLI checks continuity against Git, verifies forward outcomes with the saved 
 | [src/forest.ts](src/forest.ts) | Cardinal growth frontier, 10% growth chance and candidate selection. |
 | [src/tectonics.ts](src/tectonics.ts) | Plate activation, seafloor ownership, slow simultaneous movement and collision rules. |
 | [src/world-expansion.ts](src/world-expansion.ts) | One-time creator intervention: double both dimensions, consolidate the western plates and add a separate barren eastern island. |
+| [src/plate-cycle.ts](src/plate-cycle.ts) | Prospective collision cycle, encounter/step counts and recorded direction changes. |
 | [src/elevation.ts](src/elevation.ts) | Prospective height activation and collision-boundary uplift. |
 | [src/history.ts](src/history.ts), [src/history-view.ts](src/history-view.ts) | Read-only map projections, history slider and elevation rendering. |
 | [src/simulation.ts](src/simulation.ts) | Copied per-turn advancement, separate biological/plate events and scheduled catch-up. |
@@ -50,6 +51,7 @@ The CLI checks continuity against Git, verifies forward outcomes with the saved 
 | [tests/world.test.ts](tests/world.test.ts), [tests/forest.test.ts](tests/forest.test.ts), [tests/persistence.test.ts](tests/persistence.test.ts) | Node tests for DFS, life, RNG, calendar boundaries, experiments, files, committed history and CLI behavior. |
 | [tests/tectonics.test.ts](tests/tectonics.test.ts) | Simultaneous movement, collisions, activation, daily retries and literary source compatibility. |
 | [tests/expansion.test.ts](tests/expansion.test.ts) | Expansion conservation, historical sources, new plate movement, canonical saves and daily retries. |
+| [tests/plate-cycle.test.ts](tests/plate-cycle.test.ts) | Full-cycle replay, delayed movement, edge return, immutable directions, narration and daily retries. |
 | [tests/history-elevation.test.ts](tests/history-elevation.test.ts) | Historical checkpoints, height transport and caps, canonical activation, old prose preservation and the next daily run. |
 
 `vite.config.ts` uses relative asset paths so the output works under GitHub Pages' `/clio/` path. `tsconfig.json` enables strict type checking. `package-lock.json` fixes dependency versions. There are no runtime packages or extra testing frameworks: the development dependencies are Vite, TypeScript and Node's type definitions.
@@ -64,7 +66,7 @@ The other fields are:
 
 | Field | Meaning |
 | --- | --- |
-| `version` | `2` for fixed geography; `3` after plate activation; `4` after world expansion; `5` after elevation activation. These interventions add no turns. |
+| `version` | `2` for fixed geography; `3` after plate activation; `4` after world expansion; `5` after elevation activation; `6` after collision-cycle activation. These interventions add no turns. |
 | `createdAt` | Preserved founding timestamp, `2026-12-17T00:00:00.000Z`; it is no longer an automatic-turn anchor. |
 | `turn` | Total simulation turns, including manual and automatic advancement. Initially `0`. |
 | `scheduledTurns` | Turns applied by the optional `--scheduled` command. Initially `0`; manual batches and Chronicle refreshes leave it alone. |
@@ -74,23 +76,24 @@ The other fields are:
 | `forest` | Array of `[row, column]` land coordinates, in order of occupation. Empty at Turn 0. |
 | `rng.seed`, `rng.state` | Original seed and current nonzero 32-bit xorshift state. Both begin at `20261217`; the state continues across saves. |
 | `automationStartedAt` | `null` until explicitly activated; one automatic turn is due at each New York midnight after its local date. |
-| `tectonics` | Versions 3?5: model, original activation time, exact version-2 `origin`, current plates, cell `owners`, movement `progress` and `lastStep` outcomes. |
-| `expansion` | Versions 4?5: intervention timestamp and complete version-3 `before` snapshot. Past geography, plate definitions and literary sources remain recoverable. |
-| `elevation` | Version 5: `boundary-uplift-v1`, activation timestamp, exact version-4 `before` snapshot and `heights` grid (0 water, 1 lowland, 2 hills, 3 mountains). |
+| `tectonics` | Versions 3 through 6: model, original activation time, exact version-2 `origin`, current plates, cell `owners`, movement `progress` and `lastStep` outcomes. |
+| `expansion` | Versions 4 through 6: intervention timestamp and complete version-3 `before` snapshot. Past geography, plate definitions and literary sources remain recoverable. |
+| `elevation` | Versions 5 and 6: `boundary-uplift-v1`, activation timestamp, exact version-4 `before` snapshot and `heights` grid (0 water, 1 lowland, 2 hills, 3 mountains). |
+| `cycle` | Version 6: model, activation timestamp, exact version-5 `before`, current phase, collision/outward counters and last direction change. |
 
 Counters must remain nonnegative safe integers. Validation rejects malformed dates, grids, RNG state, duplicate forest cells, forest on water, and inconsistent counters. The preserved founding map must have three islands; the current island count can change when moving land joins or separates. The saved pair must have consecutive Chronicle dates, matching totals and exactly the recorded planting, growth and plate history. Plate movement conserves land: 19 cells before the creator's expansion, 38 afterward.
 
-The explicit `npm run advance -- --migrate` command upgrades an untouched version-1 Day Zero to version 2, preserving its map, founding date and counters. It adds `forest: []`, the fixed seed/state and a null activation anchor. An advanced legacy world or unexpected preexisting life/RNG data requires review; the migration does not invent earlier biology or reset anything. Repeating migration on versions 2?5 preserves saved state. Plate activation, expansion and elevation activation are separate commands.
+The explicit `npm run advance -- --migrate` command upgrades an untouched version-1 Day Zero to version 2, preserving its map, founding date and counters. It adds `forest: []`, the fixed seed/state and a null activation anchor. An advanced legacy world or unexpected preexisting life/RNG data requires review; the migration does not invent earlier biology or reset anything. Repeating migration on versions 2 through 6 preserves saved state. Plate activation, expansion, elevation and the collision cycle have separate activation commands.
 
 ## Simple plate tectonics
 
-The original `rigid-plates-v1` layout assigns each founding island to its own plate, then assigns every ocean cell to the nearest island by cardinal distance. Ties go to the lower plate number. Before expansion, Plate 1 carries the northwestern island east, Plate 2 carries the eastern island west, and Plate 3 carries the southern island north. Directions stay fixed between explicit creator interventions.
+The original `rigid-plates-v1` layout assigns each founding island to its own plate, then assigns every ocean cell to the nearest island by cardinal distance. Ties go to the lower plate number. Before expansion, Plate 1 carries the northwestern island east, Plate 2 carries the eastern island west, and Plate 3 carries the southern island north. Directions stay fixed until the explicit activation of the collision cycle described below.
 
 Every turn adds one twentieth of a square of movement. On the twentieth turn, all plates propose a one-cell step **before forest growth**. Integer progress survives saves; manual and automatic turns follow the same rule. An ordinary page view, build or Chronicle refresh adds no movement. At one automatic turn per day, twenty days produce one attempted step; additional manual turns can bring it sooner.
 
 All land destinations are checked together. Overlapping land or a direct swap blocks both plates; a land cell leaving the map blocks its entire plate. Blocking is repeated until no cancelled move obstructs another proposal. A blocked attempt consumes that twenty-turn interval and retries after another twenty turns. Land and forests are never erased, merged into one cell or left behind. Adjacent islands can become one connected landmass, allowing the existing growth rule to cross the contact.
 
-The ocean boundary rule is deliberately simple: land wins a land/ocean overlap, ocean/ocean overlaps choose the lower plate ID, and exposed gaps become water belonging to the nearest surviving crust cell (again breaking ties by plate ID). Ocean crust can leave the bounded map. There is no wrapping, subduction or erosion. Version 5 adds the separate collision-uplift rule described below. Plate motion never creates dry land. This is a discrete rigid-plate model, not a physical Earth simulation. Once collisions or edges block every plate, geography may remain still until a later explicit rule change.
+The ocean boundary rule is deliberately simple: land wins a land/ocean overlap, ocean/ocean overlaps choose the lower plate ID, and exposed gaps become water belonging to the nearest surviving crust cell (again breaking ties by plate ID). Ocean crust can leave the bounded map. There is no wrapping, subduction or erosion. Version 5 adds the separate collision-uplift rule described below. Plate motion never creates dry land. This is a discrete rigid-plate model, not a physical Earth simulation. Before collision-cycle activation, geography may remain still once collisions or edges block every plate.
 
 The map starts with plate details hidden. “Show plates and movement” toggles colored boundaries, numbered arrows, movement cards and plate tooltips together. The checkbox changes only the view. Technical `Tectonics:` records distinguish moves from blocked attempts; forest transport is never a growth event.
 
@@ -102,9 +105,19 @@ The one-time command is `npm run advance -- --expand-world --expect-turn <curren
 
 Activation uses `npm run advance -- --activate-tectonics --expect-turn <current turn>` against a committed version-2 world. It saves version 3 and a dated `Tectonics activated:` line, retaining the complete prior snapshot as `tectonics.origin`. It adds no turns, changes no RNG or daily schedule, and rejects reactivation. Commit that result before any further advancement. Earlier turns still replay under the fixed-map rules, and earlier published prose retains its original source fingerprints.
 
+## The collision cycle
+
+Version 6 adds `collision-cycle-v1` for the existing Western and Eastern Plates. Enable it once with `npm run advance -- --activate-plate-cycle --expect-turn <current turn>`, then commit the saved world and Chronicle before any further advancement. Activation preserves the exact version-5 world, movement progress, forest, heights, counters and RNG. It adds no turns and begins with zero counted encounters; old collisions are never reinterpreted.
+
+The pair starts converging. Each real movement step blocked by collision on both plates counts once, provided their land touches cardinally. Three consecutive qualifying steps reverse both directions. Ordinary turns leave that count alone; a different movement-step result resets it. The pair then moves outward for ten successful steps before turning inward. If either landmass reaches its outward map edge, the pair turns inward sooner. A map-edge block also ends the outward phase. The current map is large enough for the full ten-step excursion.
+
+Direction changes happen after movement and uplift, before forest growth. They do not move land again on that turn: new directions apply at the next 20-turn plate step. The same two plates and all their land, forest and elevation remain present throughout separation and reunion. Mountains remain mountains; no internal plate splitting, erosion or new random process is introduced. With one automatic turn per day, this cycle takes many real days; manual advancement is a separate explicit action.
+
+`Plate cycle activated:` records the new law. `Plate directions:` records every reversal, reason and old/new direction. Cycle-era plate outcomes also retain the direction actually attempted, even if that step ends in a reversal. Historical frames and literary sources therefore remain stable through later changes. Turning on the plate overlay reveals the phase, encounter/step count, next movement turn and last reversal; the overlay remains off by default. The history menu includes direction changes even when the map does not move.
+
 ## History and elevation
 
-The history slider shows every recorded turn, starting at Turn 0. Same-turn creator interventions have separate positions: plate activation, world expansion and elevation activation. Previous/Next controls, keyboard arrow keys, a recorded-change menu and Latest navigate the verified pictures. The map, viewed turn, island count and forest count follow the selection; the calendar and daily-run status remain current. Plate details stay hidden until toggled on and retain that choice while scrubbing.
+The history slider shows every recorded turn, starting at Turn 0. Same-turn creator interventions have separate positions: plate activation, world expansion, elevation activation and collision-cycle activation. Previous/Next controls, keyboard arrow keys, a recorded-change menu and Latest navigate the verified pictures. The map, viewed turn, island count and forest count follow the selection; the calendar and daily-run status remain current. Plate details stay hidden until toggled on and retain that choice while scrubbing.
 
 `readChronicle(world, text, true)` builds display projections during its existing replay and returns them only after the complete record validates. Frames contain terrain, forest and visible plate state, without RNG or save metadata. No browsing action simulates a future turn, writes files or calls the narrator. Old maps retain their original dimensions and rules. Memory grows with the recorded turn count and board area; this suits the current small history, with on-demand snapshots a possible later optimization.
 
@@ -112,7 +125,7 @@ Enable the new law once with `npm run advance -- --activate-elevation --expect-t
 
 After an actual blocked plate step, each land cell that touches land on a different collision-blocked plate rises one level: lowland → hills → mountains. Cardinal contact is required; diagonal contact, an ocean gap, a map-edge block, a successful move or a turn without a plate step adds no elevation. A cell rises at most once per step even if several neighbors touch it. Heights cap at mountains and travel with land. They do not change coastlines, create land, suppress forest growth or delete forest. This is a deliberately simple ordinal model, with no physical height units, erosion, volcanism or climate.
 
-The technical record stores the activation and every raised coordinate with its old/new height. A turn runs plate movement, uplift, then normal forest growth. Literary packets can describe only supported elevation. The map uses tan lowlands, ochre hills and gray mountains, with symbols and a separate green forest overlay so both terrain and forest remain visible.
+The technical record stores the activation and every raised coordinate with its old/new height. A turn runs plate movement, uplift, any enabled cycle update, then normal forest growth. Literary packets can describe only supported elevation. The map uses tan lowlands, ochre hills and gray mountains, with symbols and a separate green forest overlay so both terrain and forest remain visible.
 
 ## How DFS counts islands
 
@@ -148,7 +161,7 @@ The founding seed **20261217** is fixed once, before any biological outcome. Eac
 2. **Simulation time** is the abstract `turn` counter. A turn does not mean a fictional day or year.
 3. **Development history** is the repository's Git history. A code commit is not automatically an event in the universe.
 
-`advanceWorld(world, turns)` copies the input and processes each intermediate turn. Version 2 returns `{ world, events }`; versions 3?5 also return `plateEvents`, and version 5 returns `elevationEvents`. Plate motion and any uplift precede growth. It never writes files or mutates its input. The CLI adds operational timestamps and scheduling counters; experiments use the same simulation without canonical saving.
+`advanceWorld(world, turns)` copies the input and processes each intermediate turn. Version 2 returns `{ world, events }`; versions 3 through 6 also return `plateEvents`, versions 5 and 6 return `elevationEvents`, and version 6 returns `cycleEvents`. Movement, uplift and the cycle update precede growth. It never writes files or mutates its input. The CLI adds operational timestamps and scheduling counters; experiments use the same simulation without canonical saving.
 
 The CLI adds operational bookkeeping to **one Chronicle entry per calendar day**. Multiple batches add to the same entry's manual/automatic totals and overall turn range. For example, 1,000 turns and then 20 more on Day Zero produce one entry covering turns 0 → 1,020. A batch belongs to the date when it is actually saved. No turns are moved into earlier quiet days.
 

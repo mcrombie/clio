@@ -9,6 +9,7 @@
  */
 import type { MapSnapshot } from './history.ts';
 import { PLATE_PERIOD, plateDirection } from './tectonics.ts';
+import { COLLISION_STEPS, OUTWARD_STEPS } from './plate-cycle.ts';
 
 const colors = ['#f4c56b', '#c3a5ff', '#68ded0'];
 
@@ -29,6 +30,15 @@ export function displayPlates(world: MapSnapshot, grid: HTMLElement, panel: HTML
   summary.className = 'plate-summary';
   summary.textContent = `These plates were established after turn ${state.establishedTurn}. ${state.progress} of ${PLATE_PERIOD} turns toward the next step; next attempt at turn ${nextTurn}. Forests travel with their land.`;
   details.append(summary);
+  if (world.cycle) {
+    const cycle = document.createElement('p');
+    cycle.className = 'plate-summary';
+    cycle.textContent = world.cycle.phase === 'converging'
+      ? `Movement cycle: converging. ${world.cycle.collisionSteps} of ${COLLISION_STEPS} consecutive blocked encounters counted toward turning outward.`
+      : `Movement cycle: separating. ${world.cycle.outwardSteps} of ${OUTWARD_STEPS} successful outward steps counted toward turning inward. Reaching the map edge turns the pair inward sooner.`;
+    if (world.cycle.lastChange) cycle.textContent += ` Last direction change: turn ${world.cycle.lastChange.turn}. A direction change takes effect on the following movement step.`;
+    details.append(cycle);
+  }
   const cards = document.createElement('div');
   cards.className = 'plate-cards';
   details.append(cards);
@@ -45,6 +55,7 @@ export function displayPlates(world: MapSnapshot, grid: HTMLElement, panel: HTML
     const last = state.lastStep.find(event => event.plate === plate.id);
     detail.textContent = !last ? 'First step pending'
       : `Turn ${last.turn}: ${last.outcome === 'moved' ? 'moved one square' : last.outcome === 'blocked-edge' ? 'blocked by map edge' : 'blocked by land collision'}`;
+    if (last?.direction) detail.textContent += ` (attempted ${plateDirection(last.direction)})`;
     card.append(heading, progress, detail);
     cards.append(card);
     const owned: { r: number; c: number }[] = [];

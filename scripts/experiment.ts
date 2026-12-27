@@ -26,13 +26,14 @@ export function runExperiment(world: World, turns: number, seed?: number) {
     copy.rng = { seed, state: seed };
     // This is a synthetic fork, never a canonical migration or historical source.
     // Keep the copy's origin seed consistent with its experimental seed too.
-    /** Keep only this disposable fork?s preserved predecessor seeds consistent. */
+    /** Keep only this disposable fork's preserved predecessor seeds consistent. */
     const reseedSnapshot = (snapshot: World): void => {
       snapshot.rng.seed = seed;
       if (snapshot.turn === 0) snapshot.rng.state = seed;
       if (snapshot.tectonics) reseedSnapshot(snapshot.tectonics.origin);
       if (snapshot.expansion) reseedSnapshot(snapshot.expansion.before);
       if (snapshot.elevation) reseedSnapshot(snapshot.elevation.before);
+      if (snapshot.cycle) reseedSnapshot(snapshot.cycle.before);
     };
     reseedSnapshot(copy);
   }
@@ -47,6 +48,7 @@ export function runExperiment(world: World, turns: number, seed?: number) {
       events: result.events,
       ...(result.plateEvents ? { plateEvents: result.plateEvents } : {}),
       ...(result.elevationEvents ? { elevationEvents: result.elevationEvents } : {}),
+      ...(result.cycleEvents ? { cycleEvents: result.cycleEvents } : {}),
     },
   };
 }

@@ -6,7 +6,7 @@
  * Technical role:
  * Define Cell and World, and narrow unknown JSON to World with validateWorld.
  * Validate geography, forest coordinates, RNG, counters, dates and activation.
- * Versions 3?5 preserve the worlds before plate activation, expansion and elevation.
+ * Versions 3 through 6 preserve preceding worlds before each new geological law.
  * An explicit version-1 Day Zero migration adds empty life and a fixed seed;
  * it refuses an already advanced legacy world instead of inventing its history.
  */
@@ -17,6 +17,8 @@ import { expansionLayout } from './world-expansion.ts';
 import { countIslands } from './worldcraft.ts';
 import { ELEVATION_MODEL } from './elevation.ts';
 import type { Elevation } from './elevation.ts';
+import { CYCLE_MODEL, COLLISION_STEPS, OUTWARD_STEPS, cycleDirections } from './plate-cycle.ts';
+import type { PlateCycle } from './plate-cycle.ts';
 
 // A cell is deliberately just water (0) or land (1).
 export type Cell = 0 | 1;
@@ -26,7 +28,7 @@ export const FIRST_FOREST_TILE: Readonly<Coordinate> = [3, 3];
 export const FOUNDING_SEED = 20261217;
 
 export interface World {
-  version: 2 | 3 | 4 | 5;
+  version: 2 | 3 | 4 | 5 | 6;
   createdAt: string;
   turn: number;
   scheduledTurns: number;
@@ -41,6 +43,8 @@ export interface World {
   expansion?: { at: string; before: World };
   /** Heights begin at their own recorded intervention, never in past worlds. */
   elevation?: Elevation;
+  /** Direction changes begin here, with an untouched version-5 predecessor. */
+  cycle?: PlateCycle;
 }
 
 /** Check that a value is a real date written in the exact UTC format Clio saves. */
@@ -59,10 +63,11 @@ export function validateWorld(value: unknown): asserts value is World {
     throw new Error('World state must be an object.');
   }
   const world = value as Record<string, unknown>;
-  if (world.version !== 2 && world.version !== 3 && world.version !== 4 && world.version !== 5) throw new Error('Expected world version 2, 3, 4 or 5. Use the explicit Day Zero migration for version 1.');
+  if (![2, 3, 4, 5, 6].includes(world.version as number)) throw new Error('Expected world version 2 through 6. Use the explicit Day Zero migration for version 1.');
   if (world.version === 2 && 'tectonics' in world) throw new Error('Version 2 cannot contain tectonic state.');
-  if ((world.version as number) < 4 && 'expansion' in world) throw new Error('Only versions 4 and 5 can contain a world expansion.');
-  if (world.version !== 5 && 'elevation' in world) throw new Error('Only version 5 can contain elevation.');
+  if ((world.version as number) < 4 && 'expansion' in world) throw new Error('World expansion requires version 4 or later.');
+  if ((world.version as number) < 5 && 'elevation' in world) throw new Error('Elevation requires version 5 or later.');
+  if (world.version !== 6 && 'cycle' in world) throw new Error('Only version 6 can contain a plate cycle.');
   if (!isTimestamp(world.createdAt)) throw new Error('createdAt must be a UTC ISO timestamp.');
   const calendar = world.calendar as Record<string, unknown> | undefined;
   if (!calendar || typeof calendar !== 'object' || typeof calendar.dayZero !== 'string' ||
@@ -114,7 +119,46 @@ export function validateWorld(value: unknown): asserts value is World {
   }
   if (world.automationStartedAt === null && world.scheduledTurns !== 0) throw new Error('Automatic turns require an activation anchor.');
   if ((world.version as number) >= 3) validateTectonics(world as unknown as World);
-  if (world.version === 5) validateElevation(world as unknown as World);
+  if ((world.version as number) >= 5) validateElevation(world as unknown as World);
+  if (world.version === 6) validateCycle(world as unknown as World);
+}
+
+/** Check the cycle's preserved start, bounded counters and last recorded reversal. */
+function validateCycle(world: World): void {
+  const state = world.cycle;
+  if (!state || state.model !== CYCLE_MODEL || state.before?.version !== 5 || !isTimestamp(state.activatedAt)) {
+    throw new Error('The plate cycle needs its model, timestamp and exact version-5 predecessor.');
+  }
+  validateWorld(state.before);
+  const before = state.before;
+  if (state.activatedAt < (before.lastAdvancedAt ?? before.createdAt) || state.activatedAt < before.elevation!.activatedAt ||
+      before.turn > world.turn || before.scheduledTurns > world.scheduledTurns || before.forest.length > world.forest.length ||
+      before.createdAt !== world.createdAt || JSON.stringify(before.calendar) !== JSON.stringify(world.calendar) ||
+      before.rng.seed !== world.rng.seed || before.automationStartedAt !== world.automationStartedAt ||
+      JSON.stringify(before.expansion) !== JSON.stringify(world.expansion) ||
+      JSON.stringify(before.elevation!.before) !== JSON.stringify(world.elevation!.before) ||
+      before.elevation!.activatedAt !== world.elevation!.activatedAt ||
+      JSON.stringify(before.tectonics!.origin) !== JSON.stringify(world.tectonics!.origin) ||
+      before.tectonics!.activatedAt !== world.tectonics!.activatedAt) throw new Error('The plate cycle must preserve its preceding world and timeline.');
+  if (!['converging', 'separating'].includes(state.phase) ||
+      !Number.isInteger(state.collisionSteps) || state.collisionSteps < 0 || state.collisionSteps >= COLLISION_STEPS ||
+      !Number.isInteger(state.outwardSteps) || state.outwardSteps < 0 || state.outwardSteps >= OUTWARD_STEPS ||
+      (state.phase === 'converging' ? state.outwardSteps !== 0 : state.collisionSteps !== 0)) throw new Error('Invalid plate-cycle phase or counters.');
+  const change = state.lastChange;
+  if (change === null) {
+    if (state.phase !== 'converging' || JSON.stringify(world.tectonics!.plates) !== JSON.stringify(before.tectonics!.plates)) {
+      throw new Error('Plate directions need a recorded reversal.');
+    }
+    return;
+  }
+  if (!change || !Number.isSafeInteger(change.turn) || change.turn <= before.turn || change.turn > world.turn ||
+      (change.turn - world.tectonics!.origin.turn) % PLATE_PERIOD !== 0 || change.phase !== state.phase ||
+      !(change.phase === 'separating' ? change.reason === 'three-collisions' : ['ten-outward-steps', 'map-edge'].includes(change.reason)) ||
+      !Array.isArray(change.changes) || change.changes.length !== 2 || change.changes.some((item, id) =>
+        item.plate !== id || JSON.stringify(item.to) !== JSON.stringify(cycleDirections(change.phase)[id]) ||
+        JSON.stringify(item.from) !== JSON.stringify(cycleDirections(change.phase === 'converging' ? 'separating' : 'converging')[id]))) {
+    throw new Error('Invalid saved plate-direction change.');
+  }
 }
 
 /** Check the preserved predecessor and require water at zero and land at heights 1–3. */
@@ -170,7 +214,9 @@ function validateTectonics(world: World): void {
       world.grid.length !== initial.grid.length || world.grid[0].length !== initial.grid[0].length) {
     throw new Error('Tectonic activation must preserve the preceding world and its timeline.');
   }
-  if (!Array.isArray(state.plates) || JSON.stringify(state.plates) !== JSON.stringify(initial.plates) ||
+  const expectedPlates = world.version === 6 && world.cycle
+    ? initial.plates.map(plate => ({ ...plate, direction: cycleDirections(world.cycle!.phase)[plate.id] })) : initial.plates;
+  if (!Array.isArray(state.plates) || JSON.stringify(state.plates) !== JSON.stringify(expectedPlates) ||
       !Number.isSafeInteger(state.progress) || state.progress !== (world.turn - origin.turn) % PLATE_PERIOD ||
       !Array.isArray(state.owners) || state.owners.length !== world.grid.length ||
       !state.owners.every(row => Array.isArray(row) && row.length === world.grid[0].length &&
@@ -185,6 +231,10 @@ function validateTectonics(world: World): void {
   if (!Array.isArray(state.lastStep) || state.lastStep.length !== (steps ? initial.plates.length : 0) ||
       state.lastStep.some((event, id) => event.plate !== id || event.turn !== baseline.turn - carriedProgress + steps * PLATE_PERIOD ||
         !['moved', 'blocked-edge', 'blocked-collision'].includes(event.outcome))) throw new Error('Invalid last plate step.');
+  if (world.cycle && state.lastStep.some(event => event.turn > world.cycle!.before.turn &&
+      JSON.stringify(event.direction) !== JSON.stringify(world.cycle!.lastChange?.turn === event.turn
+        ? world.cycle!.lastChange.changes.find(change => change.plate === event.plate)?.from
+        : state.plates.find(plate => plate.id === event.plate)?.direction))) throw new Error('Last plate step must retain its attempted direction.');
 }
 
 // This migration changes the representation, never the turn, map or founding date.
@@ -195,7 +245,7 @@ function validateTectonics(world: World): void {
 export function migrateDayZero(value: unknown): World {
   if (typeof value !== 'object' || value === null) throw new Error('Invalid migration input.');
   const old = value as Record<string, unknown>;
-  if (old.version === 2 || old.version === 3 || old.version === 4 || old.version === 5) { validateWorld(value); return structuredClone(value); }
+  if ([2, 3, 4, 5, 6].includes(old.version as number)) { validateWorld(value); return structuredClone(value); }
   if (old.version !== 1 || old.turn !== 0 || old.scheduledTurns !== 0 || old.lastAdvancedAt !== null) {
     throw new Error('Only an untouched version-1 Day Zero can migrate. Review existing history explicitly.');
   }

@@ -11,14 +11,16 @@
 import { readChronicle, dayHeading } from './technical-chronicle.ts';
 import type { World } from './world.ts';
 import { countIslands } from './worldcraft.ts';
-import { tectonicsAtTurn } from './tectonics.ts';
+import { tectonicsAtTurn, plateDirection } from './tectonics.ts';
+import { COLLISION_STEPS, OUTWARD_STEPS } from './plate-cycle.ts';
+import type { CyclePhase } from './plate-cycle.ts';
 
 export const LITERARY_HEADER = '# The Literary Chronicle of Clio\n\nLiterary history is derived from completed technical days. The Technical Chronicle remains authoritative. Completed days publish automatically after validation; creator-authored entries retain their attribution.\n';
 export const LEGACY_LITERARY_HEADER = '# The Literary Chronicle of Clio\n\nLiterary history is derived from completed technical days. The Technical Chronicle remains authoritative. Entries awaiting closure or review have no accepted passage here.\n';
 export const HASH = /^[a-f0-9]{64}$/;
 
 export interface FactPacket {
-  version: 1 | 2 | 3 | 4;
+  version: 1 | 2 | 3 | 4 | 5;
   day_id: string;
   day: number;
   heading: string;
@@ -32,15 +34,19 @@ export interface FactPacket {
     elevation_model?: string; lowland_cells?: number; hill_cells?: number; mountain_cells?: number;
     islands_before?: number;
     forest_by_plate_before?: { plate: number; name: string; forest_cells: number }[];
-    forest_by_plate_after?: { plate: number; name: string; forest_cells: number }[] };
+    forest_by_plate_after?: { plate: number; name: string; forest_cells: number }[];
+    cycle_model?: string; cycle_phase_before?: CyclePhase; cycle_phase_after?: CyclePhase;
+    counted_collisions?: number; outward_steps?: number };
   forest_before: number;
   forest_after: number;
-  events: { id: string; kind: 'planting' | 'growth' | 'plate-motion' | 'tectonic-activation' | 'world-expansion' | 'elevation-activation' | 'uplift'; turn: number;
+  events: { id: string; kind: 'planting' | 'growth' | 'plate-motion' | 'tectonic-activation' | 'world-expansion' | 'elevation-activation' | 'uplift' | 'cycle-activation' | 'direction-change'; turn: number;
     cell?: [number, number]; plate?: number; outcome?: string; direction?: string; model?: string;
     creator?: string; board_before?: { columns: number; rows: number }; board_after?: { columns: number; rows: number };
     land_added?: number; added_land_barren?: boolean; existing_land_preserved?: number;
     plates_before?: number; plates_after?: number;
-    raised_cells?: { cell: [number, number]; from: number; to: number }[] }[];
+    raised_cells?: { cell: [number, number]; from: number; to: number }[];
+    collision_steps_required?: number; outward_steps_required?: number;
+    reason?: string; phase?: CyclePhase; directions?: { plate: number; from: string; to: string }[] }[];
   source_hash: string;
 }
 
@@ -97,9 +103,9 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
       kind: event.kind, turn: event.turn, cell: event.at,
     })));
     for (const event of entry.plateEvents) {
-      const plate = tectonicsAtTurn(world, event.turn)!.plates.find(plate => plate.id === event.plate)!;
+      const direction = event.direction ?? tectonicsAtTurn(world, event.turn)!.plates.find(plate => plate.id === event.plate)!.direction;
       const fact = { kind: 'plate-motion' as const, turn: event.turn, plate: event.plate + 1,
-        outcome: event.outcome, direction: plate.direction[0] < 0 ? 'north' : plate.direction[1] < 0 ? 'west' : 'east' };
+        outcome: event.outcome, direction: plateDirection(direction).split(' ')[0] };
       events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
     }
     if (entry.activation) {
@@ -124,11 +130,22 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
         raised_cells: event.cells.map(cell => ({ cell: cell.at, from: cell.from, to: cell.to })) };
       events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
     }
+    if (entry.cycleActivation) {
+      const fact = { kind: 'cycle-activation' as const, turn: world.cycle!.before.turn, model: world.cycle!.model,
+        collision_steps_required: COLLISION_STEPS, outward_steps_required: OUTWARD_STEPS };
+      events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
+    }
+    for (const event of entry.cycleEvents) {
+      const fact = { kind: 'direction-change' as const, turn: event.turn, reason: event.reason, phase: event.phase,
+        directions: event.changes.map(change => ({ plate: change.plate + 1,
+          from: plateDirection(change.from).split(' ')[0], to: plateDirection(change.to).split(' ')[0] })) };
+      events.push({ id: `event-${await sha256(JSON.stringify({ day_id: id, ...fact }))}`, ...fact });
+    }
     const order = (kind: FactPacket['events'][number]['kind']) =>
-      kind === 'plate-motion' ? 0 : kind === 'uplift' ? 0.5 : kind === 'tectonic-activation' ? 2 :
-      kind === 'world-expansion' ? 3 : kind === 'elevation-activation' ? 4 : 1;
+      kind === 'plate-motion' ? 0 : kind === 'uplift' ? 0.5 : kind === 'direction-change' ? 0.75 : kind === 'tectonic-activation' ? 2 :
+      kind === 'world-expansion' ? 3 : kind === 'elevation-activation' ? 4 : kind === 'cycle-activation' ? 5 : 1;
     events.sort((a, b) => a.turn - b.turn || order(a.kind) - order(b.kind));
-    const version = entry.elevationActive ? 4 : entry.expansionActive ? 3 : entry.tectonicsActive ? 2 : 1;
+    const version = entry.cycleActive ? 5 : entry.elevationActive ? 4 : entry.expansionActive ? 3 : entry.tectonicsActive ? 2 : 1;
     packets.push({
       version, day_id: id, day: entry.day, heading: dayHeading(world, entry.day),
       // A last/open day can never be selected merely by editing its Status line.
@@ -144,7 +161,10 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
           forest_by_plate_before: entry.plateForestsBefore, forest_by_plate_after: entry.plateForestsAfter,
           lowland_cells: entry.heightsAfter!.flat().filter(height => height === 1).length,
           hill_cells: entry.heightsAfter!.flat().filter(height => height === 2).length,
-          mountain_cells: entry.heightsAfter!.flat().filter(height => height === 3).length } : {}) },
+          mountain_cells: entry.heightsAfter!.flat().filter(height => height === 3).length } : {}),
+        ...(entry.cycleActive ? { cycle_model: world.cycle!.model, cycle_phase_before: entry.cycleBefore?.phase,
+          cycle_phase_after: entry.cycleAfter!.phase, counted_collisions: entry.cycleAfter!.collisionSteps,
+          outward_steps: entry.cycleAfter!.outwardSteps } : {}) },
       forest_before: entry.forestBefore, forest_after: entry.forestAfter, events,
       // Legacy days retain their exact v1 hash. Later days fingerprint their own
       // before/after maps, so tomorrow's movement cannot alter today's source.
@@ -152,9 +172,10 @@ export async function factPackets(world: World, chronicle: string): Promise<Fact
         ? { version: 1, day_id: id, calendar: world.calendar, grid: entry.gridAfter, technical_record: entry.text.trimEnd() }
         : { version, day_id: id, calendar: world.calendar, grid_before: entry.gridBefore, grid_after: entry.gridAfter,
           plate_model: world.tectonics!.model, ...(version >= 3 ? { plate_count: entry.plateCount } : {}),
-          ...(version === 4 ? { elevation_model: world.elevation!.model,
+          ...(version >= 4 ? { elevation_model: world.elevation!.model,
             heights_before: entry.heightsBefore ?? null, heights_after: entry.heightsAfter,
             forest_by_plate_before: entry.plateForestsBefore ?? null, forest_by_plate_after: entry.plateForestsAfter } : {}),
+          ...(version === 5 ? { cycle_model: world.cycle!.model, cycle_before: entry.cycleBefore ?? null, cycle_after: entry.cycleAfter } : {}),
           technical_record: entry.text.trimEnd() })),
     });
   }
@@ -211,6 +232,14 @@ export function validateNarration(value: unknown, packet: FactPacket): asserts v
   if (packet.version >= 2 && !packet.events.some(event => event.kind === 'plate-motion' && event.outcome === 'moved') &&
       /\b(?:islands?|plates?|land) (?:moved|drifted|shifted|collided)\b/i.test(words)) {
     throw new Error('Narrator output claims plate movement without a recorded movement.');
+  }
+  if (packet.version >= 5 && !packet.events.some(event => event.kind === 'plate-motion' && event.outcome === 'moved') &&
+      /\b(?:islands?|plates?|continents?|landmasses?) (?:separated|parted|pulled apart|drew apart)\b/i.test(words)) {
+    throw new Error('A direction reversal alone does not establish physical separation.');
+  }
+  if (packet.version >= 5 && !packet.events.some(event => event.kind === 'direction-change') &&
+      /\bplates? (?:reversed|turned inward|turned outward|changed direction)\b/i.test(words)) {
+    throw new Error('Narrator output claims a direction change without a recorded reversal.');
   }
 }
 

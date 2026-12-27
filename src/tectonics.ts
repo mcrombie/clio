@@ -23,6 +23,8 @@ export interface PlateEvent {
   turn: number;
   plate: number;
   outcome: 'moved' | 'blocked-edge' | 'blocked-collision';
+  /** Cycle-era steps retain the attempted direction even if the plate then reverses. */
+  direction?: Coordinate;
 }
 export interface Tectonics {
   model: typeof PLATE_MODEL;
@@ -94,8 +96,12 @@ export function plateDirection([row, column]: Coordinate): string {
   return row < 0 ? 'north ↑' : row > 0 ? 'south ↓' : column < 0 ? 'west ←' : 'east →';
 }
 
-/** Look up the plate definitions in force when an earlier turn actually happened. */
+/** Look up fixed-direction history; cycle-era steps carry their own attempted direction. */
 export function tectonicsAtTurn(world: World, turn: number): Tectonics | undefined {
+  if (world.cycle) {
+    if (turn > world.cycle.before.turn) throw new Error('Cycle-era directions must come from the recorded plate step.');
+    return tectonicsAtTurn(world.cycle.before, turn);
+  }
   return world.expansion && turn <= world.expansion.before.turn ? world.expansion.before.tectonics : world.tectonics;
 }
 
@@ -175,6 +181,7 @@ export function movePlates(world: World): PlateEvent[] {
   state.owners = owners;
   state.lastStep = [...state.plates].sort((a, b) => a.id - b.id).map(plate => ({
     turn: world.turn, plate: plate.id, outcome: blocked.get(plate.id) ?? 'moved',
+    ...(world.cycle ? { direction: [...plate.direction] as Coordinate } : {}),
   }));
   return structuredClone(state.lastStep);
 }
