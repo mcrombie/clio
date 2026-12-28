@@ -1370,6 +1370,249 @@
         ]
       },
       "draft_hash": "4b361706f3b9c221667b748cedbc03726f04b078fa4b4a6e68131195964ce4e1"
+    },
+    {
+      "id": "97b47694-88a2-472f-b834-d5a90a1d0923",
+      "run_scope": "52240411563/1",
+      "budget_date": "2026-12-28",
+      "packet": {
+        "version": 6,
+        "day_id": "2026-12-27@America/New_York",
+        "day": 10,
+        "heading": "Day 10 — December 27, 2026",
+        "complete": true,
+        "start_turn": 539,
+        "end_turn": 603,
+        "manual_turns": 63,
+        "automatic_turns": 1,
+        "geography": {
+          "islands": 2,
+          "fixed": false,
+          "plate_model": "rigid-plates-v1",
+          "plate_count": 2,
+          "columns": 48,
+          "rows": 28,
+          "land_cells": 38,
+          "elevation_model": "boundary-uplift-v1",
+          "islands_before": 1,
+          "forest_by_plate_before": [
+            {
+              "plate": 1,
+              "name": "Western Plate",
+              "forest_cells": 19
+            },
+            {
+              "plate": 2,
+              "name": "Eastern Plate",
+              "forest_cells": 1
+            }
+          ],
+          "forest_by_plate_after": [
+            {
+              "plate": 1,
+              "name": "Western Plate",
+              "forest_cells": 19
+            },
+            {
+              "plate": 2,
+              "name": "Eastern Plate",
+              "forest_cells": 6
+            }
+          ],
+          "lowland_cells": 35,
+          "hill_cells": 0,
+          "mountain_cells": 3,
+          "globe_model": "globe-wrap-v1",
+          "globe_collision_steps": 0,
+          "longitude_wrap": true,
+          "polar_neighbors": "opposite longitude at the same pole"
+        },
+        "forest_before": 20,
+        "forest_after": 25,
+        "events": [
+          {
+            "id": "event-d95bc4b6d2d8debb41024f02b716be583d5f26980394edfe88b54a0718a95d26",
+            "kind": "cycle-activation",
+            "turn": 540,
+            "model": "collision-cycle-v1",
+            "collision_steps_required": 3,
+            "outward_steps_required": 10
+          },
+          {
+            "id": "event-d1cf5105d4c96687b44afa9db9a892fb9672584174bb0101051abe8f1ba369e6",
+            "kind": "plate-motion",
+            "turn": 543,
+            "plate": 1,
+            "outcome": "blocked-collision",
+            "direction": "east"
+          },
+          {
+            "id": "event-d15eaf23215fadc453c4f74102a338a3bf7b1fea42f1f01e19df7506b57d341e",
+            "kind": "plate-motion",
+            "turn": 543,
+            "plate": 2,
+            "outcome": "blocked-collision",
+            "direction": "west"
+          },
+          {
+            "id": "event-4904c35f9b864e55c233d3cdaef57c8c14f5ec4a045c7cc1f7ca62ac3dfca1fa",
+            "kind": "uplift",
+            "turn": 543,
+            "raised_cells": [
+              {
+                "cell": [
+                  4,
+                  23
+                ],
+                "from": 2,
+                "to": 3
+              },
+              {
+                "cell": [
+                  5,
+                  23
+                ],
+                "from": 2,
+                "to": 3
+              },
+              {
+                "cell": [
+                  5,
+                  24
+                ],
+                "from": 2,
+                "to": 3
+              }
+            ]
+          },
+          {
+            "id": "event-1c8c568e8db771678e580ffb09d1466e07955f2479ee8208c604775ba88a5d7a",
+            "kind": "growth",
+            "turn": 553,
+            "cell": [
+              5,
+              25
+            ]
+          },
+          {
+            "id": "event-ddf6dae8562ad5377629d6a01e8b0560b5e63e5000a637adecf8c1f4023101dd",
+            "kind": "growth",
+            "turn": 557,
+            "cell": [
+              4,
+              24
+            ]
+          },
+          {
+            "id": "event-fa9616ccac42417936fc6287b843a175d5a9aa1f2dbfe813d3f91d32a11f82d4",
+            "kind": "plate-motion",
+            "turn": 563,
+            "plate": 1,
+            "outcome": "blocked-collision",
+            "direction": "east"
+          },
+          {
+            "id": "event-b81275b0817ab8533d99a6be71e285fc00c2ceb92ca68a44682cd44037cb8ce5",
+            "kind": "plate-motion",
+            "turn": 563,
+            "plate": 2,
+            "outcome": "blocked-collision",
+            "direction": "west"
+          },
+          {
+            "id": "event-37ddfdb7f51e9d8c9667ebece355f6fc71db5f4627488fc9f215b2c52783a384",
+            "kind": "growth",
+            "turn": 573,
+            "cell": [
+              3,
+              24
+            ]
+          },
+          {
+            "id": "event-a05eb54003906b1c417582f75b1957b6334659772a2733d25fb34b97455ad9bb",
+            "kind": "plate-motion",
+            "turn": 583,
+            "plate": 1,
+            "outcome": "blocked-collision",
+            "direction": "east"
+          },
+          {
+            "id": "event-00622a85b411c9a3c04e9b96ae0595b77515111280c3f8a38a6a9ac369e0b288",
+            "kind": "plate-motion",
+            "turn": 583,
+            "plate": 2,
+            "outcome": "blocked-collision",
+            "direction": "west"
+          },
+          {
+            "id": "event-845c06592bed9ddcfb20c485571eb4bf163eb870059f4cba678349cf260fbd76",
+            "kind": "direction-change",
+            "turn": 583,
+            "reason": "three-collisions",
+            "phase": "separating",
+            "directions": [
+              {
+                "plate": 1,
+                "from": "east",
+                "to": "west"
+              },
+              {
+                "plate": 2,
+                "from": "west",
+                "to": "east"
+              }
+            ]
+          },
+          {
+            "id": "event-c4a4ee5aa6f9046ff0df23823049c95024a695034a99da1a345ab6e5fc4cf9b5",
+            "kind": "growth",
+            "turn": 589,
+            "cell": [
+              5,
+              26
+            ]
+          },
+          {
+            "id": "event-eb430f6d7333ef78bf4e115bc8fc80b5d4ea188a49e413034d1b1c1a20c222a6",
+            "kind": "growth",
+            "turn": 592,
+            "cell": [
+              4,
+              23
+            ]
+          },
+          {
+            "id": "event-4932cca2693f76d6c05f10293898c823c58d04d9f9a291942f89ee593e431a97",
+            "kind": "plate-motion",
+            "turn": 603,
+            "plate": 1,
+            "outcome": "moved",
+            "direction": "west"
+          },
+          {
+            "id": "event-a97337237ea06e78976c04205c50088e63f0af57961849cb9ae7c46377e1c87c",
+            "kind": "plate-motion",
+            "turn": 603,
+            "plate": 2,
+            "outcome": "moved",
+            "direction": "east"
+          },
+          {
+            "id": "event-13db72941227d767d582049e529cae2c7af861d1e6942172f8105e4a2185bcd1",
+            "kind": "globe-activation",
+            "turn": 603,
+            "model": "globe-wrap-v1",
+            "collision_steps_required": 3
+          }
+        ],
+        "source_hash": "1c9a4bd060ad582230159892aef0ed4f611117d797c423cbf363040d72e9e33b"
+      },
+      "skill_hash": "de09fd4c389f1736f5d3f35e3f6bb23713f7962e38a5e288efa6afc7c994171f",
+      "model": "gpt-6.3-astra",
+      "cost_ceiling_usd": 0.895888,
+      "status": "reserved",
+      "draft": null,
+      "draft_hash": null
     }
   ]
 }
