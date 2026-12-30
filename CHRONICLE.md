@@ -232,7 +232,14 @@ Turn: 604.
 
 ## Day 12 — December 29, 2026
 
-Status: In progress.
+Status: Complete.
 Turns: 604 → 605 (0 manual, 1 automatic).
-Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Summary: 1 turn passed. The land and ocean remained unchanged. No forest expansion was recorded.
 Turn: 605.
+
+## Day 13 — December 30, 2026
+
+Status: In progress.
+Turns: 605 → 606 (0 manual, 1 automatic).
+Summary: 1 turn recorded so far. The land and ocean are unchanged. No forest expansion was recorded.
+Turn: 606.
