@@ -2654,7 +2654,7 @@
       "skill_hash": "de09fd4c389f1736f5d3f35e3f6bb23713f7962e38a5e288efa6afc7c994171f",
       "model": "gpt-6.3-astra",
       "cost_ceiling_usd": 0.895888,
-      "status": "reserved",
+      "status": "failed",
       "draft": null,
       "draft_hash": null
     }
